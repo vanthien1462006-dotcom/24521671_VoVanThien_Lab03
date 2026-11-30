@@ -1,4 +1,4 @@
-const sampleVideoUrl = 'https://mdn.github.io/shared-assets/videos/flower.mp4'
+const sampleVideoUrl = '/videos/lab5-demo.mp4'
 
 export const demoReels = Object.freeze([
   Object.freeze({

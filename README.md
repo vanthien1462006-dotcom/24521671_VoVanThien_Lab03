@@ -2,7 +2,7 @@
 
 This branch builds Lab 5 on the Lab 3 baseline. It retains the Lab 3 exercises and adds a reducer-based evidence dashboard, a Reels feed with an atomic endorsement API, Firebase-authenticated room chat, MongoDB Change Streams/Pusher delivery, and browser WebMCP tools.
 
-Project rules are in `Agent.md` and `project-rules.md`. `TASK_DECOMPOSITION.md` is the work breakdown for the lab. Demo evidence/Reel records are synthetic interface examples and are not verified match telemetry. If the Reels API is unavailable or returns no records, two clearly labelled browser-only sample Reels are shown; endorsement is disabled for those samples. Real Reel records from MongoDB take precedence.
+Project rules are in `Agent.md` and `project-rules.md`. `TASK_DECOMPOSITION.md` is the work breakdown for the lab. Demo evidence/Reel records are synthetic interface examples and are not verified match telemetry. If the Reels API is unavailable or returns no records, two clearly labelled browser-only sample Reels use the supplied local clip `public/videos/lab5-demo.mp4`; endorsement is disabled for those samples. Real Reel records from MongoDB take precedence.
 
 ## Lab 5 local setup
 
