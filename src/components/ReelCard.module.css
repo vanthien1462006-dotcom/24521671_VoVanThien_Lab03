@@ -6,7 +6,7 @@
   min-height: 30rem;
   overflow: hidden;
   scroll-snap-align: start;
-  background: var(--color-text);
+  background: var(--color-reel-bg);
   color: var(--color-card-bg);
 }
 
@@ -26,7 +26,7 @@
   justify-content: end;
   gap: var(--space-3);
   padding: var(--space-6);
-  background: linear-gradient(transparent 35%, rgb(0 0 0 / 78%));
+  background: linear-gradient(transparent 35%, var(--color-reel-scrim));
 }
 
 .overlay h2,
@@ -46,10 +46,27 @@
   padding: var(--control-padding);
   border: var(--control-border-width) solid currentColor;
   border-radius: var(--radius-md);
-  background: rgb(15 23 42 / 82%);
-  color: #fff;
+  background: var(--color-reel-control-bg);
+  color: var(--color-reel-control-text);
   font: inherit;
   cursor: pointer;
+}
+
+.ticker {
+  width: max-content;
+  max-width: 100%;
+  animation: ticker 18s linear infinite;
+}
+
+@keyframes ticker {
+  from { transform: translateX(0); }
+  to { transform: translateX(-15%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker {
+    animation: none;
+  }
 }
 
 .controls button:focus-visible {

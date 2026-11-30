@@ -7,6 +7,7 @@ export function ReelCard({ reel, onEndorse }) {
   const [muted, setMuted] = useState(true)
   const [playing, setPlaying] = useState(false)
   const [endorsing, setEndorsing] = useState(false)
+  const [endorsementError, setEndorsementError] = useState('')
 
   useEffect(() => {
     const card = cardRef.current
@@ -47,8 +48,11 @@ export function ReelCard({ reel, onEndorse }) {
 
   async function handleEndorse() {
     setEndorsing(true)
+    setEndorsementError('')
     try {
       await onEndorse(reel._id)
+    } catch {
+      setEndorsementError('Endorsement could not be saved. Please try again.')
     } finally {
       setEndorsing(false)
     }
@@ -69,7 +73,7 @@ export function ReelCard({ reel, onEndorse }) {
       />
       <div className={styles.overlay}>
         <h2>{reel.title}</h2>
-        {reel.telemetry?.summary && <p>{reel.telemetry.summary}</p>}
+        {reel.telemetry?.summary && <p className={styles.ticker}>{reel.telemetry.summary}</p>}
         <div className={styles.controls}>
           <button type="button" onClick={togglePlayback} aria-label={playing ? 'Pause reel' : 'Play reel'}>
             {playing ? 'Pause' : 'Play'}
@@ -81,6 +85,7 @@ export function ReelCard({ reel, onEndorse }) {
             {endorsing ? 'Sending…' : `Endorse (${reel.endorsements ?? 0})`}
           </button>
         </div>
+        {endorsementError && <p role="alert">{endorsementError}</p>}
       </div>
     </article>
   )

@@ -15,7 +15,7 @@ import { initialAppState } from './context/appReducer.js'
 function CurrentView({ view }) {
   if (view === 'lab5') {
     return (
-      <AppProvider initialState={{ ...initialAppState, evidenceList: evidenceClips }}>
+      <AppProvider initialState={{ ...initialAppState, activeTab: 'evidence', evidenceList: evidenceClips }}>
         <EvidenceDashboard />
       </AppProvider>
     )
