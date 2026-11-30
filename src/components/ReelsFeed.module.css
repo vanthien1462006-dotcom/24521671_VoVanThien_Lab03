@@ -13,6 +13,16 @@
   color: var(--color-text-muted);
 }
 
+.demoNotice {
+  width: min(100% - 2rem, 48rem);
+  margin: var(--space-3) auto;
+  padding: var(--space-3);
+  border: var(--control-border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-card-bg);
+  color: var(--color-text);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .feed {
     scroll-snap-type: y proximity;

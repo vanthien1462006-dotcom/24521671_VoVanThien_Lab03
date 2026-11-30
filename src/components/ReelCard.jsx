@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import styles from './ReelCard.module.css'
 
-export function ReelCard({ reel, onEndorse }) {
+export function ReelCard({ reel, onEndorse, isDemo = false }) {
   const cardRef = useRef(null)
   const videoRef = useRef(null)
   const [muted, setMuted] = useState(true)
@@ -81,9 +81,13 @@ export function ReelCard({ reel, onEndorse }) {
           <button type="button" onClick={() => setMuted((value) => !value)} aria-pressed={!muted}>
             {muted ? 'Unmute' : 'Mute'}
           </button>
-          <button type="button" onClick={handleEndorse} disabled={endorsing}>
-            {endorsing ? 'Sending…' : `Endorse (${reel.endorsements ?? 0})`}
-          </button>
+          {isDemo ? (
+            <button type="button" disabled>Demo only — endorsement unavailable</button>
+          ) : (
+            <button type="button" onClick={handleEndorse} disabled={endorsing}>
+              {endorsing ? 'Sending…' : `Endorse (${reel.endorsements ?? 0})`}
+            </button>
+          )}
         </div>
         {endorsementError && <p role="alert">{endorsementError}</p>}
       </div>
