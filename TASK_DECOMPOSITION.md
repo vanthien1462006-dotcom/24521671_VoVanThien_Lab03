@@ -1007,3 +1007,65 @@ sanitizeCount(valueAsNumber): NaN → 0; -3 → 0; 2.7 → 2; 42 → 42.
 | B-T16 | Sync the commits metric | `src/components/DeveloperCard.jsx` | Only `metrics.commits`, value from the author. | `fix(ex1): sync commits metric after bonus` |
 | B-T17 | Final audit | No file changes | Checks pass; log matches Parts 1 to 8. | (no commit) |
 | B-T18 | Archive bonus evidence | `docs/evidence/BONUS_Situationship/*.png`, `docs/prompt_logs/BONUS_Situationship.txt` | Copied, names unchanged. | `docs(evidence): archive bonus screenshots and prompt log` |
+
+## Part 9. Lab 5: Pure Reducer, Reels, Realtime and Agentic Web
+
+### 9.1 Scope and continuity
+
+This Part covers the eight in-class exercises and three in-class sprints in `Lab 5 Web.pdf` (pages 7-18). The three take-home homeworks on pages 19-21 are explicitly out of scope. Lab 5 is a sibling branch from `origin/main`; Lab 4 and Lab 3 branches remain unchanged. Reuse suitable Lab 3/Lab 4 code by porting and adapting files into this branch.
+
+### 9.2 Architecture and contracts
+
+- Client: React 19, Vite, JavaScript/JSX and JSDoc. Preserve the semantic markup, CSS Modules, CSS tokens, accessibility, and test conventions in Parts 1-8.
+- State: pure `appReducer(state, action)`; `AppStateContext` exposes state and `AppDispatchContext` exposes dispatch only. Reducers never perform effects.
+- Initial shared state: `theme`, `activeTab`, `activeRoom`, `evidenceList`, `filterTag`, `currentPage`, `pageSize`, and chat messages as required by the integrated UI. Do not store values that can be derived from these.
+- Realtime: `useRealtimeRoom(roomId)` depends on `[roomId, dispatch]`; it must not depend on the changing messages array. Exactly one Pusher connection is active for the selected room and every listener/channel/client is cleaned up.
+- Reels: video playback is controlled by an `IntersectionObserver` at threshold `0.75`; playback rejection is handled; offscreen video is paused; observer is disconnected on cleanup.
+- Backend: Express 5, Mongoose 8, Firebase Modular client auth and Firebase Admin token verification. Runtime credentials are environment configuration only. A Reel endorsement uses a numeric field and atomic `$inc`; do not use read-modify-write.
+- Change Streams: watch only the required database operations and broadcast the full stable document identity. The MongoDB deployment used for live streaming must support Change Streams (replica set or compatible managed deployment).
+- WebMCP: prefer `document.modelContext`, feature-detect the legacy `navigator.modelContext` as a compatibility fallback, register tools with schemas, and use registration-scoped `AbortSignal` cleanup. Read-only tools are annotated; mutating tools require explicit human approval before any API/state mutation. Do not expose credentials through tools.
+- Environment: document public client config with `VITE_*` names and server-only secrets separately in `.env.example`. `.env`, service-account files, and private keys are ignored and never committed.
+
+### 9.3 Cross-cutting invariants
+
+1. Pagination, filtering, totals and UI flags are derived during render; no secondary `useEffect` copies derived arrays into state.
+2. React list keys use stable database/entity ids, never array indexes.
+3. `IntersectionObserver`, Pusher handlers/connections, Change Streams and WebMCP registrations are torn down when their owning room/component is disposed.
+4. Client asynchronous requests use `AbortController`; abort is a normal outcome. Express handlers validate input and copy allowed fields only.
+5. Mutating WebMCP tools do not call a network endpoint or dispatch a write action until the user has approved the specific action and payload.
+6. No committed API secrets. Keep the existing semantic HTML and `prefers-reduced-motion` rules; controls meet the PDF's 44x44px target requirement and chat text meets 4.5:1 contrast.
+7. `AI_FAILURE_AUDIT.md` records only real defects produced by AI and verified during the work; never invent audit entries.
+
+### 9.4 Work breakdown structure
+
+One row is one task and one atomic commit. Add each row/spec before implementing the task it describes. Commit messages are exact.
+
+| ID | Task | Files | Acceptance criteria | Commit message |
+| --- | --- | --- | --- | --- |
+| L5-T01 | Add Lab 5 decomposition and project rules | `TASK_DECOMPOSITION.md`, `project-rules.md` | Part 9 and rule section 21 are present before any Lab 5 source implementation. Prior Lab 3 Parts remain intact. | `docs(spec): add lab5 decomposition and rules` |
+| L5-T02 | Add the approved client and server runtime packages | `package.json`, `package-lock.json`, `server/package.json`, `server/package-lock.json` | Use React 19/Vite from the base and the explicitly approved Pusher/Firebase packages. Ask approval for `express`, `cors`, and `mongoose` before install because they are required for the server but were not in the plan's explicit package list. `.env` remains ignored. | `chore(deps): add lab5 client and server packages` |
+| L5-E01 | Define reducer contract and tests | `src/context/appReducer.contract.js`, `src/context/appReducer.test.js` | JSDoc action/state shapes exist; reducer tests cover every action and prove input state is not mutated. | `test(state): define lab5 reducer contract` |
+| L5-E02 | Implement pure application reducer | `src/context/appReducer.js`, `src/context/appReducer.test.js` | `appReducer` is pure, immutable, handles declared actions, and throws on unknown action types. | `feat(state): add pure lab5 application reducer` |
+| L5-E03 | Add split Context provider and hooks | `src/context/AppProvider.jsx`, `src/context/AppContext.js` | State and dispatch are in separate providers; dispatch-only consumers do not subscribe to state changes; hooks fail clearly outside the provider. | `feat(state): add split app state and dispatch contexts` |
+| L5-E04 | Synchronize theme with the document | `src/context/AppProvider.jsx` | A focused effect mirrors `state.theme` to `document.documentElement.dataset.theme`; no theme side effect is in the reducer. | `feat(state): sync document theme from app state` |
+| L5-E05 | Add derived evidence selectors | `src/components/evidenceSelectors.js`, `src/components/evidenceSelectors.test.js` | Filtering and page slicing are pure, handle empty/out-of-range pages, preserve input, and return stable entity records. | `feat(evidence): add pure filter and pagination selectors` |
+| L5-E06 | Build EvidenceGrid and pagination controls | `src/components/EvidenceGrid.jsx`, `src/components/EvidenceGrid.module.css` | Derive `totalPages` and visible items in render; no secondary effect or stored slice; map with `clip._id`; accessible controls and responsive container layout. | `feat(evidence): add derived evidence grid and pagination` |
+| L5-S1 | Integrate Sprint 1 dashboard | `src/App.jsx`, `src/components/EvidenceDashboard.jsx`, related CSS | Compose provider, theme control and grid; responsive evidence archive renders; theme control is dispatch-only. Record the required two atomic commits and have the author verify Profiler render counts. | `feat(sprint1): integrate evidence dashboard shell` |
+| L5-E11 | Define Reel model and schema | `server/src/reels/EvidenceReel.js`, `server/src/reels/evidenceReel.contract.js` | Required title/video URL/telemetry fields; `endorsements` is Number with default 0 and min 0; timestamps and required indexes are declared. | `feat(reels): add evidence reel schema` |
+| L5-E12 | Add ReelCard playback lifecycle | `src/components/ReelCard.jsx`, `src/components/ReelCard.module.css` | Accessible play/mute/endorse controls; guarded `video.play().catch()`; pause offscreen video; stable item identity; no layout shift. | `feat(reels): add accessible reel card playback` |
+| L5-E13 | Add vertical Reels feed and motion rules | `src/components/ReelsFeed.jsx`, `src/components/ReelsFeed.module.css` | `100dvh`, vertical mandatory scroll snap, `object-fit: cover`, CSS marquee, and reduced-motion fallback; observer threshold 0.75 and disconnect cleanup. | `feat(reels): add vertical scroll snap feed` |
+| L5-E14 | Add atomic endorsement API | `server/src/reels/reelRoutes.js`, route/model tests | Express 5 PATCH endpoint uses `findByIdAndUpdate(id, { $inc: { endorsements: 1 } }, { new: true, runValidators: true })`; correct 404 and error handling; no read-modify-write. | `feat(reels): add atomic endorsement endpoint` |
+| L5-S2 | Integrate Sprint 2 Reels and counter | `src/App.jsx`, `src/components/ReelsFeed.jsx`, client API helper | Frontend calls the endpoint; rapid scroll pauses offscreen playback; concurrent requests do not lose increments. | `feat(sprint2): connect reels to atomic endorsement api` |
+| L5-E21 | Add message schema and token guard | `server/src/chat/Message.js`, `server/src/middleware/verifyFirebaseToken.js` | Message has normalized room/sender/role fields and timestamps; verify Firebase ID token from Bearer header; missing/invalid token returns 401 before any write. | `feat(chat): add message model and firebase token guard` |
+| L5-E22 | Add room-scoped Change Stream publisher | `server/src/realtime/changeStream.js`, `server/src/realtime/pusher.js` | Watch required insert operations, publish stable `_id` and message fields to the matching room, handle stream errors and close listeners on shutdown. | `feat(realtime): broadcast room inserts from change streams` |
+| L5-E23 | Add leak-free realtime client hook | `src/hooks/useRealtimeRoom.js`, `src/hooks/useRealtimeRoom.test.js` | Dependencies `[roomId, dispatch]`; bind one handler; dispatch message action; unbind, unsubscribe and disconnect on room change/unmount; never depend on `messages`. | `feat(realtime): add room-scoped pusher hook` |
+| L5-E31 | Add read-only WebMCP evidence tool | `src/hooks/useEvidenceMcp.js`, `src/hooks/useEvidenceMcp.test.js` | Guard missing browser API; register typed `searchEvidenceClips`; expose no mutation; clean up with registration AbortSignal. | `feat(webmcp): register read-only evidence search tool` |
+| L5-E32 | Add human-approved support message tool | `src/hooks/useWebMcpChatTools.js`, `src/hooks/useWebMcpChatTools.test.js` | Validate/sanitize room and message inputs; show/request explicit user approval for the exact payload; cancel performs no write; approved call uses authenticated API; cleanup removes the tool. | `feat(webmcp): gate support messages on user approval` |
+| L5-S3 | Integrate Sprint 3 realtime agentic workspace | `src/components/ChatWorkspace.jsx`, `src/components/ChatWorkspace.module.css`, `src/App.jsx` | Integrate Firebase login, room selection, Change Stream/Pusher messages and WebMCP send tool; `aria-live="polite"`; one active WebSocket across 10 messages; approval required for agent send. | `feat(sprint3): integrate realtime agentic chat workspace` |
+| L5-T03 | Add agent directory and policy | `public/llms.txt`, `public/robots.txt` | Document only implemented API schemas, rate limits and security policy; robots directives match the approved policy. | `docs(agent): describe lab5 tools and policies` |
+| L5-T04 | Document setup and verification limits | `README.md`, `.env.example` | Setup, client/server config names, MongoDB Change Stream requirement, commands, API contracts, browser flag/requirements, and unverified live-service checks are documented without secrets or fabricated scores. | `docs(readme): document lab5 setup and verification` |
+| L5-T05 | Final source and security audit | No source changes unless a specific finding is recorded as a new row first | Build/lint/tests and text checks pass; no secrets in tracked files; author verifies WebSocket counts, browser playback, consent flow, and accessibility. Do not claim browser-only results the author has not supplied. | No commit |
+
+### 9.5 Verification gate
+
+For each task, run only the checks named in its acceptance criteria and the inherited repository checks when applicable. Before commits, verify the staged paths are limited to that WBS row. Manual browser checks (Profiler, WebSocket panel, WebMCP browser flag, keyboard/accessibility, and Lighthouse) belong to the author unless the user supplies their results. Live Pusher/Firebase/MongoDB checks remain unverified until local configuration is provided.
