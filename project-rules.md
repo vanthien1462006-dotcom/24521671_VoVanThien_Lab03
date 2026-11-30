@@ -241,7 +241,7 @@ This section applies to Part 9 of `TASK_DECOMPOSITION.md`. Where a Lab 5 require
 
 - Lab 5 code follows the assignment layout: `src/context/`, `src/hooks/`, `src/components/`, `src/lib/`, `server/src/models/`, `server/src/routes/`, and `server/src/middleware/`.
 - The existing Lab 3 shell and features remain intact. Port only the Lab 4 modules required for the current Lab 5 task; do not copy the whole Lab 4 repository or edit its branch.
-- Part 9 is the work breakdown for Lab 5. Add/update the matching WBS row and contract before its implementation, work on one row at a time, stage explicit paths only, and use the row's exact Conventional Commit message. Do not push or rewrite history.
+- Part 9 is the work breakdown for Lab 5. Add/update the matching WBS row and contract before its implementation, work on one row at a time, stage explicit paths only, and use the row's exact Conventional Commit message. For pure logic, write tests first, implement until the focused tests pass, then commit tests and implementation together. Do not leave an expected failing-test commit in the branch. Do not push or rewrite history.
 - New code, comments, commit messages and repository documents are in English. Replies to the user are in Vietnamese.
 
 ### 21.3 State, rendering and React lifecycle
