@@ -83,6 +83,8 @@ export function appReducer(state, action) {
       if (!THEMES.has(action.theme)) throw new RangeError(`Unknown theme: ${action.theme}`)
       return state.theme === action.theme ? state : { ...state, theme: action.theme }
     }
+    case 'TOGGLE_THEME':
+      return { ...state, theme: state.theme === 'dark' ? 'light' : 'dark' }
     case 'SET_ACTIVE_TAB': {
       if (!TABS.has(action.activeTab)) throw new RangeError(`Unknown tab: ${action.activeTab}`)
       return state.activeTab === action.activeTab ? state : { ...state, activeTab: action.activeTab }

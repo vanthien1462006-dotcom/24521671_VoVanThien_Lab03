@@ -48,6 +48,14 @@ test('SET_THEME and SET_ACTIVE_TAB update only their fields', () => {
   assert.throws(() => appReducer(themed, { type: 'SET_ACTIVE_TAB', activeTab: 'settings' }), RangeError)
 })
 
+test('TOGGLE_THEME flips theme without requiring a state-reading consumer', () => {
+  const light = appReducer(initialAppState, { type: 'TOGGLE_THEME' })
+  const dark = appReducer(light, { type: 'TOGGLE_THEME' })
+  assert.equal(light.theme, 'light')
+  assert.equal(dark.theme, 'dark')
+  assert.equal(initialAppState.theme, 'dark')
+})
+
 test('SET_ACTIVE_ROOM changes rooms and clears old messages', () => {
   const withMessages = stateWithMessages()
   const next = appReducer(withMessages, { type: 'SET_ACTIVE_ROOM', roomId: 'support' })

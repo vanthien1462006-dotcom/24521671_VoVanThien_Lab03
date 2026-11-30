@@ -31,6 +31,7 @@
 
 /**
  * @typedef {{ type: 'SET_THEME', theme: AppTheme }} SetThemeAction
+ * @typedef {{ type: 'TOGGLE_THEME' }} ToggleThemeAction
  * @typedef {{ type: 'SET_ACTIVE_TAB', activeTab: AppTab }} SetActiveTabAction
  * @typedef {{ type: 'SET_ACTIVE_ROOM', roomId: string }} SetActiveRoomAction
  * @typedef {{ type: 'SET_EVIDENCE_LIST', evidenceList: readonly EvidenceClip[] }} SetEvidenceListAction
@@ -39,7 +40,7 @@
  * @typedef {{ type: 'SET_PAGE_SIZE', pageSize: number }} SetPageSizeAction
  * @typedef {{ type: 'APPEND_MESSAGE', message: ChatMessage }} AppendMessageAction
  * @typedef {{ type: 'CLEAR_MESSAGES' }} ClearMessagesAction
- * @typedef {SetThemeAction | SetActiveTabAction | SetActiveRoomAction | SetEvidenceListAction | SetFilterTagAction | SetCurrentPageAction | SetPageSizeAction | AppendMessageAction | ClearMessagesAction} AppAction
+ * @typedef {SetThemeAction | ToggleThemeAction | SetActiveTabAction | SetActiveRoomAction | SetEvidenceListAction | SetFilterTagAction | SetCurrentPageAction | SetPageSizeAction | AppendMessageAction | ClearMessagesAction} AppAction
  */
 
 export {}
