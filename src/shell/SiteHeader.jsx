@@ -4,7 +4,7 @@ import styles from './SiteHeader.module.css'
 export function SiteHeader({ view }) {
   return (
     <header className={styles.header}>
-      <h1>Lab 3: React 19 Exercises</h1>
+      <h1>{view === 'lab5' ? 'Lab 5: Evidence Dashboard' : 'Lab 3: React 19 Exercises'}</h1>
       <nav aria-label="Lab sections">
         <ul className={styles.links}>
           {VIEWS.map((v) => (

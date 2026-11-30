@@ -7,8 +7,19 @@ import { KraftonPubgVnArena } from './homeworks/KraftonPubgVnArena/KraftonPubgVn
 import { SituationshipAnalyzer } from './homeworks/BonusSituationship/SituationshipAnalyzer.jsx'
 import { SiteHeader } from './shell/SiteHeader.jsx'
 import { useHashView } from './shell/useHashView.js'
+import { AppProvider } from './context/AppProvider.jsx'
+import { EvidenceDashboard } from './components/EvidenceDashboard.jsx'
+import { evidenceClips } from './data/evidenceClips.js'
+import { initialAppState } from './context/appReducer.js'
 
 function CurrentView({ view }) {
+  if (view === 'lab5') {
+    return (
+      <AppProvider initialState={{ ...initialAppState, evidenceList: evidenceClips }}>
+        <EvidenceDashboard />
+      </AppProvider>
+    )
+  }
   if (view === 'hw1') return <DrumMachine />
   if (view === 'hw2') return <GrandPiano88 />
   if (view === 'hw3') return <KraftonPubgVnArena />

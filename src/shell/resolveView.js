@@ -4,6 +4,7 @@ export const VIEWS = Object.freeze([
   Object.freeze({ id: 'hw2', label: 'HW2 Piano 88' }),
   Object.freeze({ id: 'hw3', label: 'HW3 PUBG VN Arena' }),
   Object.freeze({ id: 'bonus', label: 'Bonus Exercise' }),
+  Object.freeze({ id: 'lab5', label: 'Lab 5 Dashboard' }),
 ])
 
 /**

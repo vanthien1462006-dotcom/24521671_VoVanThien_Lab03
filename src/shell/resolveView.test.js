@@ -10,6 +10,7 @@ const rows = [
   ['#hw2', 'hw2'],
   ['#hw3', 'hw3'],
   ['#bonus', 'bonus'],
+  ['#lab5', 'lab5'],
   ['hw1', 'hw1'],
   ['#HW1', 'exercises'],
   ['#hw9', 'exercises'],
@@ -33,8 +34,8 @@ test('VIEWS ids are unique', () => {
   assert.equal(new Set(ids).size, ids.length)
 })
 
-test('VIEWS lists exercises, hw1, hw2, hw3 and bonus in that order', () => {
-  assert.equal(VIEWS.length, 5)
+test('VIEWS lists the Lab 3 sections and Lab 5 dashboard in order', () => {
+  assert.equal(VIEWS.length, 6)
   assert.deepEqual(
     VIEWS.map((v) => [v.id, v.label]),
     [
@@ -43,6 +44,7 @@ test('VIEWS lists exercises, hw1, hw2, hw3 and bonus in that order', () => {
       ['hw2', 'HW2 Piano 88'],
       ['hw3', 'HW3 PUBG VN Arena'],
       ['bonus', 'Bonus Exercise'],
+      ['lab5', 'Lab 5 Dashboard'],
     ],
   )
 })
