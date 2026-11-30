@@ -1,0 +1,111 @@
+.workspace {
+  display: grid;
+  gap: var(--space-4);
+  width: min(100%, 60rem);
+  margin-inline: auto;
+  padding: var(--space-4);
+  color: var(--color-text);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.header h2,
+.header p {
+  margin: 0;
+}
+
+.header p {
+  margin-top: var(--space-2);
+  color: var(--color-text-muted);
+}
+
+.header button,
+.room select,
+.composer button {
+  min-height: 44px;
+  padding: var(--control-padding);
+  border: var(--control-border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-control-bg);
+  color: var(--color-control-text);
+  font: inherit;
+}
+
+.room {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 24rem;
+}
+
+.messages {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-height: 12rem;
+  max-height: 55dvh;
+  overflow: auto;
+  margin: 0;
+  padding: var(--space-3);
+  border: var(--control-border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  list-style: none;
+}
+
+.messages article {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-card-bg);
+  overflow-wrap: anywhere;
+}
+
+.messages h3,
+.messages p {
+  margin: 0;
+}
+
+.messages time {
+  display: block;
+  margin-top: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.composer {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.composer textarea {
+  min-height: 6rem;
+  padding: var(--space-3);
+  border: var(--control-border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-control-bg);
+  color: var(--color-control-text);
+  font: inherit;
+  resize: vertical;
+}
+
+.composer button {
+  justify-self: start;
+  cursor: pointer;
+}
+
+.header button:focus-visible,
+.room select:focus-visible,
+.composer textarea:focus-visible,
+.composer button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.notice {
+  margin: 0;
+  color: var(--color-text-muted);
+}

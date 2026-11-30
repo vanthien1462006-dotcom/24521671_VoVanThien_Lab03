@@ -1,6 +1,10 @@
 import { useEffect } from 'react'
 import Pusher from 'pusher-js'
 
+const VITE_ENV = import.meta.env || {}
+const PUSHER_KEY = VITE_ENV.VITE_PUSHER_KEY
+const PUSHER_CLUSTER = VITE_ENV.VITE_PUSHER_CLUSTER
+
 export function connectRealtimeRoom({ roomId, dispatch, key, cluster, createClient = (appKey, options) => new Pusher(appKey, options) }) {
   if (!key || !cluster || !roomId) return () => {}
 
@@ -21,7 +25,7 @@ export function useRealtimeRoom(roomId, dispatch) {
   useEffect(() => connectRealtimeRoom({
     roomId,
     dispatch,
-    key: import.meta.env.VITE_PUSHER_KEY,
-    cluster: import.meta.env.VITE_PUSHER_CLUSTER,
+    key: PUSHER_KEY,
+    cluster: PUSHER_CLUSTER,
   }), [roomId, dispatch])
 }
