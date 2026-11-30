@@ -43,3 +43,17 @@ Logged 2026-11-12 20:21, task H2-T17 (WBS row H2-T17).
 **DevTools Proof:** Console screenshot `docs/evidence/HW2_GrandPiano88/hw2-10b-unikey-ecode.png` (added in H2-T25): rows with an empty `code` for the keys UniKey rewrote and `code: KeyX` for the others. Detected by running a `keydown` listener in the Console with UniKey Telex on, pressing A W S E D F T G Y H U J K in order, then pressing W alone on the piano page and listening.
 
 **Engineering Fix (Commit 810c886):** `e.code` is kept, because the task requires it and project-rules section 17 forbids reading letters from `e.key`. The limit and the workaround (switch UniKey to English mode, or use the pointer or Enter and Space on a focused key) are documented under Known limits in the README (H2-T21). No code change.
+
+## Lab 5 Failure #01: API module assumes Vite environment exists in Node tests
+
+Logged 2026-11-30, tasks L5-E32 and L5-S3.
+
+**Prompt:** Add a test for the consent-gated WebMCP chat action and run it with Node's built-in test runner.
+
+**AI Code:** `src/api/chat.js` initialized `API_BASE_URL` by directly reading `import.meta.env.VITE_API_BASE_URL`. The same pattern was initially used in `src/api/reels.js`.
+
+**Bug:** Node does not define Vite's `import.meta.env`; importing the chat module for `useWebMcpChatTools.test.js` threw `TypeError: Cannot read properties of undefined (reading 'VITE_API_BASE_URL')` before the test could run.
+
+**Verification:** Reproduced with `node --test src/hooks/useWebMcpChatTools.test.js`; after the fix, the focused test passes and the full frontend test suite passes.
+
+**Engineering Fix (commit `06c34b3`, API fallback completed in `62e622f`):** Read `const VITE_ENV = import.meta.env || {}` first, then use `VITE_ENV.VITE_API_BASE_URL` with the local API URL as fallback. Applied the same guard to the Reels API, Firebase config, and Pusher hook.
