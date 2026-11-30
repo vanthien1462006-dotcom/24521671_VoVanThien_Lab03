@@ -1,0 +1,21 @@
+.feed {
+  width: min(100%, 48rem);
+  height: 100dvh;
+  margin-inline: auto;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-snap-type: y mandatory;
+}
+
+.message {
+  width: min(100% - 2rem, 48rem);
+  margin: var(--space-6) auto;
+  color: var(--color-text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feed {
+    scroll-snap-type: y proximity;
+    scroll-behavior: auto;
+  }
+}
