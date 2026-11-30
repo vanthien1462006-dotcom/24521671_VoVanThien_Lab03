@@ -1,0 +1,127 @@
+.grid {
+  display: grid;
+  gap: var(--space-4);
+  width: min(100%, 76rem);
+  container-name: evidence-grid;
+  container-type: inline-size;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.header h2 {
+  margin: 0;
+}
+
+.filter {
+  display: grid;
+  gap: var(--space-1);
+  min-width: min(100%, 14rem);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
+
+.filter select {
+  min-height: var(--control-min-height);
+  padding: var(--control-padding);
+  border: var(--control-border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-control-bg);
+  color: var(--color-control-text);
+  font: inherit;
+}
+
+.items {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-height: 8rem;
+  padding: var(--space-4);
+  border: var(--control-border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-card-bg);
+  color: var(--color-text);
+}
+
+.card h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.metadata {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.metadata dt {
+  color: var(--color-text-muted);
+  font-weight: 700;
+}
+
+.metadata dd {
+  margin: 0;
+}
+
+.count,
+.empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.pagination button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: var(--control-padding);
+  border: var(--control-border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-control-bg);
+  color: var(--color-control-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pagination button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.filter select:focus-visible,
+.pagination button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+@container evidence-grid (max-width: 36rem) {
+  .header {
+    align-items: stretch;
+  }
+
+  .filter {
+    width: 100%;
+  }
+}
