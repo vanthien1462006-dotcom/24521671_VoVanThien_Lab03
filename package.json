@@ -1,5 +1,5 @@
 {
-  "name": "lab3-react19",
+  "name": "lab5-react19",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -8,9 +8,13 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "node --test \"src/**/*.test.js\""
+    "test": "node --test \"src/**/*.test.js\"",
+    "server": "npm --prefix server start",
+    "test:server": "npm --prefix server test"
   },
   "dependencies": {
+    "firebase": "^13.4.0",
+    "pusher-js": "^8.6.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
