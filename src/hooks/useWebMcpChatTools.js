@@ -34,7 +34,7 @@ export function createSupportMessageTool({ user, confirmAction = globalThis.conf
       )
       if (!approved) return 'Canceled. No message was sent.'
       const idToken = await user.getIdToken()
-      const result = await sendMessage({ ...payload, idToken, signal })
+      const result = await sendMessage({ roomId: payload.roomId, text: payload.message, idToken, signal })
       return { status: 'sent', messageId: String(result._id), roomId: payload.roomId }
     },
   }
