@@ -9,7 +9,7 @@ Project rules are in `Agent.md` and `project-rules.md`. `TASK_DECOMPOSITION.md` 
 Requirements: Node.js 22 or newer, MongoDB configured as a replica set or a compatible managed deployment for Change Streams, and configured Firebase and Pusher projects for live auth/realtime features.
 
 1. Install both dependency sets from the repository root: `npm install` and `npm --prefix server install`.
-2. Copy `.env.example` to `.env`. Set the `VITE_FIREBASE_*`, `VITE_PUSHER_*`, `MONGODB_URI`, and Pusher server values for your own local projects. These are example names only; do not commit `.env` or credentials.
+2. Copy `.env.example` to `.env`. Set the `VITE_FIREBASE_*`, `VITE_PUSHER_*`, `MONGODB_URI`, and Pusher server values for your own local projects. `VITE_API_BASE_URL` can stay empty to use same-origin API paths; `VITE_DEV_API_TARGET` sets the Vite development proxy target. These are example names only; do not commit `.env` or credentials.
 3. Configure Firebase Authentication with Google sign-in enabled. Set `GOOGLE_APPLICATION_CREDENTIALS` to a local Firebase Admin service-account JSON path, or use the host's Application Default Credentials. Keep that file outside Git.
 4. Start the API in one terminal with `npm run server` and Vite in another with `npm run dev`.
 5. Open `http://localhost:5173/#lab5`. Configure a Reel document in MongoDB to exercise the video feed. The app does not seed or claim real telemetry.

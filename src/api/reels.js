@@ -1,5 +1,5 @@
 const VITE_ENV = import.meta.env || {}
-const API_BASE_URL = VITE_ENV.VITE_API_BASE_URL || 'http://localhost:3001'
+const API_BASE_URL = VITE_ENV.VITE_API_BASE_URL || ''
 
 export async function fetchReels({ signal } = {}) {
   const response = await fetch(`${API_BASE_URL}/api/v2/reels`, { signal })
