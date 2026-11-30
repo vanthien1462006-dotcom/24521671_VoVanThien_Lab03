@@ -1,6 +1,35 @@
-# Lab 3: React 19 Exercises
+# Lab 5: Evidence Dashboard, Reels & Agentic Chat
 
-Project rules are in `Agent.md` and `project-rules.md`. `TASK_DECOMPOSITION.md` is the work breakdown of the whole lab, one Part per assignment.
+This branch builds Lab 5 on the Lab 3 baseline. It retains the Lab 3 exercises and adds a reducer-based evidence dashboard, a Reels feed with an atomic endorsement API, Firebase-authenticated room chat, MongoDB Change Streams/Pusher delivery, and browser WebMCP tools.
+
+Project rules are in `Agent.md` and `project-rules.md`. `TASK_DECOMPOSITION.md` is the work breakdown for the lab. Demo evidence records are synthetic interface examples and are not verified match telemetry. The Reels feed starts empty until records are present in MongoDB.
+
+## Lab 5 local setup
+
+Requirements: Node.js 22 or newer, MongoDB configured as a replica set or a compatible managed deployment for Change Streams, and configured Firebase and Pusher projects for live auth/realtime features.
+
+1. Install both dependency sets from the repository root: `npm install` and `npm --prefix server install`.
+2. Copy `.env.example` to `.env`. Set the `VITE_FIREBASE_*`, `VITE_PUSHER_*`, `MONGODB_URI`, and Pusher server values for your own local projects. These are example names only; do not commit `.env` or credentials.
+3. Configure Firebase Authentication with Google sign-in enabled. Set `GOOGLE_APPLICATION_CREDENTIALS` to a local Firebase Admin service-account JSON path, or use the host's Application Default Credentials. Keep that file outside Git.
+4. Start the API in one terminal with `npm run server` and Vite in another with `npm run dev`.
+5. Open `http://localhost:5173/#lab5`. Configure a Reel document in MongoDB to exercise the video feed. The app does not seed or claim real telemetry.
+
+`VITE_*` values are public browser configuration and are embedded in the client bundle; never put private keys or server secrets in them. `GOOGLE_APPLICATION_CREDENTIALS` is resolved by the server process (started from `server/`); the example path is relative to that directory.
+
+### Lab 5 API contracts
+
+- `GET /api/v2/reels` returns newest-first Reel documents.
+- `PATCH /api/v2/reels/:id/endorse` atomically increments `endorsements`; returns 400 for an invalid id and 404 when no Reel exists.
+- `POST /api/v2/chat/messages` requires `Authorization: Bearer <Firebase ID token>` and JSON `{ "roomId": "appeals", "text": "..." }`. The server derives sender identity and role from verified claims. New inserts are sent to Pusher as `chat-message` on `room-{roomId}`.
+- The browser tools are `searchEvidenceClips` (read only, synthetic local records) and `sendSupportMessage` (requires the user to confirm the exact room and text before a request is sent).
+
+There is no application-level API rate limiter in this lab implementation. Apply request limits at the hosting/API gateway before exposing the API publicly. Do not assume browser or agent-provided text is trusted.
+
+### WebMCP and live-service limits
+
+WebMCP is an evolving browser API. The implementation prefers `document.modelContext`, falls back to `navigator.modelContext`, and unregisters tools with an `AbortSignal`. Use a compatible Chromium build with its WebMCP preview feature enabled; localhost is a secure context for local development. Firebase, Pusher, MongoDB Change Streams, real video playback, WebSocket counts, and interactive WebMCP approval require local service configuration and manual browser verification. Automated tests do not claim those live checks.
+
+`robots.txt` and `llms.txt` describe the public discovery policy and API contracts; they do not enable an agent to bypass Firebase authentication or the explicit send confirmation.
 
 ## Commands
 
