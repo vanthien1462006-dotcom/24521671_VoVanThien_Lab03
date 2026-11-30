@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { appReducer, initialAppState } from './appReducer.js'
+
+const clips = Object.freeze([
+  Object.freeze({ _id: 'clip-1', player: 'Himass', tag: 'replay' }),
+  Object.freeze({ _id: 'clip-2', player: 'TanVuu', tag: 'handcam' }),
+  Object.freeze({ _id: 'clip-3', player: 'Himass', tag: 'replay' }),
+])
+
+function stateWithEvidence() {
+  return appReducer(initialAppState, { type: 'SET_EVIDENCE_LIST', evidenceList: clips })
+}
+
+function stateWithMessages() {
+  return appReducer(
+    appReducer(initialAppState, {
+      type: 'APPEND_MESSAGE',
+      message: { _id: 'message-1', roomId: 'telemetry', text: 'Verified clip' },
+    }),
+    { type: 'APPEND_MESSAGE', message: { _id: 'message-2', roomId: 'telemetry', text: 'Review complete' } },
+  )
+}
+
+test('initialAppState has the Lab 5 defaults and frozen empty collections', () => {
+  assert.deepEqual(initialAppState, {
+    theme: 'dark',
+    activeTab: 'reels',
+    activeRoom: 'telemetry',
+    evidenceList: [],
+    filterTag: 'all',
+    currentPage: 1,
+    pageSize: 6,
+    messages: [],
+  })
+  assert.ok(Object.isFrozen(initialAppState))
+  assert.ok(Object.isFrozen(initialAppState.evidenceList))
+  assert.ok(Object.isFrozen(initialAppState.messages))
+})
+
+test('SET_THEME and SET_ACTIVE_TAB update only their fields', () => {
+  const themed = appReducer(initialAppState, { type: 'SET_THEME', theme: 'light' })
+  assert.equal(themed.theme, 'light')
+  assert.equal(themed.activeTab, initialAppState.activeTab)
+  assert.equal(appReducer(themed, { type: 'SET_ACTIVE_TAB', activeTab: 'evidence' }).activeTab, 'evidence')
+  assert.equal(appReducer(themed, { type: 'SET_THEME', theme: 'light' }), themed)
+  assert.throws(() => appReducer(themed, { type: 'SET_THEME', theme: 'blue' }), RangeError)
+  assert.throws(() => appReducer(themed, { type: 'SET_ACTIVE_TAB', activeTab: 'settings' }), RangeError)
+})
+
+test('SET_ACTIVE_ROOM changes rooms and clears old messages', () => {
+  const withMessages = stateWithMessages()
+  const next = appReducer(withMessages, { type: 'SET_ACTIVE_ROOM', roomId: 'support' })
+  assert.equal(next.activeRoom, 'support')
+  assert.deepEqual(next.messages, [])
+  assert.equal(withMessages.messages.length, 2)
+  assert.equal(appReducer(next, { type: 'SET_ACTIVE_ROOM', roomId: 'support' }), next)
+  assert.throws(() => appReducer(next, { type: 'SET_ACTIVE_ROOM', roomId: '  ' }), TypeError)
+})
+
+test('SET_EVIDENCE_LIST copies and freezes records and resets pagination', () => {
+  const previous = Object.freeze({ ...initialAppState, currentPage: 3 })
+  const next = appReducer(previous, { type: 'SET_EVIDENCE_LIST', evidenceList: clips })
+  assert.equal(next.currentPage, 1)
+  assert.notEqual(next.evidenceList, clips)
+  assert.ok(Object.isFrozen(next.evidenceList))
+  assert.ok(Object.isFrozen(next.evidenceList[0]))
+  assert.equal(clips[0]._id, 'clip-1')
+  assert.throws(() => appReducer(previous, { type: 'SET_EVIDENCE_LIST', evidenceList: [{ title: 'No id' }] }), TypeError)
+  assert.throws(
+    () => appReducer(previous, { type: 'SET_EVIDENCE_LIST', evidenceList: [{ _id: 'same' }, { _id: 'same' }] }),
+    TypeError,
+  )
+})
+
+test('SET_FILTER_TAG resets pagination and rejects non-string input', () => {
+  const previous = Object.freeze({ ...stateWithEvidence(), currentPage: 2 })
+  const next = appReducer(previous, { type: 'SET_FILTER_TAG', filterTag: 'handcam' })
+  assert.equal(next.filterTag, 'handcam')
+  assert.equal(next.currentPage, 1)
+  assert.equal(previous.currentPage, 2)
+  assert.throws(() => appReducer(previous, { type: 'SET_FILTER_TAG', filterTag: 3 }), TypeError)
+})
+
+test('SET_CURRENT_PAGE validates and clamps to the available pages', () => {
+  const state = stateWithEvidence()
+  assert.equal(appReducer(state, { type: 'SET_CURRENT_PAGE', currentPage: 99 }).currentPage, 1)
+  const paged = appReducer(state, { type: 'SET_PAGE_SIZE', pageSize: 1 })
+  assert.equal(appReducer(paged, { type: 'SET_CURRENT_PAGE', currentPage: 3 }).currentPage, 3)
+  assert.equal(appReducer(paged, { type: 'SET_CURRENT_PAGE', currentPage: 4 }).currentPage, 3)
+  assert.throws(() => appReducer(state, { type: 'SET_CURRENT_PAGE', currentPage: 0 }), TypeError)
+  assert.throws(() => appReducer(state, { type: 'SET_CURRENT_PAGE', currentPage: 1.5 }), TypeError)
+})
+
+test('SET_PAGE_SIZE validates and clamps the current page', () => {
+  const state = appReducer(stateWithEvidence(), { type: 'SET_PAGE_SIZE', pageSize: 1 })
+  const lastPage = appReducer(state, { type: 'SET_CURRENT_PAGE', currentPage: 3 })
+  const next = appReducer(lastPage, { type: 'SET_PAGE_SIZE', pageSize: 2 })
+  assert.equal(next.pageSize, 2)
+  assert.equal(next.currentPage, 2)
+  assert.throws(() => appReducer(state, { type: 'SET_PAGE_SIZE', pageSize: 0 }), TypeError)
+})
+
+test('APPEND_MESSAGE copies and freezes each message without mutating prior state', () => {
+  const previous = initialAppState
+  const message = { _id: 'message-1', text: 'New evidence' }
+  const next = appReducer(previous, { type: 'APPEND_MESSAGE', message })
+  assert.deepEqual(next.messages, [message])
+  assert.ok(Object.isFrozen(next.messages))
+  assert.ok(Object.isFrozen(next.messages[0]))
+  assert.deepEqual(previous.messages, [])
+  assert.equal(message._id, 'message-1')
+  assert.equal(appReducer(next, { type: 'APPEND_MESSAGE', message }), next)
+  assert.throws(() => appReducer(next, { type: 'APPEND_MESSAGE', message: { text: 'No id' } }), TypeError)
+})
+
+test('CLEAR_MESSAGES drops the room history without mutating it', () => {
+  const previous = stateWithMessages()
+  const next = appReducer(previous, { type: 'CLEAR_MESSAGES' })
+  assert.deepEqual(next.messages, [])
+  assert.equal(previous.messages.length, 2)
+  assert.equal(appReducer(next, { type: 'CLEAR_MESSAGES' }), next)
+})
+
+test('appReducer rejects malformed and unknown actions', () => {
+  assert.throws(() => appReducer(initialAppState, null), TypeError)
+  assert.throws(() => appReducer(initialAppState, { type: 'UNKNOWN' }), RangeError)
+})
