@@ -234,7 +234,7 @@ This section applies to Part 9 of `TASK_DECOMPOSITION.md`. Where a Lab 5 require
 
 - Client remains React 19 + Vite + JavaScript/JSX + JSDoc; no TypeScript. Keep the existing Lab 3 hash-based app shell unless a task later establishes a need for a router.
 - Server is a separate `server/` npm package using Node 22+, Express 5, CORS, and Mongoose 8.
-- Packages named in the approved Lab 5 plan: client `pusher-js` and `firebase`; server `pusher` and `firebase-admin`. The Express 5/CORS/Mongoose 8 server stack is required by the approved exercises, but those packages were not in the plan's explicit install list; ask the user to approve `express`, `cors`, and `mongoose` before installing them. WebMCP uses the browser API directly; do not add a WebMCP wrapper package without asking first. Any package beyond the approved list requires user approval before installation.
+- Packages approved by the user for this Lab 5: client `pusher-js` and `firebase`; server `express`, `cors`, `mongoose`, `pusher`, and `firebase-admin`. WebMCP uses the browser API directly; do not add a WebMCP wrapper package unless implementation shows it is required. Do not add unrelated packages.
 - Keep the existing Vite scripts and add server scripts only when their task begins. Never commit `node_modules/` or generated output.
 
 ### 21.2 Repository layout and task discipline
