@@ -1,7 +1,7 @@
 /** @typedef {import('./agentTools.contract.js').ToolInputSchema} ToolInputSchema */
 
-// C0 controls, DEL and C1 controls.
-const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/g
+// General category Cc: C0 controls (U+0000-U+001F), DEL and C1 controls (U+007F-U+009F).
+const CONTROL_CHARACTERS = /\p{Cc}/gu
 // U+202A-U+202E and U+2066-U+2069 (embeddings, overrides, isolates), plus the LRM, RLM and ALM marks.
 const BIDI_CONTROL_CHARACTERS = /[\u202a-\u202e\u2066-\u2069\u200e\u200f\u061c]/g
 const LINE_BREAKS_AND_TABS = /[\t\n\r]/g
