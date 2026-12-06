@@ -8,8 +8,24 @@ This site contains a Lab 5 learning project. Evidence archive records are synthe
 - `PATCH /api/v2/reels/{id}/endorse` and `POST /api/v2/reels/{id}/signatures`: one shared handler. Requires a valid Firebase ID token in the Bearer authorization header (`401` otherwise). It records one signature per voter and Reel, then atomically increments the numeric `endorsements` field and returns the updated Reel. It returns `400` for an invalid id, `404` if the Reel does not exist, and `409` with `{ "error": "Already endorsed" }` when the same voter endorsed that Reel before; a `409` changes nothing.
 - `POST /api/v2/chat/messages`: requires a valid Firebase ID token in the Bearer authorization header. JSON body: `{ "roomId": "lowercase-room-slug", "text": "message, up to 2000 characters" }`. The server accepts room slugs matching `^[a-z0-9-]{1,40}$`; the current UI and send tool offer `telemetry`, `appeals`, and `general`. The server derives `senderUid`, `senderName`, and `role` from verified identity; client-supplied identity fields are ignored. Successful inserts are broadcast as `chat-message` on `room-{roomId}` with a stable `_id`.
 
+## Browser tools (WebMCP)
+
+While the dashboard is open in a browser that supports WebMCP (`document.modelContext` or `navigator.modelContext`), the page registers five tools. They are removed when the dashboard closes, and a browser without WebMCP simply sees none. Every tool input must match its schema exactly: extra properties are rejected, and control and bidirectional control characters are removed from text. Tool text is treated as plain data and is never executed or rendered as markup. Tool results never contain chat messages. All reel telemetry and the ban-log records are synthetic sample data, not verified match telemetry, and results say so with `sample: true`.
+
+| Tool | Input | Effect |
+| --- | --- | --- |
+| `searchEvidenceClips` | `player` (optional text, up to 100 characters) | Read-only. Returns up to 20 sample evidence clips. |
+| `queryEvidenceTelemetry` | `reelId` (1-64 characters from `A-Z a-z 0-9 _ -`) | Read-only. Returns `fps`, `fpsStability` (`NOMINAL`, `MARGINAL` or `DESYNC`), `verticalRecoilDeg`, `syncOffsetMs` for one reel. An unknown id fails with "Reel not found". |
+| `compareBanTimeline` | `reelId` | Read-only. Returns `banLoggedAt`, `proofStartedAt`, `deltaMs` (proof start minus ban log time, in milliseconds), `toleranceMs` (1000) and `withinToleranceMs`, from a synthetic sample log. It is a numeric difference only and says nothing about any real person or event. |
+| `draftCommunityAppeal` | `reelId`, `verifiedData` (1-1000 characters) | Not read-only. After a person approves the exact text in an on-page dialog, it selects the `appeals` room and puts a draft in the chat composer. It never sends the draft and makes no network request. |
+| `sendSupportMessage` | `roomId` (`telemetry`, `appeals` or `general`), `message` (up to 2000 characters) | Not read-only. Registered only while a user is signed in. After a person approves the exact room and text in an on-page dialog, it sends the message through `POST /api/v2/chat/messages`. |
+
+Consent: the two tools that change anything validate their input first, then show a modal dialog with the exact text. Cancel, Escape, a closed dialog or any error means no change and no request. Nothing is ever approved automatically.
+
+Rate limit: each read-only tool (`searchEvidenceClips`, `queryEvidenceTelemetry`, `compareBanTimeline`) accepts at most 100 calls per rolling 60 seconds in the page, and a call over the limit fails with a clear error. This limit lives in the browser tab; it is not a server limit.
+
 ## Rate limits and security
 
 This learning server does not enforce an application-level rate limit. Before public hosting, configure request limits at the API gateway or hosting edge. Avoid retry loops.
 
-Chat writes require server-side Firebase token verification. The `searchEvidenceClips` browser tool is read-only and searches only the synthetic records currently loaded in the page. The `sendSupportMessage` tool validates the room and message and asks the user to confirm the exact text before it obtains a token or sends a request. A canceled confirmation makes no API request. Never place server secrets or service-account keys in browser configuration, tool inputs, or this document.
+Chat writes require server-side Firebase token verification. The `searchEvidenceClips` browser tool is read-only and searches only the synthetic records currently loaded in the page. The `sendSupportMessage` tool validates the room and message and asks a person to approve the exact text in an on-page dialog before it obtains a token or sends a request. A canceled approval makes no API request. Never place server secrets or service-account keys in browser configuration, tool inputs, or this document.
