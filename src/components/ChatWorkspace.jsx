@@ -65,10 +65,10 @@ export function ChatWorkspace() {
   return (
     <section className={styles.workspace} aria-labelledby="chat-title">
       <header className={styles.header}>
-        <div>
+        <hgroup>
           <h2 id="chat-title">Realtime support chat</h2>
           <p>Messages are stored by the server and delivered to the selected room.</p>
-        </div>
+        </hgroup>
         {user ? (
           <button type="button" onClick={signOut}>Sign out {user.displayName || user.email}</button>
         ) : (
