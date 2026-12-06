@@ -32,10 +32,15 @@ test('initialAppState has the Lab 5 defaults and frozen empty collections', () =
     currentPage: 1,
     pageSize: 6,
     messages: [],
+    reels: [],
+    reelsSource: 'api',
+    reelPlayer: 'all',
+    reelStage: 'all',
   })
   assert.ok(Object.isFrozen(initialAppState))
   assert.ok(Object.isFrozen(initialAppState.evidenceList))
   assert.ok(Object.isFrozen(initialAppState.messages))
+  assert.ok(Object.isFrozen(initialAppState.reels))
 })
 
 test('SET_THEME and SET_ACTIVE_TAB update only their fields', () => {
@@ -128,6 +133,67 @@ test('CLEAR_MESSAGES drops the room history without mutating it', () => {
   assert.deepEqual(next.messages, [])
   assert.equal(previous.messages.length, 2)
   assert.equal(appReducer(next, { type: 'CLEAR_MESSAGES' }), next)
+})
+
+const reelRecords = Object.freeze([
+  Object.freeze({ _id: 'reel-1', title: 'One', playerTag: 'himass', stage: 'finals' }),
+  Object.freeze({ _id: 'reel-2', title: 'Two', playerTag: 'tanvuu', stage: 'qualifier' }),
+])
+
+test('SET_REELS copies and freezes the reels and records their source', () => {
+  const input = [{ _id: 'reel-1', title: 'One' }, { _id: 'reel-2', title: 'Two' }]
+  const next = appReducer(initialAppState, { type: 'SET_REELS', reels: input, source: 'demo' })
+  assert.deepEqual(next.reels, input)
+  assert.notEqual(next.reels, input)
+  assert.equal(next.reelsSource, 'demo')
+  assert.ok(Object.isFrozen(next.reels))
+  assert.ok(next.reels.every((reel) => Object.isFrozen(reel)))
+  assert.deepEqual(initialAppState.reels, [])
+  assert.equal(input.length, 2)
+})
+
+test('SET_REELS keeps the current filter values', () => {
+  const filtered = appReducer(
+    appReducer(initialAppState, { type: 'SET_REEL_PLAYER', reelPlayer: 'himass' }),
+    { type: 'SET_REEL_STAGE', reelStage: 'finals' },
+  )
+  const next = appReducer(filtered, { type: 'SET_REELS', reels: reelRecords, source: 'api' })
+  assert.equal(next.reelPlayer, 'himass')
+  assert.equal(next.reelStage, 'finals')
+})
+
+test('SET_REELS rejects bad lists, duplicate or empty ids and unknown sources', () => {
+  assert.throws(() => appReducer(initialAppState, { type: 'SET_REELS', reels: null, source: 'api' }), TypeError)
+  assert.throws(() => appReducer(initialAppState, { type: 'SET_REELS', reels: [{ title: 'x' }], source: 'api' }), TypeError)
+  assert.throws(() => appReducer(initialAppState, { type: 'SET_REELS', reels: [{ _id: ' ' }], source: 'api' }), TypeError)
+  assert.throws(
+    () => appReducer(initialAppState, { type: 'SET_REELS', reels: [{ _id: 'a' }, { _id: 'a' }], source: 'api' }),
+    TypeError,
+  )
+  assert.throws(() => appReducer(initialAppState, { type: 'SET_REELS', reels: reelRecords, source: 'cache' }), RangeError)
+})
+
+test('SET_REEL_PLAYER stores the raw filter value and ignores a repeat', () => {
+  const next = appReducer(initialAppState, { type: 'SET_REEL_PLAYER', reelPlayer: 'tanvuu' })
+  assert.equal(next.reelPlayer, 'tanvuu')
+  assert.equal(initialAppState.reelPlayer, 'all')
+  assert.equal(appReducer(next, { type: 'SET_REEL_PLAYER', reelPlayer: 'tanvuu' }), next)
+  assert.throws(() => appReducer(next, { type: 'SET_REEL_PLAYER', reelPlayer: 3 }), TypeError)
+})
+
+test('SET_REEL_STAGE stores the raw filter value and ignores a repeat', () => {
+  const next = appReducer(initialAppState, { type: 'SET_REEL_STAGE', reelStage: 'finals' })
+  assert.equal(next.reelStage, 'finals')
+  assert.equal(initialAppState.reelStage, 'all')
+  assert.equal(appReducer(next, { type: 'SET_REEL_STAGE', reelStage: 'finals' }), next)
+  assert.throws(() => appReducer(next, { type: 'SET_REEL_STAGE', reelStage: undefined }), TypeError)
+})
+
+test('reel filters do not store a derived list and leave other state untouched', () => {
+  const next = appReducer(initialAppState, { type: 'SET_REEL_PLAYER', reelPlayer: 'himass' })
+  assert.deepEqual(Object.keys(next), Object.keys(initialAppState))
+  assert.equal(next.evidenceList, initialAppState.evidenceList)
+  assert.equal(next.messages, initialAppState.messages)
 })
 
 test('appReducer rejects malformed and unknown actions', () => {

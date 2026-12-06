@@ -4,6 +4,7 @@
 const EMPTY_LIST = Object.freeze([])
 const THEMES = new Set(['dark', 'light'])
 const TABS = new Set(['reels', 'evidence', 'chat'])
+const REEL_SOURCES = new Set(['api', 'demo'])
 
 /** @type {AppState} */
 export const initialAppState = Object.freeze({
@@ -15,6 +16,10 @@ export const initialAppState = Object.freeze({
   currentPage: 1,
   pageSize: 6,
   messages: EMPTY_LIST,
+  reels: EMPTY_LIST,
+  reelsSource: 'api',
+  reelPlayer: 'all',
+  reelStage: 'all',
 })
 
 /** @param {unknown} value */
@@ -54,6 +59,23 @@ function copyEvidenceList(evidenceList) {
       if (ids.has(clip._id)) throw new TypeError(`Duplicate evidence clip _id: ${clip._id}`)
       ids.add(clip._id)
       return Object.freeze({ ...clip })
+    }),
+  )
+}
+
+/** @param {unknown} reels */
+function copyReels(reels) {
+  if (!Array.isArray(reels)) throw new TypeError('reels must be an array')
+
+  const ids = new Set()
+  return Object.freeze(
+    reels.map((reel) => {
+      if (!isRecord(reel) || typeof reel._id !== 'string' || reel._id.trim() === '') {
+        throw new TypeError('Each reel must have a non-empty _id')
+      }
+      if (ids.has(reel._id)) throw new TypeError(`Duplicate reel _id: ${reel._id}`)
+      ids.add(reel._id)
+      return Object.freeze({ ...reel })
     }),
   )
 }
@@ -115,6 +137,18 @@ export function appReducer(state, action) {
       return state.pageSize === action.pageSize && state.currentPage === currentPage
         ? state
         : { ...state, pageSize: action.pageSize, currentPage }
+    }
+    case 'SET_REELS': {
+      if (!REEL_SOURCES.has(action.source)) throw new RangeError(`Unknown reel source: ${action.source}`)
+      return { ...state, reels: copyReels(action.reels), reelsSource: action.source }
+    }
+    case 'SET_REEL_PLAYER': {
+      if (typeof action.reelPlayer !== 'string') throw new TypeError('reelPlayer must be a string')
+      return state.reelPlayer === action.reelPlayer ? state : { ...state, reelPlayer: action.reelPlayer }
+    }
+    case 'SET_REEL_STAGE': {
+      if (typeof action.reelStage !== 'string') throw new TypeError('reelStage must be a string')
+      return state.reelStage === action.reelStage ? state : { ...state, reelStage: action.reelStage }
     }
     case 'APPEND_MESSAGE': {
       const message = copyMessage(action.message)
