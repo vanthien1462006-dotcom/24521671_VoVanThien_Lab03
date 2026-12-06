@@ -57,3 +57,31 @@ Logged 2026-11-30, tasks L5-E32 and L5-S3.
 **Verification:** Reproduced with `node --test src/hooks/useWebMcpChatTools.test.js`; after the fix, the focused test passes and the full frontend test suite passes.
 
 **Engineering Fix (commit `06c34b3`, API fallback completed in `62e622f`):** Read `const VITE_ENV = import.meta.env || {}` first, then use `VITE_ENV.VITE_API_BASE_URL` with the local API URL as fallback. Applied the same guard to the Reels API, Firebase config, and Pusher hook.
+
+## Lab 5 Failure #02: the Reel card text colour turns dark navy on the dark theme
+
+Logged 2026-12-06, task L5H1-T21 (found while checking Homework 1 evidence).
+
+**Prompt:** The Reel card task (commit `d3d90e6`, `feat(reels): add accessible reel card playback`): a full-height card with the video behind a text overlay.
+
+**AI Code:** `ReelCard.module.css` set `.card { color: var(--color-card-bg) }`, meant as light text over a dark video. The overlay title (`<h2>`) sets no colour of its own, so it inherits this value.
+
+**Bug:** `--color-card-bg` is `#ffffff` on the light theme but `#1e293b` (navy) on the dark theme (`src/styles/tokens.css`). On the dark theme the title "Sample Reel 01" was dark navy over bright video frames and hard to read. No unit test covers CSS, so the 352 passing tests did not show it.
+
+**Verification:** The author's screenshot `Screenshot/HW1/l5hw1-03-reels-hud-desktop.png` showed the navy title on a sand-coloured frame; the token values above explain it. It was not measured with a contrast tool. A later screenshot of the same screen shows a white, readable title.
+
+**Engineering Fix (commit `43a4d8d`, row added in `54ab960`):** The card text now uses `--color-reel-control-text` (`#ffffff` in both themes), and the scrim gradient starts at 20% instead of 35% so it is darker under the title.
+
+## Lab 5 Failure #03: a payload field was renamed in code but not in its test
+
+Logged 2026-12-06, task L5H-T02 (found when Homework 1 started).
+
+**Prompt:** The support-message approval task (commit `06c34b3`, `feat(webmcp): gate support messages on user approval`), then the follow-up `580e0b1`, `fix(webmcp): map approved message to chat payload`.
+
+**AI Code:** `580e0b1` changed `useWebMcpChatTools.js` to send the approved message to the chat API as `text`, which is the field the server reads. It did not update `useWebMcpChatTools.test.js`, which still expected `message`.
+
+**Bug:** The suite was already red before any Homework 1 change: 351 tests passed and 1 failed, the assertion on the sent payload in `useWebMcpChatTools.test.js` (line 36, expected `message`, actual `text`). A red suite also hides new failures, because nobody can tell whether a failure is new.
+
+**Verification:** `npm test` at the start of Homework 1, run before any edit, showed the one failure. After the fix it showed 352 of 352 passing.
+
+**Engineering Fix (commit `778537f`, row added in `57adb26`):** The test now expects `text`. The code was already correct, so only that one expected field changed.
