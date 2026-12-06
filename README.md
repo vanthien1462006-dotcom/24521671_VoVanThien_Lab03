@@ -89,6 +89,49 @@ Known limits:
 
 Not verified by automated tests (they need your own run in a WebMCP-enabled Chromium): that the five tools appear in the browser's tool list, that a read call returns a result, that a write call opens the dialog with the exact text, that Cancel and Escape change nothing, that focus returns to the previous control, and that the tools disappear after leaving the dashboard. The dialog contrast ratios in the stylesheet were calculated from the colour tokens, not measured on a rendered page.
 
+### Homework 3: multi-room chat and production deployment
+
+Chat has two rooms, `appeals` (Community Appeal Hub) and `hen-ho` (Hen Ho Nhung Khong Yeu). Deployment needs three managed services plus two places to run code: a MongoDB replica set (Change Streams need one), a Firebase project with Google sign-in, a Pusher app, a host for the API (`server/`) and a host for the built client (`dist/`). This section names no hosting platform; use whichever you choose.
+
+**Variables.** Build-time variables are read by `npm run build` and end up in the public bundle. Run-time variables are read by the API process and must stay secret.
+
+| Kind | Variable | Value |
+| --- | --- | --- |
+| Build-time (public) | `VITE_API_BASE_URL` | API origin, no trailing slash. Empty only if the client and API share one origin |
+| Build-time (public) | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID` | Firebase web app settings |
+| Build-time (public) | `VITE_PUSHER_KEY`, `VITE_PUSHER_CLUSTER` | Pusher key and cluster |
+| Run-time (secret) | `MONGODB_URI` | Replica-set connection string |
+| Run-time (secret) | `PUSHER_APP_ID`, `PUSHER_KEY`, `PUSHER_SECRET`, `PUSHER_CLUSTER` | Pusher server credentials |
+| Run-time (secret) | `GOOGLE_APPLICATION_CREDENTIALS` | Path to the Firebase Admin service-account file, or leave unset on a host that supplies Application Default Credentials |
+| Run-time | `CLIENT_ORIGIN` | Deployed client origin, exactly, no trailing slash. CORS allows only this one origin |
+| Run-time | `PORT` | Port to listen on (default 3001); many hosts set it for you |
+| Run-time | `TRUST_PROXY` | Number of reverse proxies in front of the API, for example `1`. Not a number: ignored |
+
+Steps:
+
+1. **Database.** Create a MongoDB replica set (a managed cluster is one). A standalone server cannot open a Change Stream.
+2. **API.** In `server/`, install with `npm install` and start with `npm start` (or `npm --prefix server start` from the root). Set the run-time variables in the host's secret settings. Use `GET /api/health` as the host's health check path; it answers `{ "status": "ok" }` without checking the database.
+3. **Firebase credentials.** Put the service-account JSON in the host's secret-file feature, mounted outside the repository, and set `GOOGLE_APPLICATION_CREDENTIALS` to that mounted path. Do not paste the JSON into an environment variable, a build log or a screenshot: this server reads it only from a file or from Application Default Credentials.
+4. **Client.** Set the build-time variables, run `npm run build`, and publish the `dist/` folder as static files. Changing a `VITE_*` value needs a new build. Open the site at `/#lab5`.
+5. **Firebase authorised domains.** In the Firebase console, Authentication, Settings, Authorised domains, add the client's domain. Google sign-in fails on a domain that is not listed.
+6. **Proxy.** Set `TRUST_PROXY` to the number of proxies in front of the API (usually `1` on a managed host). Without it the server sees the proxy's address, not the client's, and endorsement voter hashes are computed from that address.
+
+**Secret scan (must print nothing).** Run it before every evidence commit and before deploying. The pattern writes `[p]rivate_key` so this README does not match itself:
+
+```powershell
+git ls-files | Where-Object { $_ -notlike 'docs/evidence/*' } | ForEach-Object { Select-String -Path $_ -Pattern 'AIza[0-9A-Za-z_-]{35}|-----BEGIN [A-Z ]*PRIVATE KEY-----|"[p]rivate_key"|mongodb(\+srv)?://[^<\s:]+:[^<\s@]+@' }
+git log --all --oneline -S"BEGIN PRIVATE KEY"
+```
+
+Known limits:
+
+- `/api/health` only proves the process is up. It does not check MongoDB, Pusher or Firebase, so a green check does not prove chat works.
+- After 8 consecutive Change Stream failures the server logs the error and stops reconnecting. Realtime delivery then needs a process restart; sending messages still works because they are stored first.
+- There is still no application-level API rate limiter. Apply request limits at the host or gateway.
+- The `.env.example` values are placeholders. A browser Firebase key is public by design, but restrict it in the Firebase console.
+
+Not verified by automated tests (they need your own deployment): the deployed client and API URLs, Google sign-in on the deployed domain, that exactly one WebSocket stays open across 20 messages in one room, the drawer at 599px and 601px container width, Lighthouse Accessibility, and a 401 for a request with no token.
+
 ## Commands
 
 Run them from the repository root.
