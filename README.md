@@ -2,7 +2,7 @@
 
 This branch builds Lab 5 on the Lab 3 baseline. It retains the Lab 3 exercises and adds a reducer-based evidence dashboard, a Reels feed with an atomic endorsement API, Firebase-authenticated room chat, MongoDB Change Streams/Pusher delivery, and browser WebMCP tools.
 
-Project rules are in `Agent.md` and `project-rules.md`. `TASK_DECOMPOSITION.md` is the work breakdown for the lab. Demo evidence/Reel records are synthetic interface examples and are not verified match telemetry. If the Reels API is unavailable or returns no records, two clearly labelled browser-only sample Reels use the supplied local clip `public/videos/lab5-demo.mp4`; endorsement is disabled for those samples. Real Reel records from MongoDB take precedence.
+Project rules are in `Agent.md` and `project-rules.md`. `TASK_DECOMPOSITION.md` is the work breakdown for the lab. Demo evidence/Reel records are synthetic interface examples and are not verified match telemetry. If the Reels API is unavailable or returns no records, six clearly labelled browser-only sample Reels use the supplied local clip `public/videos/lab5-demo.mp4`; endorsement is disabled for those samples. Real Reel records from MongoDB take precedence.
 
 ## Lab 5 local setup
 
@@ -12,14 +12,14 @@ Requirements: Node.js 22 or newer, MongoDB configured as a replica set or a comp
 2. Copy `.env.example` to `.env`. Set the `VITE_FIREBASE_*`, `VITE_PUSHER_*`, `MONGODB_URI`, and Pusher server values for your own local projects. `VITE_API_BASE_URL` can stay empty to use same-origin API paths; `VITE_DEV_API_TARGET` sets the Vite development proxy target. These are example names only; do not commit `.env` or credentials.
 3. Configure Firebase Authentication with Google sign-in enabled. Set `GOOGLE_APPLICATION_CREDENTIALS` to a local Firebase Admin service-account JSON path, or use the host's Application Default Credentials. Keep that file outside Git.
 4. Start the API in one terminal with `npm run server` and Vite in another with `npm run dev`.
-5. Open `http://localhost:5173/#lab5`. Select **Reels**; the two browser-only samples can demonstrate playback without MongoDB. Configure Reel documents in MongoDB to exercise real API endorsements. The app does not seed or claim real telemetry.
+5. Open `http://localhost:5173/#lab5`. Select **Reels**; the six browser-only samples can demonstrate playback and the filters without MongoDB. Configure Reel documents in MongoDB to exercise real API endorsements. The app does not seed or claim real telemetry.
 
 `VITE_*` values are public browser configuration and are embedded in the client bundle; never put private keys or server secrets in them. `GOOGLE_APPLICATION_CREDENTIALS` is resolved by the server process (started from `server/`); the example path is relative to that directory.
 
 ### Lab 5 API contracts
 
 - `GET /api/v2/reels` returns newest-first Reel documents.
-- `PATCH /api/v2/reels/:id/endorse` atomically increments `endorsements`; returns 400 for an invalid id and 404 when no Reel exists.
+- `PATCH /api/v2/reels/:id/endorse` and `POST /api/v2/reels/:id/signatures` share one handler. Both require `Authorization: Bearer <Firebase ID token>` (401 otherwise), return 400 for an invalid id and 404 when no Reel exists, and 409 `{ "error": "Already endorsed" }` when the same voter endorsed that Reel before. A successful call atomically increments `endorsements` and returns the updated Reel.
 - `POST /api/v2/chat/messages` requires `Authorization: Bearer <Firebase ID token>` and JSON `{ "roomId": "appeals", "text": "..." }`. The server accepts a lowercase alphanumeric/hyphen room slug from 1 to 40 characters and derives sender identity and role from verified claims. The current UI and send tool offer `telemetry`, `appeals`, and `general`. New inserts are sent to Pusher as `chat-message` on `room-{roomId}`.
 - The browser tools are `searchEvidenceClips` (read only, synthetic local records) and `sendSupportMessage` (requires the user to confirm the exact room and text before a request is sent).
 
@@ -30,6 +30,36 @@ There is no application-level API rate limiter in this lab implementation. Apply
 WebMCP is an evolving browser API. The implementation prefers `document.modelContext`, falls back to `navigator.modelContext`, and unregisters tools with an `AbortSignal`. Use a compatible Chromium build with its WebMCP preview feature enabled; localhost is a secure context for local development. Firebase, Pusher, MongoDB Change Streams, real video playback, WebSocket counts, and interactive WebMCP approval require local service configuration and manual browser verification. Automated tests do not claim those live checks.
 
 `robots.txt` and `llms.txt` describe the public discovery policy and API contracts; they do not enable an agent to bypass Firebase authentication or the explicit send confirmation.
+
+### Homework 1: telemetry reels and signed endorsement
+
+The Reels tab of `#lab5` adds a recoil telemetry HUD, player and stage filters, and a signed endorsement.
+
+- **Sample data only.** Himass and TanVuu appear only as filter labels. Every telemetry number is synthetic: "Sample data, not verified match telemetry." No real match, ban date or timeline is stated anywhere in this project.
+- **HUD.** Each reel shows `fps`, `verticalRecoilDeg` and `syncOffsetMs` and a text badge: `NOMINAL` when fps is 59.4 or higher, `MARGINAL` from 55 up to 59.4, `DESYNC` below 55.
+- **Filters.** The player and stage selects store raw values in the app reducer; the visible list is computed during render. With no match the feed says so.
+- **Signed endorsement.** Endorsing needs Google sign-in. The server inserts an `AppealSignature` (unique on `{ reelId, voterHash }`), then increments `endorsements` with `$inc`. A repeat returns 409 and changes nothing; if the increment fails, the new signature is removed.
+- **Known limit.** `voterHash` is the SHA-256 digest of `${ip}:${uid}`, so the same account on a different network address counts as a new voter. The raw IP and uid are never stored.
+- **Try it with MongoDB.** Replace `<client-origin>` and run in `mongosh` against your database. The sample Reels in the browser are used when the collection is empty.
+
+```js
+const clip = '<client-origin>/videos/lab5-demo.mp4'
+const summary = 'Synthetic UI sample only. No verified match telemetry.'
+const now = new Date()
+db.evidencereels.insertMany([
+  ['Sample Reel 01', 'himass', 'qualifier', 60.0, 14.2, 0],
+  ['Sample Reel 02', 'tanvuu', 'qualifier', 59.6, 13.8, 12],
+  ['Sample Reel 03', 'himass', 'group-stage', 57.2, 15.1, 38],
+  ['Sample Reel 04', 'tanvuu', 'group-stage', 55.4, 14.9, 41],
+  ['Sample Reel 05', 'himass', 'finals', 52.8, 16.3, 96],
+  ['Sample Reel 06', 'tanvuu', 'finals', 60.0, 13.5, 3],
+].map(([title, playerTag, stage, fps, verticalRecoilDeg, syncOffsetMs]) => ({
+  title, videoUrl: clip, playerTag, stage, endorsements: 0, createdAt: now, updatedAt: now,
+  telemetry: { fps, verticalRecoilDeg, syncOffsetMs, summary },
+})))
+```
+
+Not verified by automated tests: the live Firebase sign-in, the real database counter, the browser layout, the Profiler render counts and Lighthouse. Those need the author's own run.
 
 ## Commands
 

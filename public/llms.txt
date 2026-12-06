@@ -4,8 +4,8 @@ This site contains a Lab 5 learning project. Evidence archive records are synthe
 
 ## Public API
 
-- `GET /api/v2/reels`: returns Reel documents ordered newest first. A Reel has `_id`, `title`, `videoUrl`, `telemetry`, `endorsements`, `createdAt`, and `updatedAt`.
-- `PATCH /api/v2/reels/{id}/endorse`: atomically increments the numeric `endorsements` field. It returns `400` for an invalid id and `404` if the Reel does not exist.
+- `GET /api/v2/reels`: returns Reel documents ordered newest first. A Reel has `_id`, `title`, `videoUrl`, `telemetry` (`fps`, `verticalRecoilDeg`, `syncOffsetMs`, optional `summary`), optional `playerTag` (`himass` or `tanvuu`) and `stage`, `endorsements`, `createdAt`, and `updatedAt`. All telemetry is synthetic sample data, not verified match telemetry.
+- `PATCH /api/v2/reels/{id}/endorse` and `POST /api/v2/reels/{id}/signatures`: one shared handler. Requires a valid Firebase ID token in the Bearer authorization header (`401` otherwise). It records one signature per voter and Reel, then atomically increments the numeric `endorsements` field and returns the updated Reel. It returns `400` for an invalid id, `404` if the Reel does not exist, and `409` with `{ "error": "Already endorsed" }` when the same voter endorsed that Reel before; a `409` changes nothing.
 - `POST /api/v2/chat/messages`: requires a valid Firebase ID token in the Bearer authorization header. JSON body: `{ "roomId": "lowercase-room-slug", "text": "message, up to 2000 characters" }`. The server accepts room slugs matching `^[a-z0-9-]{1,40}$`; the current UI and send tool offer `telemetry`, `appeals`, and `general`. The server derives `senderUid`, `senderName`, and `role` from verified identity; client-supplied identity fields are ignored. Successful inserts are broadcast as `chat-message` on `room-{roomId}` with a stable `_id`.
 
 ## Rate limits and security
