@@ -107,6 +107,12 @@
   --color-dialog-backdrop: rgb(2 6 23 / 72%);
   --dialog-fade-duration: 150ms;
 
+  /* Chat bubbles (Lab 5 Homework 3); contrast is checked by tokens.contrast.test.js */
+  --color-bubble-bg: #e2e8f0;
+  --color-bubble-text: #0f172a;
+  --color-bubble-own-bg: #1d4ed8;
+  --color-bubble-own-text: #ffffff;
+
   /* Situationship (Bonus) */
   --color-red-flag-bg: var(--color-skeleton);
   --color-red-flag-border: var(--color-alert-border);
@@ -130,4 +136,8 @@
   --color-tier-core-text: #dbeafe;
   --color-tier-awareness-bg: #713f12;
   --color-tier-awareness-text: #fef3c7;
+  --color-bubble-bg: #334155;
+  --color-bubble-text: #f8fafc;
+  --color-bubble-own-bg: #60a5fa;
+  --color-bubble-own-text: #0f172a;
 }
