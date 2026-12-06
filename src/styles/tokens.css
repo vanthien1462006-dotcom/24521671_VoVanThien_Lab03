@@ -100,6 +100,13 @@
   --color-claim-pressed-bg: var(--color-claim-bg);
   --color-claim-pressed-text: var(--color-claim-text);
 
+  /* Approval dialog (Lab 5 Homework 2) */
+  --color-dialog-bg: var(--color-card-bg);
+  --color-dialog-text: var(--color-text);
+  --color-dialog-payload-bg: var(--color-page-bg);
+  --color-dialog-backdrop: rgb(2 6 23 / 72%);
+  --dialog-fade-duration: 150ms;
+
   /* Situationship (Bonus) */
   --color-red-flag-bg: var(--color-skeleton);
   --color-red-flag-border: var(--color-alert-border);
