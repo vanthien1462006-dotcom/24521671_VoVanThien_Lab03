@@ -85,3 +85,31 @@ Logged 2026-12-06, task L5H-T02 (found when Homework 1 started).
 **Verification:** `npm test` at the start of Homework 1, run before any edit, showed the one failure. After the fix it showed 352 of 352 passing.
 
 **Engineering Fix (commit `778537f`, row added in `57adb26`):** The test now expects `text`. The code was already correct, so only that one expected field changed.
+
+## Lab 5 Failure #04: a new lint warning was committed with the input sanitiser
+
+Logged 2026-12-06, task L5H2-T06.
+
+**Prompt:** Add pure tool input validation and sanitising for the WebMCP toolkit (task L5H2-T06).
+
+**AI Code:** `src/hooks/validateToolInput.js` (commit `6cd1120`) matched control characters with `/[ --]/g`.
+
+**Bug:** `oxlint` reports `eslint(no-control-regex)` for that line, so `npm run lint` went from one known warning to two. The pre-commit check read the test and build results and did not compare the lint warning count, so the commit went in with the new warning. Project rules say not to commit when a check fails.
+
+**Verification:** `npm run lint` after the commit listed `src/hooks/validateToolInput.js:4:30: warning eslint(no-control-regex)` next to the old `PubgMatchTelemetry.jsx` warning. After the fix it lists only the old one.
+
+**Engineering Fix (commit `bd54b81`, row added in `b8cbae8`):** The regex is now `/\p{Cc}/gu`, the same set of characters, and the 21 sanitiser tests pass unchanged. From then on the lint warning count (baseline 1) was compared before every commit; the same warning appeared again in `agentTools.test.js` and was fixed before it was committed.
+
+## Lab 5 Failure #05: the existing search tool lacked the rate limit and strict schema the rules require
+
+Logged 2026-12-06, task L5H2-T22.
+
+**Prompt:** Homework 2 rules in `project-rules.md` section 22.4: every tool has `additionalProperties: false`, and each read-only tool accepts at most 100 calls per rolling 60 seconds. The existing `searchEvidenceClips` tool was to stay.
+
+**AI Code:** The new toolkit (`agentTools.js` and the commits up to `06fcf57`) gave the three new tools strict schemas and a rate limiter. `searchEvidenceClips` in `useEvidenceMcp.js` kept its old schema (no `additionalProperties: false`, no length cap) and had no limiter.
+
+**Bug:** One read-only tool broke the rule that the same document states for all of them. It was found while writing `public/llms.txt`, whose sentence "each read-only tool accepts at most 100 calls per minute" would have been false. Nothing in the tests covered the old tool's schema or limit.
+
+**Verification:** Reading `useEvidenceMcp.js` before writing the document. The four new tests (schema, validation, 100 calls then a refusal, and recovery after the window slides) first failed because the factory did not exist, then passed.
+
+**Engineering Fix (commit `f3eed0f`, row added in `ebbf60b`):** `createEvidenceSearchTool` adds `additionalProperties: false`, `maxLength: 100` on `player`, validation through `validateToolInput`, and the 100 calls per minute limiter. Its result for valid input is unchanged.
