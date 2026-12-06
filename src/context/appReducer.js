@@ -5,6 +5,8 @@ const EMPTY_LIST = Object.freeze([])
 const THEMES = new Set(['dark', 'light'])
 const TABS = new Set(['reels', 'evidence', 'chat'])
 const REEL_SOURCES = new Set(['api', 'demo'])
+// Same cap as a chat message on the server, so a staged draft can always be sent.
+const MAX_APPEAL_DRAFT_LENGTH = 2000
 
 /** @type {AppState} */
 export const initialAppState = Object.freeze({
@@ -20,6 +22,7 @@ export const initialAppState = Object.freeze({
   reelsSource: 'api',
   reelPlayer: 'all',
   reelStage: 'all',
+  appealDraft: null,
 })
 
 /** @param {unknown} value */
@@ -78,6 +81,22 @@ function copyReels(reels) {
       return Object.freeze({ ...reel })
     }),
   )
+}
+
+/** @param {unknown} value @param {string} name */
+function requireNonEmptyString(value, name) {
+  if (typeof value !== 'string' || value.trim() === '') throw new TypeError(`${name} must be a non-empty string`)
+}
+
+/** @param {{ id?: unknown, reelId?: unknown, text?: unknown }} action */
+function copyAppealDraft({ id, reelId, text }) {
+  requireNonEmptyString(id, 'id')
+  requireNonEmptyString(reelId, 'reelId')
+  requireNonEmptyString(text, 'text')
+  if (text.length > MAX_APPEAL_DRAFT_LENGTH) {
+    throw new RangeError(`text must be at most ${MAX_APPEAL_DRAFT_LENGTH} characters`)
+  }
+  return Object.freeze({ id, reelId, text })
 }
 
 /** @param {unknown} message */
@@ -150,6 +169,16 @@ export function appReducer(state, action) {
       if (typeof action.reelStage !== 'string') throw new TypeError('reelStage must be a string')
       return state.reelStage === action.reelStage ? state : { ...state, reelStage: action.reelStage }
     }
+    case 'SET_APPEAL_DRAFT': {
+      const appealDraft = copyAppealDraft(action)
+      const current = state.appealDraft
+      if (current && current.id === appealDraft.id && current.reelId === appealDraft.reelId && current.text === appealDraft.text) {
+        return state
+      }
+      return { ...state, appealDraft }
+    }
+    case 'CLEAR_APPEAL_DRAFT':
+      return state.appealDraft === null ? state : { ...state, appealDraft: null }
     case 'APPEND_MESSAGE': {
       const message = copyMessage(action.message)
       if (state.messages.some((existing) => existing._id === message._id)) return state

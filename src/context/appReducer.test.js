@@ -36,6 +36,7 @@ test('initialAppState has the Lab 5 defaults and frozen empty collections', () =
     reelsSource: 'api',
     reelPlayer: 'all',
     reelStage: 'all',
+    appealDraft: null,
   })
   assert.ok(Object.isFrozen(initialAppState))
   assert.ok(Object.isFrozen(initialAppState.evidenceList))
@@ -194,6 +195,51 @@ test('reel filters do not store a derived list and leave other state untouched',
   assert.deepEqual(Object.keys(next), Object.keys(initialAppState))
   assert.equal(next.evidenceList, initialAppState.evidenceList)
   assert.equal(next.messages, initialAppState.messages)
+})
+
+const draft = { id: 'draft-1', reelId: 'demo-reel-01', text: 'Sample appeal text for review.' }
+
+test('SET_APPEAL_DRAFT stores a frozen copy of the draft without mutating prior state', () => {
+  const next = appReducer(initialAppState, { type: 'SET_APPEAL_DRAFT', ...draft })
+  assert.deepEqual(next.appealDraft, draft)
+  assert.ok(Object.isFrozen(next.appealDraft))
+  assert.equal(initialAppState.appealDraft, null)
+  assert.deepEqual(Object.keys(next), Object.keys(initialAppState))
+  assert.equal(next.messages, initialAppState.messages)
+})
+
+test('SET_APPEAL_DRAFT keeps only id, reelId and text', () => {
+  const next = appReducer(initialAppState, { type: 'SET_APPEAL_DRAFT', ...draft, extra: 'ignored', type2: 'x' })
+  assert.deepEqual(Object.keys(next.appealDraft).toSorted(), ['id', 'reelId', 'text'])
+})
+
+test('SET_APPEAL_DRAFT replaces an earlier draft and ignores an identical repeat', () => {
+  const first = appReducer(initialAppState, { type: 'SET_APPEAL_DRAFT', ...draft })
+  assert.equal(appReducer(first, { type: 'SET_APPEAL_DRAFT', ...draft }), first)
+  const second = appReducer(first, { type: 'SET_APPEAL_DRAFT', ...draft, id: 'draft-2', text: 'Another draft.' })
+  assert.equal(second.appealDraft.id, 'draft-2')
+  assert.equal(first.appealDraft.id, 'draft-1')
+})
+
+test('SET_APPEAL_DRAFT rejects empty or malformed fields and over-long text', () => {
+  const run = (patch) => () => appReducer(initialAppState, { type: 'SET_APPEAL_DRAFT', ...draft, ...patch })
+  assert.throws(run({ text: '' }), TypeError)
+  assert.throws(run({ text: '   \n ' }), TypeError)
+  assert.throws(run({ text: 42 }), TypeError)
+  assert.throws(run({ id: '' }), TypeError)
+  assert.throws(run({ id: undefined }), TypeError)
+  assert.throws(run({ reelId: ' ' }), TypeError)
+  assert.throws(run({ reelId: null }), TypeError)
+  assert.throws(run({ text: 'x'.repeat(2001) }), RangeError)
+  assert.equal(appReducer(initialAppState, { type: 'SET_APPEAL_DRAFT', ...draft, text: 'x'.repeat(2000) }).appealDraft.text.length, 2000)
+})
+
+test('CLEAR_APPEAL_DRAFT removes the draft and ignores a repeat', () => {
+  const withDraft = appReducer(initialAppState, { type: 'SET_APPEAL_DRAFT', ...draft })
+  const cleared = appReducer(withDraft, { type: 'CLEAR_APPEAL_DRAFT' })
+  assert.equal(cleared.appealDraft, null)
+  assert.deepEqual(withDraft.appealDraft, draft)
+  assert.equal(appReducer(cleared, { type: 'CLEAR_APPEAL_DRAFT' }), cleared)
 })
 
 test('appReducer rejects malformed and unknown actions', () => {

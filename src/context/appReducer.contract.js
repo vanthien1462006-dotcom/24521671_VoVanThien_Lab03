@@ -32,6 +32,16 @@
  * @property {ReelsSource} reelsSource
  * @property {string} reelPlayer Raw filter input; `'all'` means no filter.
  * @property {string} reelStage Raw filter input; `'all'` means no filter.
+ * @property {AppealDraft | null} appealDraft A draft staged by the `draftCommunityAppeal` tool after human approval.
+ */
+
+/**
+ * Text staged in the chat composer for a human to read and send. It is never sent by a tool.
+ * `id` comes from the caller (`crypto.randomUUID()`), so the reducer stays pure.
+ * @typedef {Object} AppealDraft
+ * @property {string} id
+ * @property {string} reelId
+ * @property {string} text 1-2000 characters.
  */
 
 /**
@@ -46,9 +56,11 @@
  * @typedef {{ type: 'SET_REELS', reels: readonly import('../components/recoilTelemetry.contract.js').TelemetryReel[], source: ReelsSource }} SetReelsAction
  * @typedef {{ type: 'SET_REEL_PLAYER', reelPlayer: string }} SetReelPlayerAction
  * @typedef {{ type: 'SET_REEL_STAGE', reelStage: string }} SetReelStageAction
+ * @typedef {{ type: 'SET_APPEAL_DRAFT', id: string, reelId: string, text: string }} SetAppealDraftAction
+ * @typedef {{ type: 'CLEAR_APPEAL_DRAFT' }} ClearAppealDraftAction
  * @typedef {{ type: 'APPEND_MESSAGE', message: ChatMessage }} AppendMessageAction
  * @typedef {{ type: 'CLEAR_MESSAGES' }} ClearMessagesAction
- * @typedef {SetThemeAction | ToggleThemeAction | SetActiveTabAction | SetActiveRoomAction | SetEvidenceListAction | SetFilterTagAction | SetCurrentPageAction | SetPageSizeAction | SetReelsAction | SetReelPlayerAction | SetReelStageAction | AppendMessageAction | ClearMessagesAction} AppAction
+ * @typedef {SetThemeAction | ToggleThemeAction | SetActiveTabAction | SetActiveRoomAction | SetEvidenceListAction | SetFilterTagAction | SetCurrentPageAction | SetPageSizeAction | SetReelsAction | SetReelPlayerAction | SetReelStageAction | SetAppealDraftAction | ClearAppealDraftAction | AppendMessageAction | ClearMessagesAction} AppAction
  */
 
 export {}
