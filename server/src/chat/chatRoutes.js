@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { Message } from './Message.js'
+import { isAllowedRoom } from './rooms.js'
 import { verifyFirebaseToken } from '../middleware/verifyFirebaseToken.js'
 
 export function createChatRouter({ MessageModel = Message, verifyToken = verifyFirebaseToken } = {}) {
@@ -9,7 +10,8 @@ export function createChatRouter({ MessageModel = Message, verifyToken = verifyF
     try {
       const roomId = typeof request.body?.roomId === 'string' ? request.body.roomId.trim().toLowerCase() : ''
       const text = typeof request.body?.text === 'string' ? request.body.text.trim() : ''
-      if (!/^[a-z0-9-]{1,40}$/.test(roomId) || text.length < 1 || text.length > 2000) {
+      // Only the whitelisted rooms exist; anything else is refused before the database is touched.
+      if (!isAllowedRoom(roomId) || text.length < 1 || text.length > 2000) {
         return response.status(400).json({ error: 'A valid roomId and message text are required' })
       }
       const senderName = String(request.user.name || request.user.email || 'Member').trim().slice(0, 80)
