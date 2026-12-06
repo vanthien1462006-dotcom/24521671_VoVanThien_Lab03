@@ -1,0 +1,19 @@
+.dialog {
+  max-width: min(100% - 2rem, 36rem);
+}
+
+.content {
+  display: grid;
+}
+
+.payload {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
