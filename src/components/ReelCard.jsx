@@ -71,26 +71,32 @@ export function ReelCard({ reel, onEndorse, isDemo = false }) {
         preload="metadata"
         aria-label={reel.title}
       />
-      <div className={styles.overlay}>
+      <section className={styles.overlay}>
         <h2>{reel.title}</h2>
         {reel.telemetry?.summary && <p className={styles.ticker}>{reel.telemetry.summary}</p>}
-        <div className={styles.controls}>
-          <button type="button" onClick={togglePlayback} aria-label={playing ? 'Pause reel' : 'Play reel'}>
-            {playing ? 'Pause' : 'Play'}
-          </button>
-          <button type="button" onClick={() => setMuted((value) => !value)} aria-pressed={!muted}>
-            {muted ? 'Unmute' : 'Mute'}
-          </button>
-          {isDemo ? (
-            <button type="button" disabled>Demo only — endorsement unavailable</button>
-          ) : (
-            <button type="button" onClick={handleEndorse} disabled={endorsing}>
-              {endorsing ? 'Sending…' : `Endorse (${reel.endorsements ?? 0})`}
+        <menu className={styles.controls} aria-label="Reel controls">
+          <li>
+            <button type="button" onClick={togglePlayback} aria-label={playing ? 'Pause reel' : 'Play reel'}>
+              {playing ? 'Pause' : 'Play'}
             </button>
-          )}
-        </div>
+          </li>
+          <li>
+            <button type="button" onClick={() => setMuted((value) => !value)} aria-pressed={!muted}>
+              {muted ? 'Unmute' : 'Mute'}
+            </button>
+          </li>
+          <li>
+            {isDemo ? (
+              <button type="button" disabled>Demo only — endorsement unavailable</button>
+            ) : (
+              <button type="button" onClick={handleEndorse} disabled={endorsing}>
+                {endorsing ? 'Sending…' : `Endorse (${reel.endorsements ?? 0})`}
+              </button>
+            )}
+          </li>
+        </menu>
         {endorsementError && <p role="alert">{endorsementError}</p>}
-      </div>
+      </section>
     </article>
   )
 }

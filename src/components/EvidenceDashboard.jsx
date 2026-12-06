@@ -14,10 +14,10 @@ export function EvidenceDashboard() {
   return (
     <section className={styles.dashboard} aria-labelledby="dashboard-title">
       <header className={styles.header}>
-        <div>
+        <hgroup>
           <h2 id="dashboard-title">Evidence dashboard</h2>
           <p>Browse sample evidence records using the tag filter and page controls.</p>
-        </div>
+        </hgroup>
         <ThemeToggle />
       </header>
       <p className={styles.notice} role="note">
