@@ -1,0 +1,11 @@
+.hud {
+  display: grid;
+}
+
+.metrics {
+  margin: 0;
+}
+
+.badge {
+  margin: 0;
+}
