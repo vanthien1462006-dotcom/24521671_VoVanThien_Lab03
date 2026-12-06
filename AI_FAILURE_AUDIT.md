@@ -113,3 +113,45 @@ Logged 2026-12-06, task L5H2-T22.
 **Verification:** Reading `useEvidenceMcp.js` before writing the document. The four new tests (schema, validation, 100 calls then a refusal, and recovery after the window slides) first failed because the factory did not exist, then passed.
 
 **Engineering Fix (commit `f3eed0f`, row added in `ebbf60b`):** `createEvidenceSearchTool` adds `additionalProperties: false`, `maxLength: 100` on `player`, validation through `validateToolInput`, and the 100 calls per minute limiter. Its result for valid input is unchanged.
+
+## Lab 5 Failure #06: the chat server accepted any room name
+
+Logged 2026-12-06, task L5H3-T03.
+
+**Prompt:** Not recorded. The code comes from the Lab 5 baseline chat API written before Homework 3, and its original prompt was not saved.
+
+**AI Code:** `server/src/chat/chatRoutes.js` validated `roomId` only with `/^[a-z0-9-]{1,40}$/`, so any well-formed name created a room on first use.
+
+**Bug:** A signed-in user could write messages into `telemetry`, `general`, `admin` or any invented slug. The UI offered fixed rooms, but the server did not enforce them, so the client list was the only guard. Homework 3 requires exactly two rooms.
+
+**Verification:** In L5H3-T03 I first added a test that posts to `telemetry`, `general`, `hen_ho`, `appeals-2`, `admin`, `a` and `__proto__` and expects 400 with no database write. Before the fix that one test failed (1 of 6 failing in `chatRoutes.test.js`); the other new tests passed because the 401 check already existed.
+
+**Engineering Fix (commit `d525f1c`):** The route now calls `isAllowedRoom` from `server/src/chat/rooms.js` (exact match against `appeals` and `hen-ho`, after trimming and lowercasing) and answers 400 before touching the database. All 6 tests in that file pass.
+
+## Lab 5 Failure #07: the Change Stream never reconnected after an error
+
+Logged 2026-12-06, task L5H3-T05.
+
+**Prompt:** Not recorded. The code comes from the Lab 5 baseline realtime module written before Homework 3, and its original prompt was not saved.
+
+**AI Code:** `server/src/realtime/changeStream.js` opened one stream, reported errors through `onError` and did nothing else.
+
+**Bug:** After a network blip or a failover the stream stayed dead while the server kept running, so new messages were saved but never published to Pusher until someone restarted the process. The stream also watched every insert, not only whitelisted rooms.
+
+**Verification:** In L5H3-T05 I wrote 16 tests first (backoff of 1000, 2000 and 4000 ms, the 30000 ms cap, `resumeAfter` from the last change, reset after a success, stop after 8 failures, `stop()` cancelling a retry, late events from a replaced stream). Before the change 14 of the 19 tests in `changeStream.test.js` failed. A real MongoDB failover was not tested.
+
+**Engineering Fix (commits `5cb60ec` for the room filter and `2211f75` for recovery):** The pipeline matches inserts whose `fullDocument.roomId` is in the whitelist. On error the stream is closed, the retry waits `min(30000, 1000 * 2^attempt)` ms and reopens with `resumeAfter`. After 8 consecutive failures it reports once more and stops. My first version also failed the test for a late error from a replaced stream, so a no-op error listener now stays attached to a replaced or stopped stream (Node throws when an `error` event has no listener); a later test covers it.
+
+## Lab 5 Failure #08: a message send could not be cancelled
+
+Logged 2026-12-06, task L5H3-T09.
+
+**Prompt:** Not recorded. The code comes from the Lab 5 baseline chat workspace written before Homework 3, and its original prompt was not saved.
+
+**AI Code:** `ChatComposer` in `src/components/ChatWorkspace.jsx` called `sendChatMessage({ roomId, text, idToken })` without a signal, although `sendChatMessage` already accepts one.
+
+**Bug:** If the person left the room or the page while a request was in flight, the request kept running and the component could set state after it was gone. Aborting it would also have shown the "could not be sent" message unless an abort was told apart from a real failure.
+
+**Verification:** Found by reading the code against the Homework 3 invariant (an in-flight send is aborted on unmount and an abort is not an error). There is no automated test for it, because the repository has no component test runner; the component was only rendered once on the server to check its markup. The abort behaviour was not exercised in a browser.
+
+**Engineering Fix (commit `745b235`):** The composer keeps an `AbortController`, aborts it in an effect cleanup, passes its signal to `sendChatMessage`, and treats an aborted request as silent: no status message and no state update.
