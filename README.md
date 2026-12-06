@@ -20,7 +20,7 @@ Requirements: Node.js 22 or newer, MongoDB configured as a replica set or a comp
 
 - `GET /api/v2/reels` returns newest-first Reel documents.
 - `PATCH /api/v2/reels/:id/endorse` and `POST /api/v2/reels/:id/signatures` share one handler. Both require `Authorization: Bearer <Firebase ID token>` (401 otherwise), return 400 for an invalid id and 404 when no Reel exists, and 409 `{ "error": "Already endorsed" }` when the same voter endorsed that Reel before. A successful call atomically increments `endorsements` and returns the updated Reel.
-- `POST /api/v2/chat/messages` requires `Authorization: Bearer <Firebase ID token>` and JSON `{ "roomId": "appeals", "text": "..." }`. The server accepts a lowercase alphanumeric/hyphen room slug from 1 to 40 characters and derives sender identity and role from verified claims. The current UI and send tool offer `telemetry`, `appeals`, and `general`. New inserts are sent to Pusher as `chat-message` on `room-{roomId}`.
+- `POST /api/v2/chat/messages` requires `Authorization: Bearer <Firebase ID token>` and JSON `{ "roomId": "appeals", "text": "..." }`. The only rooms are `appeals` and `hen-ho`: the server trims and lowercases `roomId`, answers 400 for any other value and writes nothing, and derives sender identity and role from verified claims. The room list is defined once in the client (`src/data/chatRooms.js`) and once on the server (`server/src/chat/rooms.js`); a test checks that they agree. New inserts are sent to Pusher as `chat-message` on `room-{roomId}`.
 - The browser tools are `searchEvidenceClips` (read only, synthetic local records) and `sendSupportMessage` (requires the user to confirm the exact room and text before a request is sent).
 
 There is no application-level API rate limiter in this lab implementation. Apply request limits at the hosting/API gateway before exposing the API publicly. Do not assume browser or agent-provided text is trusted.
@@ -84,7 +84,7 @@ Known limits:
 
 - The 100 calls per minute limit is kept in the page (one counter per tool, per tab). It is not a server limit, and the API still has none.
 - A staged draft replaces whatever text was typed in the composer, because the composer restarts from the draft. The person has already read the exact draft text in the approval dialog before this happens.
-- `sendSupportMessage` still uses the room list `telemetry`, `appeals`, `general`; Homework 3 changes the rooms.
+- `sendSupportMessage` accepts the same two rooms as the chat (`appeals`, `hen-ho`), taken from `src/data/chatRooms.js`.
 - The approval dialog uses `::backdrop` and `showModal()`, which need a current browser.
 
 Not verified by automated tests (they need your own run in a WebMCP-enabled Chromium): that the five tools appear in the browser's tool list, that a read call returns a result, that a write call opens the dialog with the exact text, that Cancel and Escape change nothing, that focus returns to the previous control, and that the tools disappear after leaving the dashboard. The dialog contrast ratios in the stylesheet were calculated from the colour tokens, not measured on a rendered page.
