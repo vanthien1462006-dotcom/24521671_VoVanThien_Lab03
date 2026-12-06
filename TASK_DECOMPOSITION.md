@@ -1151,6 +1151,7 @@ One row is one task and one atomic commit. The row exists before the task it des
 | L5H1-T18 | Record real HW1 AI defects (conditional) | `AI_FAILURE_AUDIT.md` | Only defects that happened; skip the row if none. | `docs(audit): record homework 1 ai failures` |
 | L5H1-T19 | Archive HW1 evidence and prompt log | `docs/evidence/L5HW1_TelemetryReels/*.png`, `docs/prompt_logs/L5HW1_TelemetryReels.txt` | Author-supplied files only; secret scan clean. | `docs(evidence): archive lab5 homework 1 screenshots and prompt log` |
 | L5H1-T20 | HW1 verification gate | No source changes | Part 10.6 passes. | No commit |
+| L5H1-T21 | Fix reel title contrast on the dark theme (found in the author's screenshot) | `src/components/ReelCard.module.css` | Card text uses a token that stays light in both themes instead of `--color-card-bg`, which turns navy on the dark theme; the scrim starts higher; no colour literal outside `tokens.css`. | `style(reels): fix reel title contrast on dark theme` |
 
 ### 10.6 Verification gate
 
