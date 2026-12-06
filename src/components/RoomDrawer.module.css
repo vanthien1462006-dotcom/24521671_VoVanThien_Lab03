@@ -1,5 +1,43 @@
+/* The nearest container is the `.rooms` wrapper in ChatWorkspace.module.css (container-type: inline-size). */
+.toggle,
+.room {
+  min-width: 44px;
+  min-height: max(44px, var(--control-min-height));
+  padding: var(--control-padding);
+  border: var(--control-border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-control-bg);
+  color: var(--color-control-text);
+  font: inherit;
+  cursor: pointer;
+}
+
 .toggle {
-  min-height: var(--control-min-height);
+  width: 100%;
+  text-align: start;
+}
+
+.room {
+  width: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+/* The current room is marked by weight and an inset bar as well as colour. */
+.room[aria-current='true'] {
+  border-color: var(--color-accent);
+  box-shadow: inset var(--space-1) 0 0 var(--color-accent);
+  font-weight: 700;
+}
+
+.toggle:focus-visible,
+.room:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.list {
+  margin-top: var(--space-2);
 }
 
 .list[data-open='false'] {
@@ -7,11 +45,33 @@
 }
 
 .items {
+  display: grid;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.room {
-  min-height: var(--control-min-height);
+@media (prefers-reduced-motion: no-preference) {
+  .toggle,
+  .room {
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+}
+
+/* From 600px of container width the list is always visible and the toggle is not needed. */
+@container (min-width: 600px) {
+  .toggle {
+    display: none;
+  }
+
+  .list,
+  .list[data-open='false'] {
+    display: block;
+    margin-top: 0;
+  }
+
+  .items {
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  }
 }
