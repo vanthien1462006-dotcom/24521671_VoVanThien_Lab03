@@ -1,41 +1,37 @@
-import { useEffect, useState } from 'react'
-import { endorseReel, fetchReels } from '../api/reels.js'
-import { demoReels } from '../data/demoReels.js'
+import { useAppDispatch, useAppState } from '../context/AppContext.js'
+import { endorseReel } from '../api/reels.js'
+import { useFirebaseUser } from '../hooks/useFirebaseUser.js'
+import { filterReels, listReelFilterOptions } from './reelSelectors.js'
 import { ReelCard } from './ReelCard.jsx'
+import { ReelFilterBar } from './ReelFilterBar.jsx'
 import styles from './ReelsFeed.module.css'
 
-export function ReelsFeed() {
-  const [reels, setReels] = useState([])
-  const [isDemo, setIsDemo] = useState(false)
-  const [notice, setNotice] = useState('')
+/**
+ * Vertical reels feed. Reels, their source and the two filter inputs live in the app reducer and are
+ * loaded once by `useReelsLoader`; the visible list is derived here during render. Endorsing needs a
+ * signed-in Firebase user because the server fingerprints the voter.
+ * @param {{ notice?: string }} props
+ */
+export function ReelsFeed({ notice = '' }) {
+  const { reels, reelsSource, reelPlayer, reelStage } = useAppState()
+  const dispatch = useAppDispatch()
+  const { user, ready, error: authError, signIn, configured } = useFirebaseUser()
 
-  useEffect(() => {
-    const controller = new AbortController()
-    fetchReels({ signal: controller.signal })
-      .then((items) => {
-        if (items.length > 0) {
-          setReels(items)
-          setIsDemo(false)
-          setNotice('')
-        } else {
-          setReels(demoReels)
-          setIsDemo(true)
-          setNotice('Showing two local sample Reels. They are interface demos, not verified match footage or telemetry.')
-        }
-      })
-      .catch((reason) => {
-        if (reason.name !== 'AbortError') {
-          setReels(demoReels)
-          setIsDemo(true)
-          setNotice('Reels API is unavailable. Showing two local sample Reels for interface and playback checks only.')
-        }
-      })
-    return () => controller.abort()
-  }, [])
+  const isDemo = reelsSource === 'demo'
+  const visibleReels = filterReels(reels, { player: reelPlayer, stage: reelStage })
+  const options = listReelFilterOptions(reels)
 
-  async function handleEndorse(id) {
-    const updated = await endorseReel(id)
-    setReels((current) => current.map((reel) => reel._id === id ? updated : reel))
+  async function handleEndorse(id, signal) {
+    const idToken = await user.getIdToken()
+    const result = await endorseReel({ id, idToken, signal })
+    if (!result.alreadyEndorsed) {
+      dispatch({
+        type: 'SET_REELS',
+        reels: reels.map((reel) => (reel._id === id ? result.reel : reel)),
+        source: reelsSource,
+      })
+    }
+    return { alreadyEndorsed: result.alreadyEndorsed }
   }
 
   if (reels.length === 0) {
@@ -45,9 +41,31 @@ export function ReelsFeed() {
   return (
     <>
       {notice && <p className={styles.demoNotice} role="note">{notice}</p>}
-      <section className={styles.feed} aria-label={isDemo ? 'Sample Reels feed' : 'Reels feed'}>
-        {reels.map((reel) => <ReelCard key={reel._id} reel={reel} onEndorse={handleEndorse} isDemo={isDemo} />)}
-      </section>
+      <ReelFilterBar
+        options={options}
+        player={reelPlayer}
+        stage={reelStage}
+        visibleCount={visibleReels.length}
+        totalCount={reels.length}
+      />
+      {!isDemo && !user && (
+        <p className={styles.signIn} role="note">
+          Sign in to endorse a reel.{' '}
+          <button type="button" onClick={signIn} disabled={!configured || !ready}>
+            {configured ? 'Sign in with Google' : 'Firebase setup required'}
+          </button>
+        </p>
+      )}
+      {authError && <p role="alert">{authError}</p>}
+      {visibleReels.length === 0 ? (
+        <p className={styles.message} role="status">No reels match these filters.</p>
+      ) : (
+        <section className={styles.feed} aria-label={isDemo ? 'Sample Reels feed' : 'Reels feed'}>
+          {visibleReels.map((reel) => (
+            <ReelCard key={reel._id} reel={reel} onEndorse={handleEndorse} isDemo={isDemo} canEndorse={Boolean(user)} />
+          ))}
+        </section>
+      )}
     </>
   )
 }

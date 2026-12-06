@@ -4,12 +4,14 @@ import { ReelsFeed } from './ReelsFeed.jsx'
 import { ChatWorkspace } from './ChatWorkspace.jsx'
 import { ThemeToggle } from './ThemeToggle.jsx'
 import { useEvidenceMcp } from '../hooks/useEvidenceMcp.js'
+import { useReelsLoader } from '../hooks/useReelsLoader.js'
 import styles from './EvidenceDashboard.module.css'
 
 export function EvidenceDashboard() {
   const { activeTab, evidenceList } = useAppState()
   const dispatch = useAppDispatch()
   useEvidenceMcp(evidenceList)
+  const { notice: reelsNotice } = useReelsLoader(dispatch)
 
   return (
     <section className={styles.dashboard} aria-labelledby="dashboard-title">
@@ -34,7 +36,7 @@ export function EvidenceDashboard() {
           Support chat
         </button>
       </nav>
-      {activeTab === 'reels' ? <ReelsFeed /> : activeTab === 'chat' ? <ChatWorkspace /> : <EvidenceGrid />}
+      {activeTab === 'reels' ? <ReelsFeed notice={reelsNotice} /> : activeTab === 'chat' ? <ChatWorkspace /> : <EvidenceGrid />}
     </section>
   )
 }
