@@ -1,7 +1,13 @@
 import { Message } from '../chat/Message.js'
+import { ROOM_IDS } from '../chat/rooms.js'
+
+// Inserts only, and only in whitelisted rooms, so the stream never carries other traffic.
+const MESSAGE_PIPELINE = Object.freeze([
+  Object.freeze({ $match: { operationType: 'insert', 'fullDocument.roomId': { $in: [...ROOM_IDS] } } }),
+])
 
 export function startMessageChangeStream({ MessageModel = Message, pusher, onError = () => {} }) {
-  const stream = MessageModel.watch([{ $match: { operationType: 'insert' } }], { fullDocument: 'default' })
+  const stream = MessageModel.watch(structuredClone(MESSAGE_PIPELINE), { fullDocument: 'default' })
 
   const handleChange = async (change) => {
     const doc = change.fullDocument
