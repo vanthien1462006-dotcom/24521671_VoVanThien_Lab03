@@ -1213,6 +1213,7 @@ This Part covers Homework 2 (page 20, code contract on slide 31, weight 20%). It
 | L5H2-T20 | HW2 verification gate | No source changes | Part 11.5 passes. | No commit |
 | L5H2-T21 | Remove the lint warning introduced by L5H2-T06 | `src/hooks/validateToolInput.js` | The sanitiser matches control characters with `\p{Cc}` instead of literal control-character ranges; `npm run lint` shows no new warning; the sanitiser tests still pass unchanged. | `fix(webmcp): match control characters without a lint warning` |
 | L5H2-T22 | Validate and rate limit the existing evidence search tool | `src/hooks/useEvidenceMcp.js`, `src/hooks/useEvidenceMcp.test.js` | `searchEvidenceClips` gets `additionalProperties: false`, a `maxLength` on `player`, input validation through `validateToolInput`, and the 100 calls per rolling minute limit, as 22.4 requires of every read tool; its result and behaviour are otherwise unchanged. | `fix(webmcp): validate and rate limit the evidence search tool` |
+| L5H2-T23 | Repair control characters written into an audit entry | `AI_FAILURE_AUDIT.md` | The regex quoted in Failure #04 is written as plain text, so the file contains no control characters and git treats it as text; the other entries are unchanged. | `docs(audit): repair corrupted regex text in failure 04` |
 
 ### 11.5 Verification gate
 
