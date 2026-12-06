@@ -7,7 +7,7 @@
   overflow: hidden;
   scroll-snap-align: start;
   background: var(--color-reel-bg);
-  color: var(--color-card-bg);
+  color: var(--color-reel-control-text);
 }
 
 .video {
@@ -26,7 +26,7 @@
   justify-content: end;
   gap: var(--space-3);
   padding: var(--space-6);
-  background: linear-gradient(transparent 35%, var(--color-reel-scrim));
+  background: linear-gradient(transparent 20%, var(--color-reel-scrim));
 }
 
 .overlay h2,
