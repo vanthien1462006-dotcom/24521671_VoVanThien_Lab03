@@ -33,6 +33,6 @@ test('approval sends the exact validated payload with Firebase token and abort s
   })
   const result = await tool.execute({ roomId: 'general', message: '  Hello room  ' }, { signal: controller.signal })
   assert.equal(prompt, 'Approve posting this message to general?\n\nHello room')
-  assert.deepEqual(sent, { roomId: 'general', message: 'Hello room', idToken: 'signed-token', signal: controller.signal })
+  assert.deepEqual(sent, { roomId: 'general', text: 'Hello room', idToken: 'signed-token', signal: controller.signal })
   assert.deepEqual(result, { status: 'sent', messageId: 'msg-9', roomId: 'general' })
 })
