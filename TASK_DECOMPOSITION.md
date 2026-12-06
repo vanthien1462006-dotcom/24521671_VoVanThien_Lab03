@@ -1211,6 +1211,7 @@ This Part covers Homework 2 (page 20, code contract on slide 31, weight 20%). It
 | L5H2-T18 | Record real HW2 AI defects (conditional) | `AI_FAILURE_AUDIT.md` | Only defects that happened. | `docs(audit): record homework 2 ai failures` |
 | L5H2-T19 | Archive HW2 evidence and prompt log | `docs/evidence/L5HW2_AgenticWebMcp/*.png`, `docs/prompt_logs/L5HW2_AgenticWebMcp.txt` | Author-supplied files only. | `docs(evidence): archive lab5 homework 2 screenshots and prompt log` |
 | L5H2-T20 | HW2 verification gate | No source changes | Part 11.5 passes. | No commit |
+| L5H2-T21 | Remove the lint warning introduced by L5H2-T06 | `src/hooks/validateToolInput.js` | The sanitiser matches control characters with `\p{Cc}` instead of literal control-character ranges; `npm run lint` shows no new warning; the sanitiser tests still pass unchanged. | `fix(webmcp): match control characters without a lint warning` |
 
 ### 11.5 Verification gate
 
