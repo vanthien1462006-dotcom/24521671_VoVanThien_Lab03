@@ -1,13 +1,14 @@
 import { useId, useState } from 'react'
 import { useAppDispatch, useAppState } from '../context/AppContext.js'
 import { useApprovalGate } from '../context/ApprovalContext.js'
+import { CHAT_ROOM_IDS } from '../data/chatRooms.js'
 import { sendChatMessage } from '../api/chat.js'
 import { useFirebaseUser } from '../hooks/useFirebaseUser.js'
 import { useRealtimeRoom } from '../hooks/useRealtimeRoom.js'
 import { useWebMcpChatTools } from '../hooks/useWebMcpChatTools.js'
 import styles from './ChatWorkspace.module.css'
 
-const CHAT_ROOMS = Object.freeze(['telemetry', 'appeals', 'general'])
+const CHAT_ROOMS = CHAT_ROOM_IDS
 
 /**
  * Message composer. It is keyed by the staged draft's id, so a new draft mounts a fresh composer that starts

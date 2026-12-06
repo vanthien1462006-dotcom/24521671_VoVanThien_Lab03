@@ -3,8 +3,9 @@ import { sendChatMessage } from '../api/chat.js'
 import { resolveModelContext, registerToolWithLifecycle } from './modelContextTools.js'
 import { requestApproval } from './requestApproval.js'
 import { sanitizeToolText } from './validateToolInput.js'
+import { CHAT_ROOM_IDS } from '../data/chatRooms.js'
 
-const ROOM_IDS = Object.freeze(['telemetry', 'appeals', 'general'])
+const ROOM_IDS = CHAT_ROOM_IDS
 const MAX_MESSAGE_LENGTH = 2000
 
 export function validateSupportMessageInput(value) {

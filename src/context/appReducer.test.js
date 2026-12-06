@@ -26,7 +26,7 @@ test('initialAppState has the Lab 5 defaults and frozen empty collections', () =
   assert.deepEqual(initialAppState, {
     theme: 'dark',
     activeTab: 'reels',
-    activeRoom: 'telemetry',
+    activeRoom: 'appeals',
     evidenceList: [],
     filterTag: 'all',
     currentPage: 1,
@@ -64,12 +64,23 @@ test('TOGGLE_THEME flips theme without requiring a state-reading consumer', () =
 
 test('SET_ACTIVE_ROOM changes rooms and clears old messages', () => {
   const withMessages = stateWithMessages()
-  const next = appReducer(withMessages, { type: 'SET_ACTIVE_ROOM', roomId: 'support' })
-  assert.equal(next.activeRoom, 'support')
+  const next = appReducer(withMessages, { type: 'SET_ACTIVE_ROOM', roomId: 'hen-ho' })
+  assert.equal(next.activeRoom, 'hen-ho')
   assert.deepEqual(next.messages, [])
   assert.equal(withMessages.messages.length, 2)
-  assert.equal(appReducer(next, { type: 'SET_ACTIVE_ROOM', roomId: 'support' }), next)
+  assert.equal(appReducer(next, { type: 'SET_ACTIVE_ROOM', roomId: 'hen-ho' }), next)
   assert.throws(() => appReducer(next, { type: 'SET_ACTIVE_ROOM', roomId: '  ' }), TypeError)
+})
+
+test('SET_ACTIVE_ROOM rejects rooms that are not in the room list and keeps the old state', () => {
+  for (const roomId of ['telemetry', 'general', 'support', 'Appeals', '__proto__']) {
+    assert.throws(() => appReducer(initialAppState, { type: 'SET_ACTIVE_ROOM', roomId }), RangeError, roomId)
+  }
+  assert.equal(initialAppState.activeRoom, 'appeals')
+})
+
+test('the default room is appeals', () => {
+  assert.equal(initialAppState.activeRoom, 'appeals')
 })
 
 test('SET_EVIDENCE_LIST copies and freezes records and resets pagination', () => {

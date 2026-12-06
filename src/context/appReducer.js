@@ -1,3 +1,5 @@
+import { DEFAULT_CHAT_ROOM_ID, isChatRoomId } from '../data/chatRooms.js'
+
 /** @typedef {import('./appReducer.contract.js').AppState} AppState */
 /** @typedef {import('./appReducer.contract.js').AppAction} AppAction */
 
@@ -12,7 +14,7 @@ const MAX_APPEAL_DRAFT_LENGTH = 2000
 export const initialAppState = Object.freeze({
   theme: 'dark',
   activeTab: 'reels',
-  activeRoom: 'telemetry',
+  activeRoom: DEFAULT_CHAT_ROOM_ID,
   evidenceList: EMPTY_LIST,
   filterTag: 'all',
   currentPage: 1,
@@ -134,6 +136,7 @@ export function appReducer(state, action) {
       if (typeof action.roomId !== 'string' || action.roomId.trim() === '') {
         throw new TypeError('roomId must be a non-empty string')
       }
+      if (!isChatRoomId(action.roomId)) throw new RangeError(`Unknown chat room: ${action.roomId}`)
       if (state.activeRoom === action.roomId) return state
       return { ...state, activeRoom: action.roomId, messages: EMPTY_LIST }
     }
