@@ -26,7 +26,6 @@
 }
 
 .header button,
-.room select,
 .composer button {
   min-height: 44px;
   padding: var(--control-padding);
@@ -37,10 +36,9 @@
   font: inherit;
 }
 
-.room {
+.rooms {
   display: grid;
   gap: var(--space-2);
-  max-width: 24rem;
 }
 
 .messages {
@@ -60,8 +58,17 @@
 .messages article {
   padding: var(--space-3);
   border-radius: var(--radius-md);
-  background: var(--color-card-bg);
   overflow-wrap: anywhere;
+}
+
+.other {
+  background: var(--color-bubble-bg);
+  color: var(--color-bubble-text);
+}
+
+.own {
+  background: var(--color-bubble-own-bg);
+  color: var(--color-bubble-own-text);
 }
 
 .messages h3,
@@ -72,7 +79,6 @@
 .messages time {
   display: block;
   margin-top: var(--space-2);
-  color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
 
@@ -98,7 +104,6 @@
 }
 
 .header button:focus-visible,
-.room select:focus-visible,
 .composer textarea:focus-visible,
 .composer button:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-focus-ring);
