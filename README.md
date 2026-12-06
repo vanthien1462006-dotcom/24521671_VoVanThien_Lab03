@@ -61,6 +61,34 @@ db.evidencereels.insertMany([
 
 Not verified by automated tests: the live Firebase sign-in, the real database counter, the browser layout, the Profiler render counts and Lighthouse. Those need the author's own run.
 
+### Homework 2: agentic WebMCP toolkit and approval gate
+
+While the dashboard is open, the page registers five WebMCP tools, and unregisters them when the dashboard unmounts.
+
+| Tool | Reads or changes | Input | Guard |
+| --- | --- | --- | --- |
+| `searchEvidenceClips` | Reads sample clips | `player?` (up to 100 characters) | 100 calls per rolling minute |
+| `queryEvidenceTelemetry` | Reads one reel | `reelId` | 100 calls per rolling minute |
+| `compareBanTimeline` | Reads the sample ban log | `reelId` | 100 calls per rolling minute |
+| `draftCommunityAppeal` | Stages a draft in the chat composer | `reelId`, `verifiedData` (1-1000) | Human approval, then no network request |
+| `sendSupportMessage` | Posts a chat message (signed-in only) | `roomId`, `message` | Human approval |
+
+- **Consent order.** A tool that changes something validates and sanitises its input first, then shows a native modal `<dialog>` with the exact text, and only then acts. Cancel, Escape, a closed dialog or any error means no change and no request. There is no auto-approve and no `window.confirm`.
+- **One approval wrapper.** `requestApproval` is the only code that calls `client.requestUserInteraction`, because the WebMCP call shapes are still changing. Without a `client`, or if the runtime fails, the same page dialog is used. Whatever the runtime returns is ignored; only the page's own gate can approve.
+- **Input handling.** Every schema sets `additionalProperties: false`. The hand-written validator supports `type`, `properties`, `required`, `minLength`, `maxLength`, `pattern`, `enum` and `additionalProperties`, and fails closed on any other keyword. Control and bidirectional control characters are removed. Agent text is plain data: nothing is evaluated or rendered as markup, and no tool returns chat messages.
+- **Sample data.** `compareBanTimeline` reads `src/data/banTimeline.js`, a synthetic log with placeholder timestamps in the year 2000. It returns numeric differences only (`deltaMs` is proof start minus ban log time; the tolerance is 1000 ms) and states nothing about any real person or event. Tool results carry `sample: true`.
+- **Draft in the composer.** After approval, `draftCommunityAppeal` selects the `appeals` room and stores `appealDraft`. The composer is keyed by the draft id and starts from its text. A person reads it, edits it and sends it; sending clears the draft. If the chat tab is not open, the dashboard shows a note that a draft is waiting.
+- **Browser requirements.** A Chromium build with the WebMCP preview enabled (`document.modelContext`, or `navigator.modelContext` as the fallback). Without it no tool is registered and nothing breaks. Which Chrome version and flag you use is not recorded here because it has not been confirmed.
+
+Known limits:
+
+- The 100 calls per minute limit is kept in the page (one counter per tool, per tab). It is not a server limit, and the API still has none.
+- A staged draft replaces whatever text was typed in the composer, because the composer restarts from the draft. The person has already read the exact draft text in the approval dialog before this happens.
+- `sendSupportMessage` still uses the room list `telemetry`, `appeals`, `general`; Homework 3 changes the rooms.
+- The approval dialog uses `::backdrop` and `showModal()`, which need a current browser.
+
+Not verified by automated tests (they need your own run in a WebMCP-enabled Chromium): that the five tools appear in the browser's tool list, that a read call returns a result, that a write call opens the dialog with the exact text, that Cancel and Escape change nothing, that focus returns to the previous control, and that the tools disappear after leaving the dashboard. The dialog contrast ratios in the stylesheet were calculated from the colour tokens, not measured on a rendered page.
+
 ## Commands
 
 Run them from the repository root.
