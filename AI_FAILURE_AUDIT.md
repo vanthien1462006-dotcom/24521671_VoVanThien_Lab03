@@ -92,7 +92,7 @@ Logged 2026-12-06, task L5H2-T06.
 
 **Prompt:** Add pure tool input validation and sanitising for the WebMCP toolkit (task L5H2-T06).
 
-**AI Code:** `src/hooks/validateToolInput.js` (commit `6cd1120`) matched control characters with `/[ --]/g`.
+**AI Code:** `src/hooks/validateToolInput.js` (commit `6cd1120`) matched control characters with `/[\u0000-\u001f\u007f-\u009f]/g`.
 
 **Bug:** `oxlint` reports `eslint(no-control-regex)` for that line, so `npm run lint` went from one known warning to two. The pre-commit check read the test and build results and did not compare the lint warning count, so the commit went in with the new warning. Project rules say not to commit when a check fails.
 
