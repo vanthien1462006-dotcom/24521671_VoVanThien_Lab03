@@ -58,18 +58,36 @@
 .ticker {
   width: max-content;
   max-width: 100%;
-  animation: ticker 18s linear infinite;
+  animation: marquee var(--ticker-duration) linear infinite;
+  will-change: transform;
 }
 
-@keyframes ticker {
-  from { transform: translateX(0); }
-  to { transform: translateX(-15%); }
+@keyframes marquee {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-15%, 0, 0); }
+}
+
+.ticker:hover,
+.card:focus-within .ticker {
+  animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ticker {
     animation: none;
+    transform: none;
   }
+}
+
+.controls button[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--color-claim-pressed-bg);
+  color: var(--color-claim-pressed-text);
+}
+
+.controls button[aria-disabled='true'] {
+  opacity: 0.7;
+  cursor: not-allowed;
 }
 
 .controls button:focus-visible {

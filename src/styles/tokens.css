@@ -87,6 +87,19 @@
   --color-claim-bg: var(--color-accent);
   --color-claim-text: var(--color-card-bg);
 
+  /* Telemetry reels (Lab 5 Homework 1) */
+  --ticker-duration: 18s;
+  --color-hud-bg: var(--color-reel-control-bg);
+  --color-hud-text: var(--color-reel-control-text);
+  --color-hud-nominal-bg: var(--color-tier-core-bg);
+  --color-hud-nominal-text: var(--color-tier-core-text);
+  --color-hud-marginal-bg: var(--color-tier-awareness-bg);
+  --color-hud-marginal-text: var(--color-tier-awareness-text);
+  --color-hud-desync-bg: #7f1d1d;
+  --color-hud-desync-text: #fee2e2;
+  --color-claim-pressed-bg: var(--color-claim-bg);
+  --color-claim-pressed-text: var(--color-claim-text);
+
   /* Situationship (Bonus) */
   --color-red-flag-bg: var(--color-skeleton);
   --color-red-flag-border: var(--color-alert-border);

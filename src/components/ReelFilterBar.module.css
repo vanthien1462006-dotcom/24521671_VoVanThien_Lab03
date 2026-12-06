@@ -1,11 +1,40 @@
 .bar {
   display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+  width: min(100% - 2rem, 48rem);
+  margin: var(--space-3) auto;
+  color: var(--color-text);
 }
 
 .field {
   display: grid;
+  gap: var(--space-1);
+  font-size: var(--font-size-sm);
+}
+
+.field select {
+  min-width: 44px;
+  min-height: var(--control-min-height);
+  padding: var(--control-padding);
+  border: var(--control-border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-control-bg);
+  color: var(--color-control-text);
+  font: inherit;
+}
+
+.field select:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .count {
   display: block;
+  min-height: var(--control-min-height);
+  align-content: center;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
 }

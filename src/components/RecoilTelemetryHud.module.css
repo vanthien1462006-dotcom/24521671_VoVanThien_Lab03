@@ -1,11 +1,56 @@
+/* Sample data overlay. Badge status is always printed as text; colour is only a reinforcement. */
 .hud {
   display: grid;
+  gap: var(--space-2);
+  width: fit-content;
+  max-width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: var(--control-border-width) solid currentColor;
+  border-radius: var(--radius-md);
+  background: var(--color-hud-bg);
+  color: var(--color-hud-text);
+  font-size: var(--font-size-sm);
 }
 
 .metrics {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-3);
   margin: 0;
 }
 
-.badge {
+.metrics dt {
+  color: var(--color-hud-text);
+  opacity: 0.85;
+}
+
+.metrics dd {
   margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.badge {
+  width: fit-content;
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.badge[data-state='NOMINAL'] {
+  background: var(--color-hud-nominal-bg);
+  color: var(--color-hud-nominal-text);
+}
+
+.badge[data-state='MARGINAL'] {
+  background: var(--color-hud-marginal-bg);
+  color: var(--color-hud-marginal-text);
+}
+
+.badge[data-state='DESYNC'] {
+  background: var(--color-hud-desync-bg);
+  color: var(--color-hud-desync-text);
 }
