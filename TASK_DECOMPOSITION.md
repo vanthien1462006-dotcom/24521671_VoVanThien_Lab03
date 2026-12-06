@@ -1081,3 +1081,185 @@ One row is one task and one atomic commit. Add each row/spec before implementing
 ### 9.5 Verification gate
 
 For pure-logic tasks, write tests first in the worktree, implement the module, and commit the tests with the implementation only after they pass. For each task, run only the checks named in its acceptance criteria and the inherited repository checks when applicable. Before commits, verify the staged paths are limited to that WBS row. Manual browser checks (Profiler, WebSocket panel, WebMCP browser flag, keyboard/accessibility, and Lighthouse) belong to the author unless the user supplies their results. Live Pusher/Firebase/MongoDB checks remain unverified until local configuration is provided.
+
+## Part 10. Lab 5 Homework 1: Telemetry Reels Platform
+
+### 10.1 Scope and continuity
+
+This Part covers Homework 1 in `Lab 5 Web.pdf` (page 19, code contract on slide 30, weight 20%). It supersedes the statement in 9.1 that the take-home homeworks are out of scope; Part 9 itself is not edited. HW1 extends the Exercise 1.1, Exercise 1.2 and Sprint 2 code (`ReelCard`, `ReelsFeed`, `EvidenceReel`, `reelRoutes`) and the Exercise 0 state. It adds no package. Code stays in the Lab 5 tree (project-rules 22.1). Rules: section 22.2 and 22.3.
+
+### 10.2 Contracts
+
+- State (`appReducer`): add `reels` (frozen copy, unique non-empty `_id`), `reelsSource` (`'api'` or `'demo'`), `reelPlayer` and `reelStage` (both default `'all'`). Actions: `SET_REELS { reels, source }`, `SET_REEL_PLAYER { reelPlayer }`, `SET_REEL_STAGE { reelStage }`. The reducer stays pure. The visible reel list is never stored.
+- Selectors (`src/components/reelSelectors.js`): `filterReels(reels, { player, stage })` returns the input reference when both are `'all'`, never mutates, preserves order. `listReelFilterOptions(reels)` returns sorted unique player tags and stages.
+- Badge (`src/components/telemetryBadge.js`): `getTelemetryBadge(fps)` returns `'NOMINAL'` for `fps >= 59.4`, `'MARGINAL'` for `55 <= fps < 59.4`, `'DESYNC'` below 55. A non-finite or negative value throws `TypeError`.
+- Reel schema (`EvidenceReel`): keep `title`, `videoUrl`, `endorsements`. `telemetry` becomes a typed sub-document `{ fps: Number required, verticalRecoilDeg: Number required, syncOffsetMs: Number required default 0, summary: String optional }`. Add `playerTag` (enum `himass`, `tanvuu`) and `stage` (String, trimmed, lowercase slug). Add the compound index `{ createdAt: -1, endorsements: -1 }`. Existing documents are read unchanged; new required fields are enforced on create only.
+- `AppealSignature`: `{ reelId: ObjectId required, voterHash: String required, matches /^[0-9a-f]{64}$/ }`, `timestamps: true`, `strict: 'throw'`, and `schema.index({ reelId: 1, voterHash: 1 }, { unique: true })`.
+- `computeVoterHash(ip, uid)`: SHA-256 hex digest of `${ip}:${uid}`. Both arguments must be non-empty strings. The `:` separator keeps the input unambiguous and is the only difference from the slide's bare concatenation.
+- Endorsement route: one handler mounted at `PATCH /api/v2/reels/:id/endorse` and `POST /api/v2/reels/:id/signatures`, both behind `verifyFirebaseToken`. Order: invalid id -> 400; `exists` false -> 404; insert signature; code 11000 -> 409 `{ error: 'Already endorsed' }` with no increment; `findByIdAndUpdate(id, { $inc: { endorsements: 1 } }, { new: true, runValidators: true })`; null result or error -> delete the inserted signature, then 404 or `next(error)`; success -> 200 with the updated reel (same body for both paths).
+- Client API: `endorseReel({ id, idToken, signal })` calls the PATCH path with the Bearer header and returns `{ reel, alreadyEndorsed }`. A 409 returns `{ reel: null, alreadyEndorsed: true }`. Other failures throw. `fetch` is injectable for tests.
+- HUD: `RecoilTelemetryHud({ telemetry })` renders `fps`, `verticalRecoilDeg` and `syncOffsetMs` in a `<dl>` and the badge text from `getTelemetryBadge`. The slide's `zone` and `calcZoneDelta` are not implemented (open item O2 in the guide).
+
+### 10.3 Invariants
+
+1. Filtering and counts are derived in render. No effect syncs derived data. List keys are `_id`.
+2. The fetch has an `AbortController`; `AbortError` shows no error.
+3. Sample data only, labelled; Himass and TanVuu appear only as filter tags (22.2).
+4. No `findById` followed by `save` anywhere in `server/src/reels/`. The counter changes only through `$inc`.
+5. A duplicate endorsement never changes `endorsements` and never leaves an orphan signature.
+6. Demo reels never call the API. A signed-out user sees an explanation instead of a request.
+7. The marquee uses `translate3d` only, with a reduced-motion fallback. No `<div` in the touched components.
+
+### 10.4 Sample data
+
+Six synthetic demo reels replace the two existing ones (the supplied local clip is reused). All records keep the summary "Synthetic UI sample only. No verified match telemetry."
+
+| `_id` | `playerTag` | `stage` | `fps` | `verticalRecoilDeg` | `syncOffsetMs` | Badge |
+| --- | --- | --- | --- | --- | --- | --- |
+| `demo-reel-01` | `himass` | `qualifier` | 60.0 | 14.2 | 0 | NOMINAL |
+| `demo-reel-02` | `tanvuu` | `qualifier` | 59.6 | 13.8 | 12 | NOMINAL |
+| `demo-reel-03` | `himass` | `group-stage` | 57.2 | 15.1 | 38 | MARGINAL |
+| `demo-reel-04` | `tanvuu` | `group-stage` | 55.4 | 14.9 | 41 | MARGINAL |
+| `demo-reel-05` | `himass` | `finals` | 52.8 | 16.3 | 96 | DESYNC |
+| `demo-reel-06` | `tanvuu` | `finals` | 60.0 | 13.5 | 3 | NOMINAL |
+
+### 10.5 Work breakdown structure
+
+One row is one task and one atomic commit. The row exists before the task it describes. Commit messages are exact.
+
+| ID | Task | Files | Acceptance criteria | Commit message |
+| --- | --- | --- | --- | --- |
+| L5H-T01 | Add the homework decomposition and rules (shared by HW1-HW3) | `TASK_DECOMPOSITION.md`, `project-rules.md` | Parts 10-12 and rule section 22 exist before any homework source change. Parts 1-9 and sections 1-21 are unchanged. | `docs(spec): add lab5 homework decomposition and rules` |
+| L5H1-T01 | Add the HW1 JSDoc contracts | `server/src/reels/appealSignature.contract.js`, `src/components/recoilTelemetry.contract.js` | Typedefs match 10.2. No logic. | `docs(hw1): add telemetry reel and appeal signature contracts` |
+| L5H1-T02 | Remove `<div>` from the reel components | `src/components/ReelCard.jsx`, `src/components/ReelCard.module.css`, `src/components/EvidenceDashboard.jsx`, `src/components/EvidenceDashboard.module.css` | No `<div` in the four files; semantic replacements or Fragment; class selectors updated; behaviour unchanged; build, lint and tests pass. | `fix(reels): replace div wrappers with semantic elements` |
+| L5H1-T03 | Add the telemetry badge classifier, test first | `src/components/telemetryBadge.js`, `src/components/telemetryBadge.test.js` | Boundaries 59.4, 55 and 54.99; 60 and 0; non-finite and negative values throw. | `feat(telemetry): add fps badge classification` |
+| L5H1-T04 | Add pure reel filters, test first | `src/components/reelSelectors.js`, `src/components/reelSelectors.test.js` | Per 10.2: player only, stage only, both, `all`, empty input, input not mutated, same reference when unfiltered, options sorted and unique. | `feat(reels): add pure player and stage reel filters` |
+| L5H1-T05 | Replace the demo reels with six labelled samples | `src/data/demoReels.js`, `src/data/demoReels.test.js` | Table in 10.4; frozen; unique ids; every summary carries the label; test updated from 2 to 6 records. | `feat(data): add labelled sample telemetry to demo reels` |
+| L5H1-T06 | Add reels and filter state, test first | `src/context/appReducer.contract.js`, `src/context/appReducer.js`, `src/context/appReducer.test.js` | Actions in 10.2; duplicate or empty ids throw; unknown filter values are accepted as strings; unchanged input returns the same state; state stays immutable. | `feat(state): add reels and reel filter state` |
+| L5H1-T07 | Move reel loading into a shared hook | `src/hooks/useReelsLoader.js`, `src/hooks/useReelsLoader.test.js` | A pure `loadReels` helper (injected fetch and demo list) returns `{ reels, source, notice }`; empty or failed API gives demo reels; `AbortError` is silent; the hook aborts on cleanup. | `feat(reels): move reel loading into a shared hook` |
+| L5H1-T08 | Extend the reel schema | `server/src/reels/evidenceReel.contract.js`, `server/src/reels/EvidenceReel.js`, `server/src/reels/EvidenceReel.test.js` | Per 10.2: typed telemetry, `playerTag`, `stage`, compound index; endorsements still `Number`, default 0, min 0. | `feat(reels): add telemetry metrics and player tag to reel schema` |
+| L5H1-T09 | Add the AppealSignature model | `server/src/reels/AppealSignature.js`, `server/src/reels/AppealSignature.test.js` | Unique compound index declared; hash pattern validated; strict throw. | `feat(reels): add appeal signature model with unique voter index` |
+| L5H1-T10 | Add the voter fingerprint helper, test first | `server/src/reels/voterHash.js`, `server/src/reels/voterHash.test.js` | Known SHA-256 vector; same input gives same output; different ip or uid differs; empty input throws. | `feat(reels): add sha256 voter fingerprint helper` |
+| L5H1-T11 | Make endorsement idempotent | `server/src/reels/reelRoutes.js`, `server/src/reels/reelRoutes.test.js` | Per 10.2 and invariants 4-5: 401 without a token, 400, 404, 409 without `$inc`, success with exactly one `$inc`, compensation on failure, both paths use one handler, and 20 concurrent requests from one voter yield one `$inc`. Old unauthenticated Ex 1.2 tests are rewritten. | `feat(reels): make endorsement idempotent with appeal signatures` |
+| L5H1-T12 | Send the auth token and handle 409 in the client API | `src/api/reels.js`, `src/api/reels.test.js` | Bearer header; 409 gives `alreadyEndorsed`; other errors throw; abort signal passed through; no `fetch` outside `src/api/`. | `feat(reels): send auth token and handle 409 on endorsement` |
+| L5H1-T13 | Add the recoil telemetry HUD | `src/components/RecoilTelemetryHud.jsx`, `src/components/RecoilTelemetryHud.module.css` | `<dl>` of three metrics plus badge text; no `<div`; minimal CSS only (22.2, rule 10c). | `feat(reels): add recoil telemetry hud overlay` |
+| L5H1-T14 | Add the reel filter controls | `src/components/ReelFilterBar.jsx`, `src/components/ReelFilterBar.module.css` | Two labelled `<select>` elements with stable string values and `useId`; dispatch-only; a status output shows the result count. | `feat(reels): add player and stage reel filter controls` |
+| L5H1-T15 | Integrate HUD, filters and signed endorsement | `src/components/EvidenceDashboard.jsx`, `src/components/ReelsFeed.jsx`, `src/components/ReelCard.jsx` | Dashboard calls the loader; the feed derives its list in render; the card shows the HUD; endorse needs sign-in, shows `aria-pressed` and the "already endorsed" status on 409; demo reels stay disabled. | `feat(reels): integrate hud, filters and signed endorsement` |
+| L5H1-T16 | Style the HUD, ticker and filters | `src/components/ReelCard.module.css`, `src/components/ReelsFeed.module.css`, `src/components/RecoilTelemetryHud.module.css`, `src/components/ReelFilterBar.module.css`, `src/styles/tokens.css` | Tokens only; `translate3d` ticker; reduced-motion fallback; 44px targets; no horizontal scroll at 375px. | `style(reels): add hud overlay, gpu ticker and reduced-motion rules` |
+| L5H1-T17 | Document HW1 | `README.md`, `public/llms.txt` | Signed endorsement and 409 documented; sample-data label; voter fingerprint limit; a `mongosh` snippet that inserts the labelled sample reels. | `docs(readme): document homework 1 telemetry reels and signed endorsement` |
+| L5H1-T18 | Record real HW1 AI defects (conditional) | `AI_FAILURE_AUDIT.md` | Only defects that happened; skip the row if none. | `docs(audit): record homework 1 ai failures` |
+| L5H1-T19 | Archive HW1 evidence and prompt log | `docs/evidence/L5HW1_TelemetryReels/*.png`, `docs/prompt_logs/L5HW1_TelemetryReels.txt` | Author-supplied files only; secret scan clean. | `docs(evidence): archive lab5 homework 1 screenshots and prompt log` |
+| L5H1-T20 | HW1 verification gate | No source changes | Part 10.6 passes. | No commit |
+
+### 10.6 Verification gate
+
+Run `npm run build`, `npm run lint`, `npm test` and `npm run test:server`. Run the HW1 text checks from the guide. The author verifies in the browser: HUD badge states, filters (Profiler: ThemeToggle does not render on a filter change), the 409 path in the Network panel, reduced motion, 375px and Lighthouse. Live MongoDB, Firebase and Pusher checks stay unverified until the author supplies them.
+
+## Part 11. Lab 5 Homework 2: Agentic WebMCP Evidence and Chat Copilot
+
+### 11.1 Scope and continuity
+
+This Part covers Homework 2 (page 20, code contract on slide 31, weight 20%). It extends Exercise 3.1 and 3.2 (`modelContextTools`, `useEvidenceMcp`, `useWebMcpChatTools`) and the HW1 reel state. It adds no package (22.1). Rules: 22.2 and 22.4.
+
+### 11.2 Contracts
+
+- Tools (name, annotations):
+  - `queryEvidenceTelemetry`, input `{ reelId: string }`, `readOnlyHint: true`. Result `{ reelId, title, fps, fpsStability, verticalRecoilDeg, syncOffsetMs, sample: true }`, where `fpsStability` is the HW1 badge text. Unknown id throws "Reel not found".
+  - `compareBanTimeline`, input `{ reelId: string }`, `readOnlyHint: true`. Result `{ reelId, banLoggedAt, proofStartedAt, deltaMs, withinToleranceMs, toleranceMs, sample: true }` from the sample ban log. No record throws "No sample ban-log record for this reel".
+  - `draftCommunityAppeal`, input `{ reelId: string, verifiedData: string 1-1000 }`, `readOnlyHint: false`, `untrustedContentHint: true`. After approval it dispatches `SET_APPEAL_DRAFT` (and selects the `appeals` room), staging a draft in the chat composer. It makes no network request.
+- Inputs: `reelId` is 1-64 characters from `[A-Za-z0-9_-]`. Every `inputSchema` sets `additionalProperties: false`. The validator supports the subset used here: `type` (object, string), `properties`, `required`, `minLength`, `maxLength`, `pattern`, `enum`, `additionalProperties`.
+- `sanitizeToolText(value, maxLength)` trims, removes C0/C1 and bidirectional control characters, and enforces `maxLength`.
+- `createRateLimiter({ limit, windowMs, now })` returns `tryAcquire()`. Rolling window. The read-only tools use `limit: 100`, `windowMs: 60000`.
+- `createApprovalGate()` returns `{ request(details), getPending(), resolve(id, approved), subscribe(listener) }`. `request` resolves to a boolean. A new request while one is pending queues behind it. `requestApproval(client, details, gate)` calls `client.requestUserInteraction` when it is a function, passing a callback that awaits `gate.request(details)`; otherwise it awaits `gate.request(details)` directly. Any thrown error returns `false`.
+- State: `appealDraft` (`null` or `{ id, reelId, text }`). Actions `SET_APPEAL_DRAFT { id, reelId, text }` and `CLEAR_APPEAL_DRAFT`. The caller supplies `id` (from `crypto.randomUUID()`), so the reducer stays pure.
+- `ApprovalDialog` uses a native `<dialog>`, the title, the exact payload as text, an Approve and a Cancel button, `showModal()`, Escape as cancel, and focus restoration.
+- `useAgentTools({ reels, dispatch, gate })` registers the three tools in an effect with an `AbortSignal` cleanup, using `resolveModelContext()` from Exercise 3.1.
+- Sample ban log (`src/data/banTimeline.js`), labelled synthetic, keyed by `demo-reel-01` to `demo-reel-06`. `proofStartedAt - banLoggedAt` in milliseconds is `0`, `250`, `-400`, `1800`, `5200` and `-90`. `toleranceMs` is 1000.
+
+### 11.3 Invariants
+
+1. No tool mutates anything before validation and approval. Cancel gives no state change and no request.
+2. No `window.confirm`, `alert` or `prompt` anywhere in `src/` after L5H2-T12.
+3. A tool never returns chat text and never evaluates its input.
+4. Registration is removed on unmount; a missing API is a no-op.
+5. `llms.txt` and `robots.txt` match the implemented behaviour only.
+6. The sample label is visible in tool results (`sample: true`) and in the docs.
+
+### 11.4 Work breakdown structure
+
+| ID | Task | Files | Acceptance criteria | Commit message |
+| --- | --- | --- | --- | --- |
+| L5H2-T01 | Add the WebMCP toolkit contract | `src/hooks/agentTools.contract.js` | Typedefs for the three tools, results, gate and limiter match 11.2. No logic. | `docs(hw2): add webmcp toolkit contract` |
+| L5H2-T02 | Add the labelled sample ban timeline | `src/data/banTimeline.js`, `src/data/banTimeline.test.js` | Frozen records for the six demo reels with the deltas in 11.2; label present. | `feat(data): add labelled sample ban timeline records` |
+| L5H2-T03 | Add the telemetry query, test first | `src/hooks/queryTelemetry.js`, `src/hooks/queryTelemetry.test.js` | Result shape; badge value; unknown id; invalid input. | `feat(webmcp): add evidence telemetry query` |
+| L5H2-T04 | Add the ban timeline comparison, test first | `src/hooks/compareBanTimeline.js`, `src/hooks/compareBanTimeline.test.js` | Delta sign; tolerance edge at exactly 1000; missing record. | `feat(webmcp): add sample ban timeline comparison` |
+| L5H2-T05 | Add the rolling rate limiter, test first | `src/hooks/rateLimiter.js`, `src/hooks/rateLimiter.test.js` | Injected clock; the 101st call in a window is refused; a call is allowed after the window slides. | `feat(webmcp): add rolling window rate limiter` |
+| L5H2-T06 | Add tool input validation and sanitising, test first | `src/hooks/validateToolInput.js`, `src/hooks/validateToolInput.test.js` | Every supported keyword; extra property rejected; control and bidi characters removed; over-length rejected; instruction-like text stays plain text. | `feat(webmcp): add tool input validation and sanitising` |
+| L5H2-T07 | Add the approval gate, test first | `src/hooks/approvalGate.js`, `src/hooks/approvalGate.test.js` | Approve, cancel, queueing, subscribe and unsubscribe, stale id ignored. | `feat(webmcp): add human approval gate` |
+| L5H2-T08 | Add the approval wrapper, test first | `src/hooks/requestApproval.js`, `src/hooks/requestApproval.test.js` | Uses `client.requestUserInteraction` when present; falls back to the gate; error and cancel return `false`; never returns `true` on failure. | `feat(webmcp): add requestUserInteraction approval wrapper` |
+| L5H2-T09 | Add the appeal draft state | `src/context/appReducer.contract.js`, `src/context/appReducer.js`, `src/context/appReducer.test.js` | Actions in 11.2; empty text rejected; immutable. | `feat(state): add appeal draft state` |
+| L5H2-T10 | Add the three tool definitions | `src/hooks/agentTools.js`, `src/hooks/agentTools.test.js` | Schemas and annotations; validation before approval; rate limit on the read tools; a test that fails if `draftCommunityAppeal` dispatches before approval; cancel makes no dispatch. | `feat(webmcp): add telemetry, ban timeline and appeal tools` |
+| L5H2-T11 | Add the registration hook | `src/hooks/useAgentTools.js`, `src/hooks/useAgentTools.test.js` | Registers three tools with a fake model context; cleanup aborts; no API registers nothing. | `feat(webmcp): register the agent toolkit with cleanup` |
+| L5H2-T12 | Use the approval wrapper for support messages | `src/hooks/useWebMcpChatTools.js`, `src/hooks/useWebMcpChatTools.test.js` | `confirmAction` and `globalThis.confirm` are removed; the exact room and message appear in the approval details; cancel makes no token lookup and no request. | `fix(webmcp): require approval dialog for support messages` |
+| L5H2-T13 | Add the approval dialog and its context | `src/context/ApprovalContext.js`, `src/components/ApprovalDialog.jsx`, `src/components/ApprovalDialog.module.css` | Native `<dialog>`; Escape cancels; focus restored; no `<div`; minimal CSS. | `feat(webmcp): add approval dialog component` |
+| L5H2-T14 | Integrate the toolkit and the draft | `src/components/EvidenceDashboard.jsx`, `src/components/ChatWorkspace.jsx` | The dashboard owns the gate, registers the tools, renders the dialog; the composer is keyed by `appealDraft.id` and starts from its text; sending clears the draft. | `feat(webmcp): integrate agent toolkit and appeal draft` |
+| L5H2-T15 | Style the dialog | `src/components/ApprovalDialog.module.css`, `src/styles/tokens.css` | Tokens only; 44px buttons; visible focus; reduced motion; contrast 4.5:1 as reported by the author. | `style(webmcp): add approval dialog styling` |
+| L5H2-T16 | Update the agent documents | `public/llms.txt`, `public/robots.txt` | Describes the five tools, consent, the 100 per minute read limit, the sample label and the crawler policy that the author approves in open item O1. | `docs(agent): document homework 2 tools and crawler policy` |
+| L5H2-T17 | Document HW2 | `README.md` | Tool table, consent flow, browser requirements, the unverified live checks. | `docs(readme): document homework 2 webmcp toolkit` |
+| L5H2-T18 | Record real HW2 AI defects (conditional) | `AI_FAILURE_AUDIT.md` | Only defects that happened. | `docs(audit): record homework 2 ai failures` |
+| L5H2-T19 | Archive HW2 evidence and prompt log | `docs/evidence/L5HW2_AgenticWebMcp/*.png`, `docs/prompt_logs/L5HW2_AgenticWebMcp.txt` | Author-supplied files only. | `docs(evidence): archive lab5 homework 2 screenshots and prompt log` |
+| L5H2-T20 | HW2 verification gate | No source changes | Part 11.5 passes. | No commit |
+
+### 11.5 Verification gate
+
+Run build, lint, `npm test`. The text checks must show no `confirm(`, `alert(`, `innerHTML` or `<div` in `src/`. The author verifies in a Chromium build with the WebMCP preview enabled: the three tools appear, a read call works, a write call opens the dialog with the exact payload, Cancel changes nothing, and the tools disappear after leaving the dashboard. These results stay unverified until the author supplies them.
+
+## Part 12. Lab 5 Homework 3: Multi-Room Real-Time Chat and Production Deploy
+
+### 12.1 Scope and continuity
+
+This Part covers Homework 3 (page 21, code contract on slide 32, weight 20%). It extends Exercise 2.1, 2.2 and Sprint 3 (`useRealtimeRoom`, `changeStream`, `chatRoutes`, `verifyFirebaseToken`, `ChatWorkspace`). It adds no package. Rules: 22.2 and 22.5.
+
+### 12.2 Contracts
+
+- Rooms: `{ id: 'appeals', label: 'Community Appeal Hub' }` and `{ id: 'hen-ho', label: 'Hen Ho Nhung Khong Yeu' }`. The client constant is `src/data/chatRooms.js`; the server whitelist is `server/src/chat/rooms.js`. `isAllowedRoom(id)` is exact and case-sensitive after the route's existing trim and lowercase. The default `activeRoom` becomes `appeals`.
+- `POST /api/v2/chat/messages` keeps its contract and now returns 400 for a room outside the whitelist.
+- Change Stream: pipeline `$match: { operationType: 'insert', 'fullDocument.roomId': { $in: ROOM_IDS } }`. On a stream error it closes, waits `min(30000, 1000 * 2^attempt)` ms, then reopens with `resumeAfter` set to the last seen `change._id`; after 8 consecutive failures it calls `onError` and stops. The attempt counter resets after a successful change. Timers and the clock are injected. `stop()` cancels a pending retry and closes the stream.
+- Drawer: `RoomDrawer({ rooms, activeRoom, onSelect })` renders a toggle `<button aria-expanded aria-controls>` and a `<nav>` list. Below 600px of container width the list is hidden until the toggle is open. At 600px or wider it is always visible. The open flag is local state.
+- Bubbles: a message is "own" when `message.senderUid === user.uid`; this is derived in render. Bubble colours are `--color-bubble-bg`, `--color-bubble-text`, `--color-bubble-own-bg`, `--color-bubble-own-text` in both themes.
+- Server deployment support: `GET /api/health` returns `{ status: 'ok' }` with no database access. `TRUST_PROXY` (a number of hops) enables `app.set('trust proxy', n)` when set.
+- Deployment (author-run): static client build; Node API; MongoDB with Change Streams; Pusher; Firebase with the client domain authorised; secrets only in the hosts.
+
+### 12.3 Invariants
+
+1. Exactly one WebSocket during 20 messages in one room, one per selected room after a switch.
+2. No write reaches MongoDB without a verified token.
+3. Rooms exist in one client constant and one server whitelist, nothing else.
+4. No secret, token or service-account content in Git, in `dist/` or in evidence screenshots.
+5. A send in flight is aborted on unmount; abort is not an error.
+6. Bubbles meet 4.5:1 in both themes (test), targets 44px, drawer state in `aria-expanded`.
+
+### 12.4 Work breakdown structure
+
+| ID | Task | Files | Acceptance criteria | Commit message |
+| --- | --- | --- | --- | --- |
+| L5H3-T01 | Add the multi-room and deployment contract | `src/data/chatRooms.contract.js` | Typedefs for rooms, drawer props, retry options and health route match 12.2. No logic. | `docs(hw3): add multi-room chat and deployment contract` |
+| L5H3-T02 | Add the server room whitelist, test first | `server/src/chat/rooms.js`, `server/src/chat/rooms.test.js` | Allows `appeals` and `hen-ho`; rejects `telemetry`, `general`, empty, mixed case and non-strings. | `feat(chat): add server room whitelist for appeals and hen-ho` |
+| L5H3-T03 | Enforce the whitelist in the route | `server/src/chat/chatRoutes.js`, `server/src/chat/chatRoutes.test.js` | 400 for a room outside the whitelist; 401 before any create; existing sender-spoof test still passes with an allowed room. | `fix(chat): reject rooms outside the whitelist` |
+| L5H3-T04 | Scope the Change Stream pipeline | `server/src/realtime/changeStream.js`, `server/src/realtime/changeStream.test.js` | The pipeline is exactly as in 12.2; the broadcast channel still `room-{roomId}`. | `feat(realtime): scope change stream to allowed rooms` |
+| L5H3-T05 | Add Change Stream recovery, test first | `server/src/realtime/changeStream.js`, `server/src/realtime/changeStream.test.js` | Backoff sequence 1000, 2000, 4000 ms; cap 30000; reset after success; `resumeAfter` passed; stops after 8 failures; `stop()` cancels a pending retry. | `feat(realtime): resume change stream after errors with backoff` |
+| L5H3-T06 | Limit the client to two rooms | `src/data/chatRooms.js`, `src/data/chatRooms.test.js`, `src/context/appReducer.js`, `src/context/appReducer.test.js`, `src/hooks/useWebMcpChatTools.js`, `src/hooks/useWebMcpChatTools.test.js` | Frozen constant; default room `appeals`; the tool enum is built from the constant; tests updated. | `feat(chat): limit client rooms to appeals and hen-ho` |
+| L5H3-T07 | Check bubble contrast from tokens, test first | `src/styles/tokens.contrast.test.js`, `src/styles/tokens.css` | The test parses `tokens.css`, resolves the four bubble tokens in light and dark, and fails below 4.5:1; the tokens are added in the same commit. | `test(a11y): check chat bubble contrast from tokens` |
+| L5H3-T08 | Add the room drawer | `src/components/RoomDrawer.jsx`, `src/components/RoomDrawer.module.css` | Toggle with `aria-expanded` and `aria-controls`; `<nav>` with `aria-current`; no `<div`; minimal CSS. | `feat(chat): add room drawer with aria-expanded` |
+| L5H3-T09 | Integrate drawer, bubbles and abort | `src/components/ChatWorkspace.jsx` | Rooms from the constant; drawer replaces the select; own-message class derived in render; `AbortController` for send aborted on unmount; no `<div`; `aria-live="polite"` kept. | `feat(chat): integrate room drawer and message bubbles` |
+| L5H3-T10 | Style the container-query layout | `src/components/ChatWorkspace.module.css`, `src/components/RoomDrawer.module.css`, `src/styles/tokens.css` | `container-type: inline-size`; the drawer switches at 600px; 44px targets; bubble tokens; reduced motion; no horizontal scroll at 320px. | `style(chat): add container query drawer and wcag touch targets` |
+| L5H3-T11 | Add health check and proxy trust | `server/src/app.js`, `server/src/app.test.js` | `GET /api/health` returns 200 `{ status: 'ok' }`; `TRUST_PROXY` parsed as a non-negative integer, invalid values ignored. | `feat(server): add health check and proxy trust for deployment` |
+| L5H3-T12 | Document deployment configuration | `.env.example`, `README.md` | New variables as placeholders; build-time and run-time variables listed separately; split-hosting steps without a platform name; Firebase authorised domains; secret-file credentials; the secret scan. | `docs(readme): document production deployment steps` |
+| L5H3-T13 | Update rooms in the agent documents | `public/llms.txt`, `README.md` | Rooms listed as `appeals` and `hen-ho`; the old three-room text removed; no real person's name. | `docs(agent): update room list for multi-room chat` |
+| L5H3-T14 | Complete the AI failure audit | `AI_FAILURE_AUDIT.md` | Lab 5 section holds all real defects across the lab and homeworks; each has Prompt, AI Code, Bug, Verification and Fix with the commit hash. | `docs(audit): complete lab5 ai failure audit` |
+| L5H3-T15 | Archive HW3 evidence and prompt log | `docs/evidence/L5HW3_MultiRoomChat/*.png`, `docs/prompt_logs/L5HW3_MultiRoomChat.txt` | Author-supplied files only; the secret scan is clean; no token is visible in any screenshot. | `docs(evidence): archive lab5 homework 3 screenshots and prompt log` |
+| L5H3-T16 | HW3 verification and deploy gate | No source changes | Part 12.5 passes. | No commit |
+
+### 12.5 Verification gate
+
+Run build, lint, `npm test` and `npm run test:server`, then the secret scan from the guide (`git ls-files` and `git grep` for key patterns; it must print nothing). The author runs the deployment and verifies: the deployed client and API URLs, Google sign-in on the deployed domain, one WebSocket across 20 messages (Network, WS panel), the drawer at 599px and 601px, Lighthouse Accessibility at or above 95, and a 401 for a request with no token. None of these is reported by the AI unless the author supplies the result.

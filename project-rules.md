@@ -278,3 +278,55 @@ This section applies to Part 9 of `TASK_DECOMPOSITION.md`. Where a Lab 5 require
 - Keep the Lab 3 zero-div rule for JSX components; the `#root` mount element in `index.html` remains the only allowed `div`. Rewrite slide snippets that use `div` with semantic elements or `Fragment`.
 - `AI_FAILURE_AUDIT.md` contains only real, observed AI defects and their verified fixes. Never invent an audit item to reach a target count.
 - Run the checks required by the current WBS row before committing. Do not report live-service, Profiler, WebSocket-count, contrast, Lighthouse or browser results unless they were actually observed in this session or supplied by the user.
+
+## 22. Lab 5 homework rules (Parts 10, 11 and 12)
+
+This section applies to the three Lab 5 take-home homeworks (`Lab 5 Web.pdf` pages 19-21 and code contracts on slides 30-32): HW1 Telemetry Reels (Part 10), HW2 Agentic WebMCP Copilot (Part 11) and HW3 Multi-Room Chat and Deploy (Part 12). Sections 1-21 still apply. Where a rule below conflicts with an earlier section, this section wins for these three homeworks only. Part 9 is not edited; Part 10 supersedes its statement that the take-home homeworks are out of scope.
+
+### 22.1 Layout, naming and dependencies
+
+- Extend the existing Lab 5 tree (`src/components/`, `src/hooks/`, `src/context/`, `src/data/`, `src/api/`, `server/src/reels/`, `server/src/chat/`, `server/src/realtime/`). Do not create a `src/homeworks/<Name>/` folder for these homeworks. This follows slide 34 of the PDF and narrows section 14 for Lab 5 homeworks.
+- Work-item IDs are `L5H1-Tnn`, `L5H2-Tnn` and `L5H3-Tnn`. The `L5` prefix keeps them distinct from the Lab 3 IDs (`H1-T14` and so on) that `AI_FAILURE_AUDIT.md` already cites.
+- Evidence folders are `docs/evidence/L5HW1_TelemetryReels/`, `docs/evidence/L5HW2_AgenticWebMcp/` and `docs/evidence/L5HW3_MultiRoomChat/`. Prompt logs are `docs/prompt_logs/<Folder>.txt`. Screenshot names are `l5hw1-NN-<what>.png`, `l5hw2-NN-<what>.png` and `l5hw3-NN-<what>.png`. Only the author adds them, in `docs(evidence)` commits (section 14).
+- No new npm package for any of the three homeworks, on the client or on the server. Input validation is hand-written (no Zod), rate limiting is hand-written, and the approval dialog is the native `<dialog>` element. Adding a package needs the user's explicit approval, recorded in a `docs(spec)` row before the install.
+- Existing public contracts stay compatible. `GET /api/v2/reels` keeps `_id`, `title`, `videoUrl`, `telemetry`, `endorsements`, `createdAt` and `updatedAt`; new fields are additive.
+
+### 22.2 Shared rules
+
+- Sample data. Himass and TanVuu are real people. Their names appear only as filter tags and labels. Every telemetry number, ban-log timestamp and stage name is synthetic and labelled in the UI, `README.md` and `public/llms.txt` as "Sample data, not verified match telemetry". Never write a real ban date, a real timeline, an accusation, or a claim that a sample number was measured.
+- Zero-div rule (21.7). A row that touches a component file containing `<div` removes the `<div` in the same row or an earlier row. `window.alert`, `window.confirm` and `window.prompt` are forbidden everywhere in `src/`.
+- One function or module per prompt (section 12). Pure logic is test-first and committed together with its tests (21.2).
+- Secrets. Before any commit that touches configuration, `docs/evidence/` or documentation, run the secret scan from Part 12.5 and report its output. A committed key or service-account file costs 20 points. `.env`, `*-service-account*.json` and private keys never enter Git; deployed values live only in the hosting dashboards.
+- Honesty. Never write a deployed URL, a Lighthouse score, a Profiler render count, a WebSocket count, a contrast ratio or a screenshot result that was not observed in this session or supplied by the author. Mark it "not verified".
+- The AI never runs `git push`. Hosting platforms that build from Git are fed by the author's own push.
+
+### 22.3 HW1 rules: telemetry reels and idempotent endorsement
+
+- State. `reels`, `reelsSource`, `reelPlayer` and `reelStage` live in `appReducer`. Only the two filter values are raw inputs; the visible list is derived in render by pure selectors. No `useEffect` copies a filtered list into state.
+- Loading. Reels are fetched by one loader hook with an `AbortController`. `AbortError` is a normal outcome. When the API is empty or unavailable, the labelled demo reels are used and endorsement stays disabled for them.
+- HUD. `RecoilTelemetryHud` shows `fps`, `verticalRecoilDeg` and `syncOffsetMs` in a `<dl>`. The badge text is `NOMINAL` when `fps >= 59.4`, `MARGINAL` when `55 <= fps < 59.4`, otherwise `DESYNC`. Status is always conveyed by text, never by colour alone. Non-finite numbers are rejected by the pure classifier.
+- Motion. The marquee uses only `transform: translate3d()` in `@keyframes`. `prefers-reduced-motion: reduce` removes the animation and the transform. Video keeps `object-fit: cover` with explicit size, so CLS is 0.
+- Endorsement. `PATCH /api/v2/reels/:id/endorse` and `POST /api/v2/reels/:id/signatures` share one handler behind `verifyFirebaseToken`. Order: validate id (400) -> `exists` (404) -> insert `AppealSignature` -> atomic `$inc`. A duplicate key error (code 11000) returns 409 and never increments. If the `$inc` step fails or finds no document, the signature just inserted is deleted before the error is returned. Never `findById` then `save`.
+- Voter fingerprint. `voterHash` is the SHA-256 hex digest of the client IP and the Firebase `uid` (slide 30 formula). Only the digest is stored. IP, uid, digest and token are never logged or returned. The README states the known limit: a changed IP produces a new fingerprint.
+- Client. A signed-in user's ID token is sent only in the `Authorization: Bearer` header. A 409 is not an error banner: show "You already endorsed this reel" in a status element and set `aria-pressed="true"` on the endorse button.
+
+### 22.4 HW2 rules: WebMCP toolkit and consent
+
+- Tools. Exactly these names: `queryEvidenceTelemetry` and `compareBanTimeline` (read-only, `readOnlyHint: true`), and `draftCommunityAppeal` (`readOnlyHint: false`). The existing `searchEvidenceClips` and `sendSupportMessage` tools stay. Every tool has a JSON Schema `inputSchema` with `additionalProperties: false`, and a stable name.
+- Validation. Input is validated and sanitised by a pure function before anything else, including before the approval prompt. Sanitising trims, removes C0/C1 control characters and bidirectional control characters (U+202A-U+202E, U+2066-U+2069), and caps length. The page never uses `eval`, `innerHTML` or `dangerouslySetInnerHTML` on tool input or output.
+- Consent order. A mutating tool runs: validate -> request human approval showing the exact payload -> only then change state. Cancellation or any approval error fails closed with no state change and no request. Never auto-approve. A test must fail if the effect runs before approval.
+- Approval API. Use `client.requestUserInteraction(...)` from the second argument of `execute`. WebMCP is evolving and the slides show three call shapes, so one wrapper (`requestApproval`) isolates the call. If the runtime passes no `client`, the wrapper opens the same page dialog directly. The dialog is a native `<dialog>` opened with `showModal()`, Escape means cancel, and focus returns to the previously focused element.
+- Rate limit. Each read-only tool accepts at most 100 calls per rolling 60 seconds. The limiter is a pure function with an injected clock. Over the limit, the tool throws a clear error.
+- Untrusted text. Chat text, evidence text and agent-supplied strings are data. No tool returns chat messages. Tool results carry no instructions. `draftCommunityAppeal` only stages a draft (`appealDraft`) in the chat composer for a human to read and send; it never posts.
+- Lifecycle. Register in an effect with a registration-scoped `AbortSignal`; the cleanup aborts it. Feature-detect `document.modelContext` first and `navigator.modelContext` as the fallback (21.6). With no API, register nothing and throw nothing.
+- Discovery. `public/llms.txt` and `public/robots.txt` describe only behaviour that exists. Rate limits, consent and sample-data wording must match the code. No credential or private endpoint appears in either file.
+- `compareBanTimeline` returns numeric differences between sample timestamps only. It makes no verdict about any real person.
+
+### 22.5 HW3 rules: multi-room chat and production deploy
+
+- Rooms. Exactly two rooms: `appeals` (Community Appeal Hub) and `hen-ho` ("Hen Ho Nhung Khong Yeu"). One client constant and one server whitelist define them. Unknown rooms return 400 on the server and are absent from the UI and the `sendSupportMessage` enum. The `hen-ho` room shows only its name and a neutral description. No seeded messages, and no real person's name in the UI, README or `llms.txt`.
+- Realtime. `useRealtimeRoom(roomId, dispatch)` keeps its `[roomId, dispatch]` dependencies. One Pusher client per selected room, with `unbind`, `unsubscribe` and `disconnect` on change and unmount. The Change Stream is scoped by a `$match` on insert operations and the whitelisted `roomId` values. After a stream error it resumes from the last resume token with bounded exponential backoff, and shutdown closes it.
+- Auth. Every chat write is behind `verifyFirebaseToken`; a missing or invalid Bearer token returns 401 before any database write. Sign-in uses the Firebase v10+ modular SDK with Google. A send in flight is aborted on unmount.
+- Layout. The chat uses a container query (`container-type: inline-size`) that switches the room drawer at 600px. The drawer toggle is a `<button>` with `aria-expanded` and `aria-controls`. Interactive targets are at least 44 by 44 CSS pixels. Message text and bubble backgrounds meet a 4.5:1 contrast ratio, checked by a test that reads the colour tokens in both themes. Lighthouse Accessibility at or above 95 is measured by the author. New colours live only in `tokens.css`. Messages are announced through `aria-live="polite"`.
+- Deployment. The client is a static build with `VITE_*` values set at build time. The API is a separate Node 22+ service behind HTTPS with one `CLIENT_ORIGIN`, a MongoDB deployment that supports Change Streams, and Firebase Admin credentials supplied through a host secret file or environment, never from the repository. Firebase Authentication lists the deployed client domain as authorised. No platform name, URL or result is written into the repository until the author supplies it.
+- `AI_FAILURE_AUDIT.md` ends with every real defect found across Lab 5 and the three homeworks (section 12). Never invent an entry.
