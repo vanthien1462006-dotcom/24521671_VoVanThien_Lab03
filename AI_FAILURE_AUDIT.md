@@ -155,3 +155,17 @@ Logged 2026-12-06, task L5H3-T09.
 **Verification:** Found by reading the code against the Homework 3 invariant (an in-flight send is aborted on unmount and an abort is not an error). There is no automated test for it, because the repository has no component test runner; the component was only rendered once on the server to check its markup. The abort behaviour was not exercised in a browser.
 
 **Engineering Fix (commit `745b235`):** The composer keeps an `AbortController`, aborts it in an effect cleanup, passes its signal to `sendChatMessage`, and treats an aborted request as silent: no status message and no state update.
+
+## Lab 5 Failure #09: the documented proxy hop count did not stop a repeat endorsement on the deployed API
+
+Logged 2026-12-10, found while taking the Homework 1 evidence on the deployed instance (task L5H3-T11 added `TRUST_PROXY`; the README deployment step is the text that was wrong).
+
+**Prompt:** Not recorded. The README step and the `TRUST_PROXY` setting were written during Homework 3, and their prompt was not saved.
+
+**AI Code:** README step 6 said to set `TRUST_PROXY` "to the number of proxies in front of the API (usually `1` on a managed host)". The server reads that number in `server/src/app.js` and `computeVoterHash` in `server/src/reels/voterHash.js` hashes `${request.ip}:${uid}`.
+
+**Bug:** On Render the same signed-in Google account could endorse one reel several times. With `TRUST_PROXY=1` and with `2` the PATCH `/api/v2/reels/:id/endorse` request returned 200 on every attempt and the counter reached 2 and then 3. The `appealsignatures` collection held two different `voterHash` values for the same account, so the server saw a different address on each request. The unique `{ reelId, voterHash }` index existed and was correct (checked in Atlas); it could not reject two different hashes. The "usually 1" advice was a guess that was true on a single proxy, but the request reaches the API through Cloudflare and Render.
+
+**Verification:** Found by the author in a browser on the deployed site, not by a test. The automated tests use a fake IP and fake models, so they cannot see a real proxy chain. To rule out other causes I used one Wi-Fi network, checked the public IPv4 address before and after (unchanged), confirmed there is no IPv6 route, and read the two hashes in Atlas. With `TRUST_PROXY=3` the first request returned 200 and the second returned 409 with the counter staying at 1 (`Screenshot/HW1/l5hw1-06-network-409.png`). I did not read the raw `X-Forwarded-For` header, so the three hops (Cloudflare, Render, and one more) are inferred from the result, not observed.
+
+**Engineering Fix (configuration and documentation, no code change):** `TRUST_PROXY` is set to `3` on the Render service. README step 6 no longer says "usually 1"; it says to find the number by endorsing one reel twice and expecting 409 on the second request, to use the smallest number that works, and records that `1` and `2` failed on this deployment. A number larger than the real hop count would let a client choose its own address through `X-Forwarded-For`, so the value must not be raised "to be safe". The remaining limit is unchanged: the same account on a different network address is still a new voter.

@@ -91,7 +91,9 @@ Not verified by automated tests (they need your own run in a WebMCP-enabled Chro
 
 ### Homework 3: multi-room chat and production deployment
 
-Chat has two rooms, `appeals` (Community Appeal Hub) and `hen-ho` (Hen Ho Nhung Khong Yeu). Deployment needs three managed services plus two places to run code: a MongoDB replica set (Change Streams need one), a Firebase project with Google sign-in, a Pusher app, a host for the API (`server/`) and a host for the built client (`dist/`). This section names no hosting platform; use whichever you choose.
+Chat has two rooms, `appeals` (Community Appeal Hub) and `hen-ho` (Hen Ho Nhung Khong Yeu). Deployment needs three managed services plus two places to run code: a MongoDB replica set (Change Streams need one), a Firebase project with Google sign-in, a Pusher app, a host for the API (`server/`) and a host for the built client (`dist/`). The steps below are host-neutral; use whichever host you choose.
+
+**Deployed instance.** Client on Vercel (Production branch `lab5`): <https://lab5-evidence.vercel.app/#lab5>. API on Render (free web service, sleeps after about 15 minutes idle, so the first request can take about a minute): <https://lab5-api-dz2c.onrender.com> (`GET /api/health`). `TRUST_PROXY=3` on Render. Database: MongoDB Atlas Free (M0) replica set, network access open to all addresses because Render's outbound addresses change. The author checked on this deployment that Google sign-in works and that a message sent in one browser tab appears in a second tab without a reload.
 
 **Variables.** Build-time variables are read by `npm run build` and end up in the public bundle. Run-time variables are read by the API process and must stay secret.
 
@@ -114,7 +116,7 @@ Steps:
 3. **Firebase credentials.** Put the service-account JSON in the host's secret-file feature, mounted outside the repository, and set `GOOGLE_APPLICATION_CREDENTIALS` to that mounted path. Do not paste the JSON into an environment variable, a build log or a screenshot: this server reads it only from a file or from Application Default Credentials.
 4. **Client.** Set the build-time variables, run `npm run build`, and publish the `dist/` folder as static files. Changing a `VITE_*` value needs a new build. Open the site at `/#lab5`.
 5. **Firebase authorised domains.** In the Firebase console, Authentication, Settings, Authorised domains, add the client's domain. Google sign-in fails on a domain that is not listed.
-6. **Proxy.** Set `TRUST_PROXY` to the number of proxies in front of the API (usually `1` on a managed host). Without it the server sees the proxy's address, not the client's, and endorsement voter hashes are computed from that address.
+6. **Proxy.** Set `TRUST_PROXY` to the number of proxies in front of the API. Without the right number the server sees a proxy's address, not the client's, and endorsement voter hashes are computed from that address. Find the number by testing, not by guessing: endorse one reel twice from the same network; the second request must return 409. On the deployed instance below, `1` and `2` still let the same account endorse twice (two different voter hashes in `appealsignatures`) and `3` returned 409, because the request passes through Cloudflare and Render before it reaches the API. Use the smallest number that works: a larger one lets a client forge its address with its own `X-Forwarded-For` header.
 
 **Secret scan (must print nothing).** Run it before every evidence commit and before deploying. The pattern writes `[p]rivate_key` so this README does not match itself:
 
@@ -130,7 +132,14 @@ Known limits:
 - There is still no application-level API rate limiter. Apply request limits at the host or gateway.
 - The `.env.example` values are placeholders. A browser Firebase key is public by design, but restrict it in the Firebase console.
 
-Not verified by automated tests (they need your own deployment): the deployed client and API URLs, Google sign-in on the deployed domain, that exactly one WebSocket stays open across 20 messages in one room, the drawer at 599px and 601px container width, Lighthouse Accessibility, and a 401 for a request with no token.
+Checked by the author in Chrome on the deployed instance on 2026-12-10 (screenshots in `docs/evidence/L5HW3_MultiRoomChat/`), not by automated tests:
+
+- **One WebSocket.** With the Network panel filtered to sockets, one Pusher connection stayed open while 20 messages were posted to `appeals` (`WS test 1` to `WS test 20`, 201 each) and the list showed all 20. The frames were not counted one by one; the count of 20 comes from the messages rendered in the page.
+- **Drawer breakpoint.** The `.rooms` container measured 599px with the "Rooms" toggle shown and the list hidden, and 602px with the toggle hidden and both rooms visible. The 601px case was not captured, because the container width moves a little more than the viewport width.
+- **Lighthouse Accessibility.** A Snapshot of the signed-in chat tab reported 23/23 audits passed. The panel showed no 0-100 number, so no score is claimed beyond that.
+- **No token.** `POST /api/v2/chat/messages` without a token returned 401 `{"error":"Bearer token required"}`.
+
+Not checked: other browsers, a real MongoDB failover, and the first request after Render has been idle (it can take about a minute).
 
 ## Commands
 
