@@ -1,0 +1,2717 @@
+ ▐▛███▛█   Claude Code v2.1.340
+▝▜██████▀  Sonnet 5.5 · Claude Pro
+ ▝▝   ▝▝   ~\Documents\HomeWork_WEBDEV\Lab5_WEB_TH\lab5-react19
+
+
+● Thông báo đó có nghĩa là Vercel chưa từng build nhánh lab5, nên chưa cho chọn
+  nó làm nhánh production. Nút Redeploy chỉ build lại đúng bản cũ (nhánh main)
+  nên cho kết quả giống lần trước. Cần ép Vercel build nhánh lab5 một lần.
+
+  Cách đơn giản nhất: Deploy Hook (không cần commit mới)
+
+  1. Tạo hook
+  - Project trên Vercel → Settings → Git → kéo xuống mục Deploy Hooks.
+  - Name: lab5. Branch: lab5. Bấm Create Hook.
+  - Vercel hiện một URL dạng https://api.vercel.com/v1/integrations/deploy/….
+    Copy nó. URL này cho phép ai có nó kích hoạt build, nên đừng gửi cho ai, và
+    sẽ xóa ở bước 6.
+
+  2. Kích hoạt build (PowerShell; nhớ dùng curl.exe, không phải curl):
+  curl.exe -X POST "DÁN_URL_HOOK_VÀO_ĐÂY"
+  Kết quả đúng là JSON có "state":"PENDING".
+
+  3. Đợi build
+  - Vào tab Deployments. Sẽ có một dòng mới với branch lab5. Đợi đến khi trạng
+    thái Ready (1–2 phút).
+  - Nếu Error, bấm vào dòng đó, copy 10–15 dòng cuối của log build (che secret)
+    gửi tôi.
+
+  4. Đổi nhánh production
+  - Settings → Environments → Production → Branch Tracking đổi thành lab5 và
+    Save. Lần này sẽ được chấp nhận vì lab5 đã có deployment.
+
+  5. Build lại thành production
+  - Chạy lại đúng lệnh curl.exe -X POST "…" ở bước 2. Vì lab5 giờ là nhánh
+    production, lần build này là bản Production.
+  - Tab Deployments: dòng mới phải có nhãn Production và branch lab5, trạng thái
+    Ready.
+
+  6. Dọn dẹp: Settings → Git → Deploy Hooks → xóa hook lab5.
+
+  Cách thay thế
+
+  Push một commit bất kỳ lên lab5 cũng tự kích hoạt build. Nhưng việc đó phải
+  tạo thêm commit chỉ để deploy. Vì tôi sắp cập nhật README với URL thật, bạn có
+  thể bỏ qua hook và đợi commit đó. Tuy nhiên bạn sẽ không kiểm tra được bước 4
+  sớm, nên tôi vẫn khuyên dùng hook.
+
+  Kiểm tra
+
+  Khi bản Production của lab5 Ready, mở https://<tên-project>.vercel.app/#lab5.
+  Phải thấy tiêu đề Evidence dashboard và 3 tab (Evidence archive, Reels, 
+  Support chat).
+
+  Rồi chuyển sang bước 4 ngay: thêm CLIENT_ORIGIN trên Render và thêm domain vào
+  Firebase Authorized domains. Bạn cho tôi biết URL Vercel thật của bạn để tôi
+  điền đúng.
+
+✻ Cooked for 16s · done Wednesday 10:06 PM
+
+※ recap: Mục tiêu là deploy Lab 5 (API Render, client Vercel, Atlas) rồi chụp ảnh minh chứng HW1–3. Hiện đang kẹt ở Vercel chưa build nhánh lab5; việc tiếp theo là tạo Deploy Hook nhánh lab5 và chạy curl.exe -X POST để build.
+  ⎿  Referenced file README.md
+  ⎿  Referenced file TASK_DECOMPOSITION.md
+  ⎿  Referenced file ..\GUIDE_LAB5_HW.md
+  ⎿  Referenced file ..\LAB5_EXECUTION_PLAN.md
+  ⎿  Referenced file Agent.md
+
+∷ Compacted while idle, before the prompt cache expired · turn off with 
+  "idleCompaction": false in settings.json
+
+❯ <pasted_content id="d517">                                                    
+  Deployments                                                                   
+                                                                                
+  Bộ lọc:                                                                       
+                                                                                
+  Add Filter                                                                    
+                                                                                
+  Author vanthien1462006-dotcom                                                 
+                                                                                
+  Environment Production                                                        
+                                                                                
+  Status Error                                                                  
+                                                                                
+  Danh sách deployments:                                                        
+                                                                                
+  Dòng 1: lab5-evidence | docs(audit): complete lab5 ai failure audit | Ready   
+  13s | Production | Redeploy of G6s9zxz9L | 1m ago                             
+                                                                                
+  Dòng 2: lab5-evidence | docs(audit): complete lab5 ai failure audit | Ready   
+  11s | Production | 2092255 | lab5 | 2m ago                                    
+                                                                                
+  Dòng 3: lab5-evidence | docs(evidence): archive bonus screenshots (hơi bị che 
+  mất chữ cuối s) | Ready 7s | Production | c9a26b7 | main | 14h ago            
+  </pasted_content id="d517">                                                   
+                                                                                
+   tôi đã ấn redeploy thì như này là đã xong chưa                               
+
+● Phần Vercel xong rồi. Hai dòng đầu là bản Production, trạng thái Ready, build
+  từ nhánh lab5 (commit 2092255). Dòng 1 là bản Redeploy của dòng 2. Dòng 3 là
+  bản main cũ, không còn dùng.
+
+  Kiểm tra bản lab5 (1 phút)
+
+  1. Mở https://lab5-evidence.vercel.app/#lab5. Nếu domain của bạn khác thì dùng
+     domain thật. Bạn sẽ thấy Evidence dashboard với 3 tab.
+  2. Bấm tab Reels hoặc Support chat, rồi mở DevTools → Network và tải lại
+     trang.
+  3. Tìm request /api/... hoặc health:
+     - Nếu URL là https://<tên>.onrender.com/api/..., các biến VITE_* đã được
+       build vào bản này.
+     - Nếu request đi tới localhost, hoặc chỉ là /api/... không có domain
+       Render, thì biến VITE_API_BASE_URL chưa có hiệu lực. Biến VITE_* chỉ được
+       gắn vào lúc build, nên thêm hay sửa biến xong phải Redeploy thì mới có
+       tác dụng. Khi đó vào Settings → Environment Variables kiểm tra lại, rồi
+       Redeploy một lần nữa.
+
+  Lúc này request có thể báo lỗi CORS. Đó là bình thường vì chưa làm bước 4.
+
+  Bước 4: nối client với API
+
+  4a. Render
+  - Service API → Environment → thêm hoặc sửa CLIENT_ORIGIN =
+    https://lab5-evidence.vercel.app.
+  - Phải đúng https, không có dấu / ở cuối, và là domain Production thật của
+    bạn. Server chỉ cho đúng một origin.
+  - Save thì Render tự deploy lại. Đợi Live.
+  - Kiểm tra https://<tên>.onrender.com/api/health. Kết quả đúng là
+    {"status":"ok"}.
+
+  4b. Firebase
+  - Firebase Console → Authentication → Settings → Authorized domains → Add 
+    domain.
+  - Thêm lab5-evidence.vercel.app, chỉ domain, không có https://.
+  - Nếu thiếu bước này, đăng nhập Google sẽ báo auth/unauthorized-domain.
+
+  Gửi tôi sau khi xong
+
+  - Domain Vercel thật và domain Render thật. Hai URL này là công khai, gửi
+    được.
+  - Kết quả bước kiểm tra Network ở trên: request đi tới domain nào.
+  - Kết quả đăng nhập thử trên trang Vercel: thành công hay báo lỗi gì.
+
+  Sau đó tôi hướng dẫn bước 6 (kiểm tra sau deploy và các ảnh minh chứng
+  deploy), rồi cập nhật README với URL thật.
+
+✻ Worked for 12s · done 12:07 PM
+
+❯ <pasted_content id="d517">                                                    
+  Tổng quan hiệu năng & RequestTổng số request: 10 requestsDữ liệu truyền tải   
+  (Transferred): 173 kBTổng tài nguyên (Resources): 528 kBFinish: 916 ms |      
+  DOMContentLoaded: 394 ms | Load: 395 ms   Bảng chi tiết các                   
+  requestNameStatusDomain (bị cắt ngắn)TypeInitiatorSizeTimelab5-evidence.verce 
+  l.app200lab5-evidence.verce...documentOther758 B84                            
+  msindex-dXdHqbfF.js200lab5-evidence.verce...script(index):9144 kB206          
+  msindex-hwxL2Iwn.css200lab5-evidence.verce...stylesheet(index):106.4 kB161    
+  msextend-native-history-api.js200nimlmejbmnecnagh...scriptprocessor.js:12.3   
+  kB2 msrequests.js200nimlmejbmnecnagh...scriptprocessor.js:15.3 kB3            
+  mslocation.js200nimlmejbmnecnagh...scriptcontent.js:16.6 kB2                  
+  ms200.js200nimlmejbmnecnagh...scriptcontent.js:12.8 kB2                       
+  ms101.js200nimlmejbmnecnagh...scriptcontent.js:13.7 kB2 msreels (màu          
+  đỏ)200lab5-api-dz2c.onre...fetchrequests.js:10 B482                           
+  msfavicon.svg200lab5-evidence.verce...svg+xmlOther1.5 kB68 ms                 
+  </pasted_content id="d517">                                                   
+
+● Biến VITE_API_BASE_URL đã vào bản build. Request reels đi đúng tới
+  lab5-api-dz2c.onrender.com, nên Vercel không cần sửa gì nữa.
+
+  Request đó màu đỏ và có 0 B, nhiều khả năng là bị CORS chặn. Server vẫn trả
+  200, nhưng trình duyệt không cho trang đọc kết quả vì CLIENT_ORIGIN trên
+  Render chưa khớp với domain Vercel. Lúc này server đang dùng giá trị mặc định
+  http://localhost:5173. Để chắc chắn, mở tab Console. Bạn sẽ thấy dòng has been
+  blocked by CORS policy: No 'Access-Control-Allow-Origin' header. Ba request
+  đầu tiên đến từ nimlmejbmnecnagh... là extension của trình duyệt, bỏ qua.
+
+  Bước 4a: sửa CLIENT_ORIGIN trên Render
+
+  1. Render → service lab5-api → Environment.
+  2. Thêm hoặc sửa biến:
+     - Key: CLIENT_ORIGIN
+     - Value: https://lab5-evidence.vercel.app
+     - Không có / ở cuối.
+  3. Save, rebuild, and deploy, rồi đợi trạng thái Live.
+  4. Kiểm tra bằng PowerShell:
+  curl.exe -i -H "Origin: https://lab5-evidence.vercel.app"
+  https://lab5-api-dz2c.onrender.com/api/health
+  Trong kết quả phải có dòng Access-Control-Allow-Origin: 
+  https://lab5-evidence.vercel.app và body {"status":"ok"}. Nếu không có dòng
+  đó, giá trị biến đang sai chữ.
+
+  Gói free của Render có thể ngủ, nên lần gọi đầu mất khoảng 1 phút.
+
+  Bước 4b: Firebase
+
+  Firebase Console → Authentication → Settings → Authorized domains → Add domain
+  → lab5-evidence.vercel.app. Chỉ domain, không có https://.
+
+  Kiểm tra lại
+
+  Tải lại https://lab5-evidence.vercel.app/#lab5 bằng Ctrl+Shift+R. Request
+  reels phải có kích thước lớn hơn 0 B và không còn màu đỏ. Nếu danh sách reel
+  trống, đó là do database chưa có dữ liệu mẫu, không phải lỗi. Việc đó xử lý ở
+  bước 5.
+
+  Làm xong, báo tôi: dòng Access-Control-Allow-Origin có hiện không, và đăng
+  nhập Google thử có được không.
+
+✻ Sautéed for 8s · done 12:11 PM
+
+※ recap: Mục tiêu là deploy xong HW3 của Lab 5 (client trên Vercel, API trên Render). Hiện đang nối client với API: bạn cần đặt CLIENT_ORIGIN trên Render thành https://lab5-evidence.vercel.app rồi redeploy, sau đó thêm domain đó vào Firebase Authorized domains.
+
+❯ <pasted_content id="d517">                                                    
+  Tổng quan hiệu năng & RequestTổng số request: 10 requestsDữ liệu truyền tải   
+  (Transferred): 174 kBTổng tài nguyên (Resources): 528 kBFinish: 1.80 s |      
+  DOMContentLoaded: 1.27 s | Load: 1.27 sConsole (bên dưới): No issues   Bảng   
+  chi tiết các requestNameStatusDomain (bị cắt ngắn)TypeInitiatorSizeTimelab5-e 
+  vidence.vercel.app200lab5-evidence.verce...documentOther965 B624              
+  msindex-dXdHqbfF.js200lab5-evidence.verce...script(index):9144 kB540          
+  msindex-hwxL2Iwn.css200lab5-evidence.verce...stylesheet(index):106.5 kB214    
+  msextend-native-history-api.js200nimlmejbmnecnagh...scriptprocessor.js:12.3   
+  kB3 msrequests.js200nimlmejbmnecnagh...scriptprocessor.js:15.3 kB3            
+  mslocation.js200nimlmejbmnecnagh...scriptcontent.js:16.6 kB2                  
+  ms200.js200nimlmejbmnecnagh...scriptcontent.js:12.8 kB2                       
+  ms101.js200nimlmejbmnecnagh...scriptcontent.js:13.7 kB2                       
+  msreels200lab5-api-dz2c.onre...fetchrequests.js:1127 B494                     
+  msfavicon.svg200lab5-evidence.verce...svg+xmlOther1.6 kB102 ms                
+  </pasted_content id="d517">                                                   
+                                                                                
+   như vậy là xong chưa                                                         
+
+  Searched for 1 pattern (ctrl+o to expand)
+
+● Phần nối client với API đã xong. Request reels trả 200 với 127 B và Console
+  báo "No issues", nghĩa là CORS đã hết lỗi. 127 B là danh sách rỗng vì database
+  chưa có dữ liệu. README ghi rằng khi collection rỗng, trình duyệt dùng reel
+  mẫu có sẵn, nên bước nạp dữ liệu (bước 5) có thể bỏ qua.
+
+  Còn mấy việc chưa làm. Chúng là phần Lab yêu cầu cho HW3, không chỉ là chi
+  tiết phụ.
+
+  Bước 6: kiểm tra sau deploy (làm theo thứ tự)
+
+  1. Firebase Authorized domains (nếu chưa làm)
+  Firebase Console → Authentication → Settings → Authorized domains → thêm
+  lab5-evidence.vercel.app. Thiếu bước này thì đăng nhập sẽ lỗi.
+
+  2. Đăng nhập trên trang thật
+  - Mở https://lab5-evidence.vercel.app/#lab5 → tab Support chat → Sign in with
+    Google.
+  - Đăng nhập được và thấy danh sách phòng chat là đạt.
+  - Nếu popup báo auth/unauthorized-domain, quay lại bước 1. Nếu báo lỗi khác,
+    gửi tôi nguyên văn lỗi.
+
+  3. Chat thời gian thực
+  - Gửi một tin nhắn. Mở thêm một tab khác cùng trang rồi gửi tin ở tab này. Tab
+    kia phải nhận tin mà không cần tải lại.
+  - Nếu không nhận được: mở Render → Logs và tìm lỗi Change Stream, hoặc kiểm
+    tra PUSHER_* trên Render và VITE_PUSHER_KEY/VITE_PUSHER_CLUSTER trên Vercel.
+    Nhớ rằng đổi biến VITE_* phải Redeploy lại Vercel.
+
+  4. Kiểm tra bảo mật
+  curl.exe -i https://lab5-api-dz2c.onrender.com/api/health
+  curl.exe -i https://lab5-api-dz2c.onrender.com/api/rooms
+  Lệnh đầu phải trả 200 và {"status":"ok"}. Lệnh thứ hai (không có token) phải
+  trả 401. Tôi chưa chắc đường dẫn chat thật của server là /api/rooms. Nếu nó
+  trả 404, bạn gửi lại cho tôi để tôi tra đường dẫn đúng trong code.
+
+  5. Quét secret trong repo (chạy trong thư mục lab5-react19)
+  git log --all --oneline -S"BEGIN PRIVATE KEY" -- . ':(exclude)README.md'
+  Kết quả phải rỗng.
+
+  Ảnh minh chứng deploy cần chụp (3 ảnh là đủ)
+
+  1. Tab trình duyệt https://lab5-api-dz2c.onrender.com/api/health hiện
+     {"status":"ok"}.
+  2. Trang Vercel #lab5 sau khi đăng nhập, thanh địa chỉ phải thấy domain
+     vercel.app và có tin nhắn chat.
+  3. Kết quả curl.exe 401 ở bước 4, che token nếu có.
+
+  Việc tôi làm sau
+
+  Khi bạn xác nhận các bước trên ổn, tôi cập nhật README với hai URL thật
+  (lab5-evidence.vercel.app và lab5-api-dz2c.onrender.com). Bạn commit và push
+  nhánh lab5, vì tôi không tự push.
+
+  Bạn làm bước 2 và 3 trước, rồi báo kết quả. Nếu có lỗi, gửi tôi nguyên văn
+  thông báo.
+
+✻ Churned for 15s · done 12:17 PM
+
+❯ <pasted_content id="d517">                                                    
+  PS C:\Users\USER\Documents\HomeWork_WEBDEV\Lab5_WEB_TH\lab5-react19> curl.exe 
+  -i https://lab5-api-dz2c.onrender.com/api/rooms                               
+  HTTP/1.1 404 Not Found                                                        
+  Date: Thu, 10 Dec 2026 05:19:29 GMT                                           
+  Content-Type: text/html; charset=utf-8                                        
+  Transfer-Encoding: chunked                                                    
+  Connection: keep-alive                                                        
+  access-control-allow-origin: https://lab5-evidence.vercel.app                 
+  content-security-policy: default-src 'none'                                   
+  rndr-id: bfe48165-6e9a-4540                                                   
+  Server: cloudflare                                                            
+  vary: Origin                                                                  
+  vary: Accept-Encoding                                                         
+  x-content-type-options: nosniff                                               
+  x-render-origin-server: Render                                                
+  cf-cache-status: DYNAMIC                                                      
+  CF-RAY: a679cb7c0958ce73-SIN                                                  
+  alt-svc: h3=":443"; ma=86400                                                  
+                                                                                
+  <!DOCTYPE html>                                                               
+  <html lang="en">                                                              
+  <head>                                                                        
+  <meta charset="utf-8">                                                        
+  <title>Error</title>                                                          
+  </head>                                                                       
+  <body>                                                                        
+  <pre>Cannot GET /api/rooms</pre>                                              
+  </body>                                                                       
+  </html>                                                                       
+  </pasted_content id="d517">                                                   
+
+● Tôi tra route thật trong code để đưa đúng đường dẫn.
+
+  Searched for 1 pattern (ctrl+o to expand)
+
+● Lỗi 404 là do tôi đoán sai đường dẫn. Server không có /api/rooms. Route thật
+  trong server/src/app.js:28-29 là:
+
+  - GET /api/v2/reels (công khai)
+  - POST /api/v2/chat/messages (cần token, chatRoutes.js:9)
+  - PATCH /api/v2/reels/:id/endorse (cần token, reelRoutes.js:76)
+
+  Dòng access-control-allow-origin: https://lab5-evidence.vercel.app trong kết
+  quả của bạn xác nhận CLIENT_ORIGIN đã đúng. Server đang chạy bình thường, nên
+  lần 404 này không phải lỗi deploy.
+
+  Kiểm tra 401 (lệnh đúng)
+
+  curl.exe -i -X POST -H "Content-Type: application/json" -d "{}"
+  https://lab5-api-dz2c.onrender.com/api/v2/chat/messages
+  Dòng đầu phải là HTTP/1.1 401. Đó là bằng chứng "không có token thì bị từ
+  chối". Nếu ra 400 hoặc 500, gửi tôi nguyên kết quả.
+
+  Có thể chụp thêm lệnh này cho ảnh deploy thứ 3:
+  curl.exe -i https://lab5-api-dz2c.onrender.com/api/v2/reels
+  Lệnh này trả 200 và danh sách reel (rỗng cũng được).
+
+  Việc còn lại
+
+  Bạn chưa báo kết quả hai bước quan trọng nhất:
+  1. Đăng nhập Google trên https://lab5-evidence.vercel.app/#lab5 (tab Support
+     chat): có được không, hay báo lỗi gì?
+  2. Chat hai tab: gửi tin ở một tab thì tab kia có nhận ngay không?
+
+  Hai bước này chứng minh Firebase và Pusher hoạt động trên bản deploy. Nếu đăng
+  nhập báo auth/unauthorized-domain, bạn chưa thêm lab5-evidence.vercel.app vào
+  Firebase Authorized domains.
+
+✻ Churned for 9s · done 12:20 PM
+
+❯ cả 2 đều đúng                                                                 
+
+● Vậy deploy đã chạy đủ: Vercel, Render, Firebase và Pusher. Tôi cập nhật README
+  với URL thật, nên xem mục Homework 3 trước.
+
+  Searched for 1 pattern, read 1 file (ctrl+o to expand)
+
+● Update(README.md)
+  ⎿  Added 3 lines, removed 1 line
+       91 
+       92  ### Homework 3: multi-room chat and production deployment
+       93 
+       94 -Chat has two rooms, `appeals` (Community Appeal Hub) and `hen-
+          -ho` (Hen Ho Nhung Khong Yeu). Deployment needs three managed s
+          -ervices plus two places to run code: a MongoDB replica set (Ch
+          -ange Streams need one), a Firebase project with Google sign-in
+          -, a Pusher app, a host for the API (`server/`) and a host for 
+          -the built client (`dist/`). This section names no hosting plat
+          -form; use whichever you choose.                               
+       94 +Chat has two rooms, `appeals` (Community Appeal Hub) and `hen-
+          +ho` (Hen Ho Nhung Khong Yeu). Deployment needs three managed s
+          +ervices plus two places to run code: a MongoDB replica set (Ch
+          +ange Streams need one), a Firebase project with Google sign-in
+          +, a Pusher app, a host for the API (`server/`) and a host for 
+          +the built client (`dist/`). The steps below are host-neutral; 
+          +use whichever host you choose.                                
+       95 
+       96 +**Deployed instance.** Client on Vercel (Production branch `la
+          +b5`): <https://lab5-evidence.vercel.app/#lab5>. API on Render 
+          +(free web service, sleeps after about 15 minutes idle, so the 
+          +first request can take about a minute): <https://lab5-api-dz2c
+          +.onrender.com> (`GET /api/health`). Database: MongoDB Atlas Fr
+          +ee (M0) replica set, network access open to all addresses beca
+          +use Render's outbound addresses change. The author checked on 
+          +this deployment that Google sign-in works and that a message s
+          +ent in one browser tab appears in a second tab without a reloa
+          +d.                                                            
+       97 +                                                              
+       98  **Variables.** Build-time variables are read by `npm run build
+           ` and end up in the public bundle. Run-time variables are read
+            by the API process and must stay secret.
+       99 
+      100  | Kind | Variable | Value |
+
+● Update(README.md)
+  ⎿  Added 1 line, removed 1 line
+      132  - There is still no application-level API rate limiter. Apply
+           request limits at the host or gateway.
+      133  - The `.env.example` values are placeholders. A browser Fireba
+           se key is public by design, but restrict it in the Firebase co
+           nsole.
+      134 
+      135 -Not verified by automated tests (they need your own deployment
+          -): the deployed client and API URLs, Google sign-in on the dep
+          -loyed domain, that exactly one WebSocket stays open across 20 
+          -messages in one room, the drawer at 599px and 601px container 
+          -width, Lighthouse Accessibility, and a 401 for a request with 
+          -no token.                                                     
+      135 +Not verified by automated tests (they need your own run on the
+          + deployment): that exactly one WebSocket stays open across 20 
+          +messages in one room, the drawer at 599px and 601px container 
+          +width, Lighthouse Accessibility, and a 401 for a request with 
+          +no token.                                                     
+      136 
+      137  ## Commands
+      138 
+
+● Tôi đã cập nhật README và chưa commit hay push. Hai chỗ đã sửa trong mục
+  Homework 3:
+
+  - Thêm đoạn "Deployed instance". Đoạn này ghi URL Vercel và Render thật, Atlas
+    M0, ghi chú Render free sẽ ngủ sau khoảng 15 phút không dùng, và ghi rằng
+    bạn đã tự kiểm tra đăng nhập Google và chat hai tab trên bản deploy.
+  - Sửa câu "Not verified". Tôi bỏ phần "URL deploy" và "đăng nhập Google" vì
+    bạn đã xác nhận. Các mục chưa kiểm tra vẫn còn trong câu: đúng 1 WebSocket
+    qua 20 tin nhắn, drawer ở 599/601px, Lighthouse a11y, và 401 khi không có
+    token. Bạn làm xong từng mục thì tôi mới gỡ nó khỏi câu đó.
+
+  Còn lại để HW3 đủ
+
+  Bước 1: chạy hai lệnh kiểm tra (trong lab5-react19):
+  curl.exe -i -X POST -H "Content-Type: application/json" -d "{}"
+  https://lab5-api-dz2c.onrender.com/api/v2/chat/messages
+  git log --all --oneline -S"BEGIN PRIVATE KEY" -- . ':(exclude)README.md'
+  Lệnh đầu phải ra 401. Lệnh sau phải không in gì. Hãy chạy luôn lệnh quét
+  secret ở dòng 122 của README. Nó cũng phải không in gì.
+
+  Bước 2: chụp ảnh minh chứng deploy. Ba ảnh là đủ:
+  1. Tab https://lab5-api-dz2c.onrender.com/api/health hiện {"status":"ok"}.
+  2. Trang Vercel #lab5 đã đăng nhập, có tin nhắn chat, thấy thanh địa chỉ.
+  3. Kết quả lệnh curl.exe trả 401.
+
+  Bước 3: đo bốn mục chưa kiểm tra, trên bản deploy, dùng script đã đưa trước
+  đó. Khi gửi 20 tin nhắn trên bản deploy, thay /api/... bằng URL API đầy đủ
+  https://lab5-api-dz2c.onrender.com/api/v2/chat/messages.
+  - 1 WebSocket qua 20 tin nhắn.
+  - Drawer ở container 599 và 601px.
+  - 44px target.
+  - Lighthouse a11y ≥ 95.
+
+  Bước 4: push. Khi ổn, bạn chạy git add README.md, commit rồi git push origin 
+  lab5. Push sẽ kích hoạt Vercel build lại bản Production, nên URL vẫn như cũ.
+
+  Bạn chạy bước 1 và gửi kết quả cho tôi.
+
+✻ Cooked for 20s · done 12:21 PM
+
+❯ bước 1 hoàn toàn như bạn hướng dẫn, giờ hướng dẫn chi tiết tôi chụp các ảnh   
+  minh chứng của cả 3 HW luôn nhé,                                              
+
+● Tôi đọc lại danh sách ảnh trong guide và thư mục lưu ảnh hiện có, để tên file
+  và vị trí khớp với repo.
+
+  Searched for 6 patterns, read 2 files (ctrl+o to expand)  ⎿  2 skills available
+
+● Tôi đang lấy chính xác tên tool, reelId mẫu và cách gọi WebMCP từ code để các
+  lệnh trong hướng dẫn chạy được.
+
+  Searched for 3 patterns, ran 3 shell commands, searched memories · 1 failed (ctrl+o to expand)
+
+● Tôi đang kiểm tra file video mẫu mà snippet seed trỏ tới. Sau đó tôi viết
+  hướng dẫn đầy đủ.
+
+  Searched for 1 pattern, ran 1 shell command (ctrl+o to expand)
+
+● Dưới đây là danh sách ảnh cần chụp: 17 ảnh (HW1: 3, HW2: 6, HW3: 8) cộng 2 ảnh
+  deploy. Mỗi ảnh có thao tác và kết quả mong đợi. Tôi bỏ các ảnh trong guide
+  cũ không phải tiêu chí chấm.
+
+  Ảnh l5hw1-01, -02 và -03 bạn đã có. Ảnh 02 nên chụp lại vì lúc đó code còn
+  <div> và window.confirm. Lưu ảnh mới bằng Win+Shift+S vào
+  Screenshot\HWn\l5hwn-NN-tên.png, giống 3 ảnh HW1 hiện có.
+
+  Quy tắc chung (đọc trước)
+
+  1. Không mở tab Headers trong Network, vì có Authorization: Bearer …. Dùng tab
+     Response. Không chụp trang cấu hình Render, Vercel hay Atlas.
+  2. HW1 (04, 05) và HW2 chạy local ở chế độ demo. Tắt API server, vì khi API
+     chạy thì reel có id ObjectId, và compareBanTimeline chỉ biết
+     demo-reel-01…06 nên sẽ báo lỗi.
+  3. HW3 chụp trên bản deploy thật. Bản deploy không có Vite HMR (socket thứ hai
+     ở bản dev), nên đếm đúng 1 WebSocket mà không cần npm run preview.
+  4. Gọi https://lab5-api-dz2c.onrender.com/api/health trước để đánh thức Render
+     (gói free ngủ sau 15 phút không dùng), rồi mới làm HW3.
+
+  ---
+
+  HW1 (cần thêm 3 ảnh: 04, 05, 06)
+
+  Chuẩn bị: npm run dev, tắt API, mở http://localhost:5173/#lab5 → tab Reels (6
+  reel mẫu).
+
+  04 l5hw1-04-hud-badges: F12 → Console, dán rồi chụp:
+  console.log([...document.querySelectorAll('article[aria-label^="Reel:"]')].map
+  (a => a.getAttribute('aria-label') + ' | ' +
+  a.querySelector('aside').innerText.replace(/\s+/g,' ')).join('\n'))
+  Mong đợi 6 dòng, badge lần lượt NOMINAL, NOMINAL, MARGINAL, MARGINAL, DESYNC, 
+  NOMINAL.
+
+  05 l5hw1-05-filters: chọn Player = Himass, Stage = Finals. Trang phải chỉ còn
+  Sample Reel 05 (DESYNC, 52.8) và dòng đếm "1 of 6".
+
+  06 l5hw1-06-network-409 (ảnh quan trọng nhất của HW1): làm trên bản deploy,
+  nhưng DB đang rỗng nên trước tiên cần nạp reel.
+  1. Cài mongosh nếu chưa có. Kết nối bằng mongosh 
+     "mongodb+srv://cluster0.qgpaxuq.mongodb.net/<tên-db>" --username <user> rồi
+     nhập mật khẩu khi được hỏi. <tên-db> phải đúng tên database trong
+     MONGODB_URI trên Render. Không dán mật khẩu hay chuỗi kết nối vào chat hay 
+     vào ảnh.
+  2. Dán snippet db.evidencereels.insertMany(...) ở mục Homework 1 trong README,
+     với <client-origin> = https://lab5-evidence.vercel.app.
+  3. Mở https://lab5-evidence.vercel.app/#lab5 → Reels, tải lại: trang hiện 6
+     reel từ DB.
+  4. Đăng nhập Google. F12 → Network, tick Preserve log, filter endorse.
+  5. Bấm Endorse: dòng PATCH 200, số đếm +1.
+  6. F5, bấm Endorse lần nữa: dòng PATCH 409, trang hiện "You already endorsed
+     this reel."
+  7. Bấm dòng 409 → tab Response (không phải Headers) hiện {"error":"Already 
+     endorsed"}.
+  8. Chụp 1 ảnh có cả hai dòng 200 và 409, trang bên trái, Response bên phải.
+
+  Lưu ý: sau khi nạp dữ liệu, bản deploy hiện reel từ DB thay vì reel mẫu. Điều
+  đó không ảnh hưởng ảnh HW1 04/05 và HW2 vì bạn chụp chúng ở local.
+
+  ---
+
+  HW2 (cần 6 ảnh)
+
+  Chuẩn bị: dùng Chrome đã bật WebMCP như lúc làm Ex 3. Local, API tắt, #lab5 →
+  Support chat → đăng nhập Google. Việc đăng nhập để sendSupportMessage được
+  đăng ký. Dán vào Console:
+  const tools = await document.modelContext.getTools()
+  const run = (n, a) => document.modelContext.executeTool(tools.find(t => t.name
+  === n), a)
+
+  01 l5hw2-01-text-checks (PowerShell, trong lab5-react19):
+  Get-ChildItem src\components, src\hooks -Recurse -Include *.jsx |
+  Select-String '<div'
+  Get-ChildItem src -Recurse -Include *.js,*.jsx | Where-Object Name -notlike
+  '*.test.js' | Select-String '\b(window|globalThis)\.(alert|confirm|prompt)\b|(
+  ?<![\w.])(alert|confirm|prompt)\s*\('
+  Select-String src\hooks\agentTools.js -Pattern 'requestApproval\('
+  Select-String src\hooks\useAgentTools.js -Pattern 'registerToolWithLifecycle'
+  Select-String public\llms.txt -Pattern 'searchEvidenceClips|queryEvidenceTelem
+  etry|compareBanTimeline|draftCommunityAppeal|sendSupportMessage' -AllMatches |
+  % { $_.Matches.Value } | Sort-Object -Unique
+  Get-Content public\robots.txt
+  Hai lệnh đầu in rỗng. Hai lệnh Select-String tiếp theo in ít nhất một dòng.
+  llms.txt in đủ 5 tên tool. robots.txt có Disallow: /api/. Nếu có dòng lạ ở
+  lệnh đầu hay thứ hai thì báo tôi, đừng chụp.
+
+  02 l5hw2-02-tools-and-read:
+  console.log(tools.map(t => t.name))
+  console.log(await run('queryEvidenceTelemetry', { reelId: 'demo-reel-03' }))
+  console.log(await run('compareBanTimeline', { reelId: 'demo-reel-03' }))
+  Mong đợi: 5 tên tool; telemetry fps 57.2, MARGINAL, sample: true; ban timeline
+  deltaMs -400, withinToleranceMs: true.
+
+  03 l5hw2-03-approval-dialog:
+  run('draftCommunityAppeal', { reelId: 'demo-reel-03', verifiedData: 'Synthetic
+  sample check: fps 57.2, sync offset 38 ms.' })
+  Không await, không bấm gì. Chụp lúc dialog đang mở, thấy tiêu đề và đúng nội
+  dung payload.
+
+  04 l5hw2-04-cancel: bấm Cancel. Console in ra kết quả hủy, composer vẫn trống,
+  không có dòng "appeal draft was staged".
+
+  05 l5hw2-05-approve-draft: chạy lại lệnh ở 03 rồi bấm Approve. Composer chứa
+  "Appeal regarding reel demo-reel-03…", console báo staged. Đừng bấm Send.
+
+  06 l5hw2-06-tools-removed: bấm link sang view khác ở header, rồi chạy:
+  (await document.modelContext.getTools()).map(t => t.name)
+  Mong đợi [].
+
+  ---
+
+  HW3 (cần 8 ảnh + 2 ảnh deploy)
+
+  01 l5hw3-01-build-lint-test (local): npm run build; npm run lint; npm test; 
+  npm run test:server. Kỳ vọng 523 và 76 test pass, lint chỉ có 1 warning
+  PubgMatchTelemetry.jsx (bài EX3 cũ).
+
+  02 l5hw3-02-checks-and-secret-scan (local):
+  Select-String src\data\chatRooms.js, server\src\chat\rooms.js,
+  src\components\ChatWorkspace.jsx, src\hooks\useWebMcpChatTools.js -Pattern
+  "'telemetry'|'general'"
+  Select-String src\hooks\useRealtimeRoom.js -Pattern '\[roomId, dispatch\]'
+  Select-String src\components\RoomDrawer.module.css,
+  src\components\RoomDrawer.jsx, src\components\ChatWorkspace.module.css
+  -Pattern '@container|container-type|aria-expanded'
+  git ls-files | Where-Object { $_ -notlike 'docs/evidence/*' } | ForEach-Object
+  { Select-String -Path $_ -Pattern 'AIza[0-9A-Za-z_-]{35}|-----BEGIN [A-Z 
+  ]*PRIVATE KEY-----|"[p]rivate_key"|mongodb(\+srv)?://[^<\s:]+:[^<\s@]+@' }
+  git ls-files '*service-account*' '.env' '.env.*' | Where-Object { $_ -ne
+  '.env.example' }
+  git log --all --oneline -S"BEGIN PRIVATE KEY" -- . ':(exclude)README.md'
+  Dòng 1 in rỗng. Dòng 2 in 1 dòng. Dòng 3 in vài dòng. Ba lệnh cuối in rỗng.
+
+  Từ ảnh 03 trở đi, mở https://lab5-evidence.vercel.app/#lab5 → Support chat →
+  đăng nhập.
+
+  03 l5hw3-03-two-rooms: cửa sổ rộng, thấy cả "Community Appeal Hub" và "Hen Ho
+  Nhung Khong Yeu", phòng đang chọn đậm.
+
+  04 l5hw3-04-one-websocket-20-messages:
+  1. Chọn phòng Community Appeal Hub. F12 → Network, filter WS, tick Preserve
+     log, tải lại trang để bắt từ đầu.
+  2. Dán script này vào Console. Nó không in token, và dùng URL API đầy đủ vì
+     trang chạy trên Vercel:
+  const API = 'https://lab5-api-dz2c.onrender.com'
+  const db = await new Promise((ok,no)=>{const r=indexedDB.open('firebaseLocalSt
+  orageDb');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})
+  const rows = await new Promise(ok=>{const
+  q=db.transaction('firebaseLocalStorage').objectStore('firebaseLocalStorage').g
+  etAll();q.onsuccess=()=>ok(q.result)})
+  const token = rows.find(r=>r.fbase_key.startsWith('firebase:authUser:')).value
+  .stsTokenManager.accessToken
+  for (let i=1;i<=20;i++){const r=await fetch(`${API}/api/v2/chat/messages`,{met
+  hod:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer 
+  ${token}`},body:JSON.stringify({roomId:'appeals',text:`WS test 
+  ${i}`})});console.log(i,r.status);await new Promise(x=>setTimeout(x,300))}
+  3. Mong đợi: Console in 1 201 … 20 201 (hoặc 200), Network có đúng 1 dòng 
+     WebSocket, danh sách chat thấy tin "WS test 20". Nếu ra 401, tải lại trang
+     để làm mới token rồi chạy lại.
+  4. Chụp 1 ảnh có cả dòng WebSocket duy nhất, Console và tin 20.
+
+  20 tin này nằm trong DB thật và hiện trong phòng chat. Không thể xóa từ giao
+  diện, nhưng nội dung vô hại.
+
+  05 l5hw3-05-401-no-token: trong Console của cùng trang:
+  fetch('https://lab5-api-dz2c.onrender.com/api/v2/chat/messages',{method:'POST'
+  ,headers:{'Content-Type':'application/json'},body:JSON.stringify({roomId:'appe
+  als',text:'no token'})}).then(async r=>console.log(r.status, await r.text()))
+  Mong đợi 401. Ảnh curl.exe -i 401 bạn chạy lúc nãy cũng dùng được thay cho ảnh
+  này.
+
+  06 và 07 l5hw3-06-drawer-599 / l5hw3-07-drawer-601: container query đo trên
+  .rooms, không phải viewport. Bật chế độ Responsive của DevTools, rồi chỉnh
+  width và đo bằng:
+  (()=>{const
+  e=document.querySelector('[class*="_rooms_"]'),c=getComputedStyle(e);return
+  e.clientWidth-parseFloat(c.paddingLeft)-parseFloat(c.paddingRight)})()
+  Chỉnh viewport đến khi kết quả là 599 thì chụp (có nút "Rooms: …", danh sách
+  ẩn). Chỉnh tiếp đến 601 thì chụp (nút ẩn, danh sách luôn hiện). Cả hai ảnh
+  phải thấy con số đo ở Console.
+
+  08 l5hw3-08-lighthouse: đứng ở Support chat, Lighthouse → chế độ Snapshot, chỉ
+  tick Accessibility. Điểm phải ≥ 95. Nếu thấp hơn, báo tôi trước khi lưu ảnh.
+
+  09 l5hw3-09-deployed-client: trang Vercel #lab5 đã đăng nhập, có tin nhắn,
+  thấy thanh địa chỉ lab5-evidence.vercel.app.
+
+  10 l5hw3-10-deployed-api-health: tab
+  https://lab5-api-dz2c.onrender.com/api/health hiện {"status":"ok"} với thanh
+  địa chỉ.
+
+  ---
+
+  Trước khi commit ảnh
+
+  - Copy ảnh vào đúng thư mục theo guide (docs/evidence/L5HW1_TelemetryReels/,
+    L5HW2_AgenticWebMcp/, L5HW3_MultiRoomChat/).
+  - Chạy lại lệnh quét secret của README (dòng 122). Phải in rỗng.
+  - Phóng to từng ảnh để kiểm tra không lộ token, mật khẩu, chuỗi mongodb+srv://
+    hay URL có key=AIza….
+
+  Điều tôi chưa kiểm chứng
+
+  - ThemeToggle có render lại khi đổi filter hay không. Tôi chưa chạy Profiler
+    trong trình duyệt. Bạn không cần chụp ảnh Profiler, nhưng nếu lúc chụp 05
+    bạn tình cờ thấy nó render lại thì báo tôi.
+  - Tôi chưa chạy các lệnh Select-String của HW2 ảnh 01 (requestApproval,
+    registerToolWithLifecycle) ở HEAD hiện tại. Nếu kết quả khác mong đợi, gửi
+    tôi nguyên output.
+
+  Chụp xong từng nhóm thì báo tôi, tôi đối chiếu trước khi bạn commit.
+
+✻ Churned for 1m 30s · done 12:26 PM
+
+※ recap: Mục tiêu là hoàn thành minh chứng Lab 5 HW1–HW3; deploy đã chạy và tôi vừa đưa danh sách 17 ảnh cần chụp. Việc tiếp theo của bạn: chụp ảnh HW1 04–06 (bước 06 cần nạp reel mẫu vào Atlas trước). (turn off recaps in /config)
+
+❯ ủa đã deploy rồi mà còn chạy localhost là sao                                 
+
+● Bạn nói đúng. Tôi để local vì lúc đó lo bản deploy chưa ở chế độ demo, nhưng
+  thực tế nó đang ở chế độ demo, nên không cần local.
+
+  Request reels lúc nãy trả 127 B, tức danh sách rỗng, và README ghi rằng
+  collection rỗng thì trình duyệt dùng 6 reel mẫu demo-reel-01…06. Đó đúng là
+  điều kiện HW1 04/05 và HW2 cần. Bạn chụp tất cả trên
+  https://lab5-evidence.vercel.app/#lab5 được, không cần npm run dev hay tắt
+  API.
+
+  Thứ tự bắt buộc
+
+  Seed dữ liệu vào Atlas làm bản deploy thoát chế độ demo, và compareBanTimeline
+  sẽ báo lỗi vì id đổi sang ObjectId. Vì vậy:
+
+  1. HW1 04, 05 và HW2 01–06 trước, khi DB còn rỗng.
+  2. Seed bằng mongosh, rồi chụp HW1 06 (409) sau cùng.
+  3. HW3 làm lúc nào cũng được, vì nó không phụ thuộc reel.
+
+  Trước khi chụp, mở https://lab5-api-dz2c.onrender.com/api/health để đánh thức
+  Render. Đợi trang Reels hiện đủ 6 reel mẫu rồi mới chụp.
+
+  Cách làm trên bản deploy
+
+  - HW1 04, 05: y như đã hướng dẫn, chỉ khác là mở trang Vercel. Console và
+    filter dùng như cũ.
+  - HW2 02–06: vào Support chat, đăng nhập Google, dán tools/run vào Console,
+    dùng Chrome đã bật WebMCP. Các lệnh run(...) giữ nguyên.
+  - Ảnh 06 của HW2 (tools biến mất): bấm link sang view khác trên bản deploy.
+    Nếu view đó không có link, đổi hash trên thanh địa chỉ rồi chạy lệnh
+    getTools().
+
+  Những thứ vẫn chạy ở terminal local
+
+  Đây là lệnh chạy trên mã nguồn trong repo, không phải trang web, nên không có
+  phiên bản deploy:
+  - HW2 ảnh 01 (Select-String trên src\… và public\…).
+  - HW3 ảnh 01 (build, lint, test) và ảnh 02 (text-check, secret scan).
+
+  Chúng chạy trong PowerShell ở thư mục lab5-react19, không cần npm run dev.
+
+  Còn một điều tôi chưa kiểm chứng: trên bản deploy, document.modelContext có
+  sẵn hay không còn tùy phiên bản Chrome và flag WebMCP của bạn. Nếu getTools()
+  báo lỗi hoặc trả undefined, báo tôi.
+
+✻ Cooked for 16s · done 12:27 PM
+
+❯ ảnh l5hw1 04 tôi đã chụp nhưng không thấy 6 dòng mong đợi                     
+
+● Tôi kiểm tra lại selector của lệnh trong code ReelCard, vì có thể lệnh tôi đưa
+  không khớp với DOM thật.
+
+  Read 4 files, ran 1 shell command (ctrl+o to expand)
+
+● Lệnh không sai selector. article[aria-label^="Reel:"] và thẻ <aside> đúng với
+  code (ReelCard.jsx:88, RecoilTelemetryHud.jsx:20). Nên lỗi nằm ở trạng thái
+  trang hoặc cách chạy lệnh. Bốn nguyên nhân hay gặp, theo thứ tự khả năng:
+
+  Bạn thấy gì ở Console: Dòng đỏ Cannot read properties of null (reading
+    'innerText')
+  Nguyên nhân: Có reel không có HUD. RecoilTelemetryHud trả null khi thiếu
+    telemetry.fps (dòng 16), nên querySelector('aside') ra null. Xảy ra khi
+    trang đang hiện reel từ DB (cũ, hoặc đã seed rồi) thay vì reel mẫu.
+  Cách sửa: Dùng lệnh an toàn bên dưới. Nếu đã seed thì reel không còn là
+    demo-reel-xx; xem mục dưới.
+  ────────────────────────────────────────
+  Bạn thấy gì ở Console: Dòng trống, hoặc ít hơn 6 dòng
+  Nguyên nhân: Đang bật filter (ví dụ Himass + Finals chỉ còn 1 reel), hoặc
+    trang còn "Loading Reels…" (Render ngủ).
+  Cách sửa: Đặt cả hai filter về "All", đợi đủ 6 reel rồi chạy lại.
+  ────────────────────────────────────────
+  Bạn thấy gì ở Console: Không in gì, kể cả khi dán xong
+  Nguyên nhân: Chrome chặn dán vào Console. Lần đầu nó hiện cảnh báo, và phải
+    gõ allow pasting rồi Enter thì lệnh dán mới chạy.
+  Cách sửa: Gõ allow pasting, Enter, rồi dán lại.
+  ────────────────────────────────────────
+  Bạn thấy gì ở Console: Không có dòng nào, chỉ undefined
+  Nguyên nhân: Đang ở tab khác, không phải Reels.
+  Cách sửa: Bấm tab Reels.
+
+  Lệnh an toàn (không bị lỗi khi thiếu HUD, có đếm số reel)
+
+  const cards = [...document.querySelectorAll('article[aria-label^="Reel:"]')]
+  console.log(cards.length + ' reels\n' + cards.map(a =>
+  a.getAttribute('aria-label') + ' | ' +
+  (a.querySelector('aside')?.innerText.replace(/\s+/g,' ') ?? 'NO 
+  HUD')).join('\n'))
+  Kết quả đúng với reel mẫu là 6 reels rồi 6 dòng. Mỗi dòng có dạng Reel: Sample
+  Reel 01 | FPS 60.0 Vertical recoil 14.2° Sync offset 0 ms NOMINAL. Badge theo
+  thứ tự NOMINAL, NOMINAL, MARGINAL, MARGINAL, DESYNC, NOMINAL.
+
+  Nếu kết quả có chữ NO HUD hoặc tên reel không phải "Sample Reel"
+
+  Trang đang hiện reel thật từ DB, nghĩa là DB không còn rỗng. Có hai khả năng:
+  - Bạn đã seed bằng mongosh, hoặc bản deploy dùng database có reel cũ từ bài Ex
+    1.2 (không có telemetry). Khi đó chụp 04 trên bản deploy sẽ không ra 6 dòng
+    badge như mong đợi.
+  - Trong trường hợp đó, chụp 04 và 05 ở local với API tắt (đúng như hướng dẫn
+    đầu của tôi). Reel mẫu demo-reel-xx chỉ xuất hiện khi API không có reel. Bạn
+    thấy tôi sửa hướng dẫn rồi lại quay về local, nhưng chỉ cho hai ảnh này.
+
+  Bạn chạy lệnh an toàn rồi gửi tôi nguyên văn kết quả Console, hoặc ảnh chụp,
+  để tôi biết đang là trường hợp nào.
+
+✻ Cogitated for 32s · done 4:41 PM
+
+❯ tôi đãn chụp lại bạn xem coi ảnh đó đủ làm bằng chứng chưa nhé                
+
+  Read 1 file, ran 1 shell command · 1 failed (ctrl+o to expand)
+
+● Ảnh này đủ làm bằng chứng, bạn không cần chụp lại.
+
+  Ảnh chứng minh được:
+  - 6 dòng đúng thứ tự. Badge lần lượt NOMINAL, NOMINAL, MARGINAL, MARGINAL, 
+    DESYNC, NOMINAL. Các số khớp với src/data/demoReels.js (60.0, 59.6, 57.2,
+    55.4, 52.8, 60.0) và với ngưỡng trong README (NOMINAL từ 59.4 trở lên,
+    MARGINAL từ 55 đến dưới 59.4, DESYNC dưới 55). Cả ba trạng thái đều xuất
+    hiện, và 55.4 rơi đúng MARGINAL.
+  - Chụp trên bản deploy. Thanh địa chỉ hiện lab5-evidence.vercel.app/#lab5, kèm
+    dòng "Showing 6 of 6 reels", nên có thể thấy đây là bản deploy ở chế độ
+    demo.
+  - Badge là chữ. HUD bên trái hiện chữ "NOMINAL" cạnh bộ số FPS, recoil, sync
+    offset, chứng minh trạng thái không chỉ dựa vào màu.
+  - Không lộ thông tin nhạy cảm. Ảnh không có token, mật khẩu hay URL có key.
+
+  Hai điểm nhỏ, không bắt buộc sửa:
+  - Panel Elements có dòng chrome-extension://nimlmejbmnecnaghgmbahmbaddhjbecg.
+    Đó chỉ là id extension, không phải bí mật, nhưng nếu muốn gọn thì lần sau
+    đóng panel Elements hoặc cắt bỏ phần đó.
+  - Dòng cuối là undefined, do console.log trả về. Bình thường.
+
+  Hai ảnh này cho thấy phần HUD ổn, nên ảnh 04 xem như xong.
+
+  Tiếp theo là 05 l5hw1-05-filters. Trước khi đổi filter, nhớ chụp lúc đã đặt
+  đúng:
+  - Player = Himass, Stage = Finals.
+  - Trang phải hiện "Showing 1 of 6 reels" và chỉ còn Sample Reel 05 (FPS 52.8,
+    DESYNC).
+
+  Cho tôi xem ảnh đó khi chụp xong. Nếu bạn muốn, đặt tên file
+  l5hw1-05-filters.png. Việc chụp ảnh này vẫn trên bản deploy, vì DB còn rỗng.
+  Đừng seed trước khi chụp xong HW2.
+
+✻ Cooked for 17s · done 4:42 PM
+
+※ recap: Mục tiêu là hoàn tất bằng chứng Lab 5 (HW1, HW2, HW3) trên bản deploy Vercel và Render; ảnh HW1-04 đã đạt. Việc tiếp theo là chụp l5hw1-05: chọn Himass + Finals, chỉ còn Sample Reel 05 (DESYNC, "1 of 6"), rồi gửi tôi xem. (turn off recaps in /config)
+
+❯ hướng dẫn tôi chi tiết hơn ảnh l5hww1 06 vì tôi không biết endorse là gì      
+
+● Tôi xem lại cách ReelCard xử lý nút Endorse để mô tả đúng từng thông báo bạn
+  sẽ thấy.
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+● Endorse là gì?
+
+  Endorse nghĩa là "xác nhận ủng hộ", giống bấm Like hoặc bỏ phiếu cho một reel.
+  Trong bài này:
+  - Mỗi tài khoản Google chỉ được endorse một lần cho mỗi reel.
+  - Lần đầu: server ghi một bản ghi chữ ký và tăng bộ đếm +1. Trang hiện
+    "Thanks, your endorsement was saved."
+  - Lần thứ hai (cùng tài khoản): server từ chối bằng mã 409 ("Already
+    endorsed"), bộ đếm không tăng. Trang hiện "You already endorsed this reel."
+
+  Ảnh 06 cần chứng minh đúng điều đó: lần 1 → 200 và +1, lần 2 → 409 và không 
+  đổi.
+
+  Điều kiện: làm sau cùng
+
+  Endorse cần reel thật trong database. Nạp dữ liệu vào Atlas sẽ làm bản deploy
+  thoát chế độ demo, nên chỉ làm bước này sau khi chụp xong ảnh 05 và cả 6 ảnh 
+  HW2. Nút Endorse ở chế độ demo bị khóa ("Demo only — endorsement
+  unavailable").
+
+  Bước A: tìm tên database
+
+  1. Atlas → Database → Browse Collections.
+  2. Bên trái có danh sách database. Database của bạn là cái chứa collection
+     appealsignatures (server tạo khi khởi động). Nếu MONGODB_URI trên Render
+     không có tên database thì đó là test.
+  3. Ghi lại tên này, ví dụ test.
+
+  Bước B: thêm reel vào database
+
+  Cách 1: giao diện Atlas (không cần cài gì, thêm 1 reel là đủ cho ảnh này)
+  1. Trong database vừa tìm, bấm collection evidencereels. Nếu chưa có, bấm
+     Create Collection và đặt đúng tên evidencereels.
+  2. Bấm Insert Document, rồi chuyển sang chế độ JSON (biểu tượng {}).
+  3. Xóa nội dung mẫu, dán đoạn này rồi Insert:
+  {
+    "title": "Sample Reel 01",
+    "videoUrl": "https://lab5-evidence.vercel.app/videos/lab5-demo.mp4",
+    "playerTag": "himass",
+    "stage": "qualifier",
+    "endorsements": 0,
+    "createdAt": { "$date": "2026-12-10T00:00:00Z" },
+    "updatedAt": { "$date": "2026-12-10T00:00:00Z" },
+    "telemetry": {
+      "fps": 60.0,
+      "verticalRecoilDeg": 14.2,
+      "syncOffsetMs": 0,
+      "summary": "Synthetic UI sample only. No verified match telemetry."
+    }
+  }
+
+  Cách 2: mongosh (nạp đủ 6 reel), nếu đã cài mongosh:
+  mongosh "mongodb+srv://cluster0.qgpaxuq.mongodb.net/TÊN_DATABASE" --username
+  TÊN_DB_USER
+  Nhập mật khẩu khi được hỏi. Đừng dán mật khẩu hay chuỗi kết nối đầy đủ vào 
+  chat hoặc ảnh. Rồi dán snippet trong README (mục Homework 1) với dòng đầu là:
+  const clip = 'https://lab5-evidence.vercel.app/videos/lab5-demo.mp4'
+
+  Bước C: chụp ảnh 06
+
+  1. Mở https://lab5-evidence.vercel.app/#lab5 → tab Reels, nhấn Ctrl+Shift+R.
+     Lúc này phải thấy reel từ DB, và có dòng "Sign in to endorse a reel."
+  2. Bấm Sign in with Google, chọn tài khoản như lúc nãy.
+  3. Mở DevTools (F12) → Network. Tick Preserve log. Ở ô Filter gõ endorse.
+  4. Trên trang, bấm nút Endorse (0) của Sample Reel 01. Network hiện một dòng
+     PATCH … /endorse trạng thái 200. Nút đổi thành "Endorsed (1)", trang hiện
+     "Thanks, your endorsement was saved."
+  5. Nhấn F5. Trang tải lại, nút về trạng thái bấm được, và số hiển thị là 1.
+  6. Bấm Endorse lần nữa. Dòng mới PATCH … /endorse trạng thái 409, trang hiện
+     "You already endorsed this reel." và số vẫn là 1.
+  7. Bấm dòng 409 trong Network → tab Response (không phải Headers, vì Headers
+     chứa token). Phải thấy {"error":"Already endorsed"}.
+  8. Chụp một ảnh thấy đủ:
+     - Network có cả hai dòng, 200 và 409 (đừng bấm Clear giữa chừng, vì
+       Preserve log đang bật).
+     - Tab Response của dòng 409.
+     - Trang bên trái hiện "You already endorsed this reel." và số đếm 1.
+
+  Nếu có sự cố
+
+  ┌─────────────────────┬───────────────────────────────────────────────────┐
+  │     Hiện tượng      │              Nguyên nhân và cách xử               │
+  ├─────────────────────┼───────────────────────────────────────────────────┤
+  │                     │ Đã nạp dữ liệu nhưng sai database hoặc            │
+  │ Trang vẫn hiện reel │ collection. Kiểm tra lại bước A, đúng tên         │
+  │  mẫu ("Demo only")  │ collection evidencereels. Cũng có thể trang cũ,   │
+  │                     │ hãy Ctrl+Shift+R.                                 │
+  ├─────────────────────┼───────────────────────────────────────────────────┤
+  │ Nút Endorse không   │ Chưa đăng nhập. Chỉ đăng nhập rồi mới bấm được.   │
+  │ phản ứng            │                                                   │
+  ├─────────────────────┼───────────────────────────────────────────────────┤
+  │ Lần 1 trả 401       │ Token hết hạn. Tải lại trang, hoặc đăng xuất rồi  │
+  │                     │ đăng nhập lại, rồi bấm lại.                       │
+  ├─────────────────────┼───────────────────────────────────────────────────┤
+  │ Trang báo           │ Render đang ngủ hoặc lỗi server. Mở /api/health   │
+  │ "Endorsement could  │ đợi nó dậy, rồi thử lại. Nếu vẫn lỗi, gửi tôi     │
+  │ not be saved"       │ dòng đỏ trong Network.                            │
+  ├─────────────────────┼───────────────────────────────────────────────────┤
+  │ Bấm nhầm, muốn làm  │ Atlas → collection appealsignatures → xóa bản ghi │
+  │ lại                 │  của reel đó, rồi sửa endorsements của reel về 0. │
+  │                     │  Sau đó làm lại bước 4 trở đi.                    │
+  └─────────────────────┴───────────────────────────────────────────────────┘
+
+  Chụp xong thì gửi tôi ảnh, tôi kiểm tra xem có đủ hai dòng 200/409 và không lộ
+  Headers không.
+
+✻ Cooked for 40s · done 4:47 PM
+
+※ recap: Mục tiêu là chụp đủ ảnh minh chứng cho HW1–HW3 của Lab 5 trên bản deploy; hiện ảnh l5hw1-04 đã đạt, đang ở ảnh 05 (lọc Himass và Finals). Việc tiếp theo là chụp ảnh 05 và gửi tôi xem. (turn off recaps in /config)
+
+❯ Sample interface data only; no verified match telemetry is loaded.            
+                                                                                
+   có dòng này thôi trong reel không có dòng sign in                            
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+● Dòng đó là dòng chú thích cố định của toàn bộ dashboard, không phải dấu hiệu
+  demo hay đăng nhập. Nó nằm ở EvidenceDashboard.jsx:35, luôn hiện ở mọi tab và
+  mọi chế độ. Bạn không cần quan tâm đến nó.
+
+  Hai dòng quyết định trạng thái là:
+  - Chế độ demo có thêm một dòng riêng ở trên danh sách reel. Dòng đó là
+    "Showing local sample Reels. They are interface demos…" hoặc "Reels API is
+    unavailable…". Bạn không thấy dòng này, nên trang đang hiện reel từ DB.
+  - "Sign in to endorse a reel" chỉ hiện khi chưa đăng nhập. Bạn không thấy dòng
+    này vì bạn đã đăng nhập sẵn. Firebase giữ phiên từ lúc bạn thử chat, nên
+    không cần đăng nhập lại.
+
+  Cả hai điều trên cho thấy bạn đang ở trạng thái đúng để endorse. Xác nhận
+  nhanh bằng cách nhìn nút trong card của reel:
+  - Nút ghi Endorse (0): đúng rồi, làm tiếp bước 3 trở đi.
+  - Nút ghi "Demo only — endorsement unavailable": đang là reel mẫu. Kiểm tra
+    lại bước nạp dữ liệu (đúng database, đúng collection evidencereels, rồi
+    Ctrl+Shift+R).
+
+  Nếu nút Endorse có nhưng bấm không có gì xảy ra, bấm nút Menu ở góc phải để
+  chắc là tài khoản vẫn đang đăng nhập. Trường hợp đó, đăng xuất rồi đăng nhập
+  lại trong tab Support chat rồi quay lại Reels.
+
+  Bạn làm tiếp: mở Network, tick Preserve log, filter endorse, bấm Endorse (0),
+  rồi báo tôi thấy dòng PATCH 200 hay lỗi gì.
+
+✻ Cogitated for 18s · done 4:53 PM
+
+❯ tôi lỡ quên chụp lúc đầu rồi mà thử lại thì endorsed vẫn ở số 2               
+
+● Việc quên chụp lần đầu không sao, bạn làm lại được. Nhưng con số 2 có điểm lạ:
+  một tài khoản chỉ nên làm bộ đếm tăng một lần. Có hai khả năng hợp lý:
+  - Reel đó đã có sẵn endorsements lớn hơn 0 khi bạn thêm vào DB.
+  - Hoặc hai lần endorse được tính là hai người khác nhau. README ghi rõ giới
+    hạn này: mã voter là SHA-256 của ${ip}:${uid}, nên cùng tài khoản nhưng đổi 
+    mạng (đổi wifi, bật hotspot điện thoại, bật/tắt VPN) thì server coi là người
+    mới.
+
+  Bạn không cần tìm ra nguyên nhân. Chỉ cần làm lại một lần sạch.
+
+  Cách 1: dùng một reel khác (không cần sửa DB)
+
+  Nếu bạn đã nạp đủ 6 reel bằng mongosh, endorse Sample Reel 02 (đang là 0, chưa
+  có chữ ký). Làm đúng bước 3 trở đi ở hướng dẫn trước.
+
+  Cách 2: đặt lại reel hiện tại
+
+  Dùng khi bạn chỉ có 1 reel. Đây là dữ liệu thử của bạn nên xóa được.
+  1. Atlas → Browse Collections → database của bạn → collection
+     appealsignatures. Xóa các bản ghi ở đó bằng biểu tượng thùng rác. Có thể có
+     1 hoặc 2 bản ghi. Số bản ghi cũng cho bạn biết nguyên nhân: nếu có 2 bản
+     ghi cùng reelId, đó là hai voterHash khác nhau, tức là bạn đã đổi mạng giữa
+     hai lần bấm.
+  2. Mở collection evidencereels, bấm biểu tượng bút chì ở reel đó, sửa
+     endorsements về 0, bấm Update.
+  3. Ở trang Vercel nhấn Ctrl+Shift+R. Nút phải ghi Endorse (0).
+
+  Làm lại và chụp
+
+  Điều quan trọng là bật ghi trước khi bấm:
+  1. F12 → Network → tick Preserve log → filter endorse.
+  2. Bấm Endorse (0): dòng PATCH 200, nút thành "Endorsed (1)".
+  3. Không đổi mạng (không bật hotspot, không đổi wifi, không bật VPN). Nhấn F5,
+     rồi bấm Endorse lần nữa: dòng PATCH 409, trang hiện "You already endorsed
+     this reel.", số vẫn là 1.
+  4. Bấm dòng 409 → tab Response → phải thấy {"error":"Already endorsed"}.
+  5. Chụp một ảnh thấy đủ hai dòng 200 và 409, tab Response của dòng 409, và số
+     1 ở trên trang.
+
+  Nếu lần thử này vẫn ra 2 hoặc lần bấm thứ hai không phải 409, gửi tôi ảnh
+  Network và số bản ghi trong appealsignatures. Khi đó có thể là lỗi thật của
+  server, cần xem lại code chứ không phải sai thao tác.
+
+✻ Baked for 20s · done 4:56 PM
+
+※ recap: Goal: finish Lab 5 evidence screenshots and deployment. Right now you're redoing HW1 photo 06, the endorse test. Next, reset the reel's count to 0 in Atlas, then click Endorse once for 200 and again after F5 for 409, in one screenshot.
+
+❯ tôi đã lưu ảnh 06 nhưng không biết sai chỗ nòa                                
+
+  Read 2 files, ran 1 shell command (ctrl+o to expand)
+
+● Web Search("Render.com Express "trust proxy" how many hops req.ip
+            X-Forwarded-For Cloudflare client IP")
+  ⎿  Did 1 search in 9s
+
+  Ran 1 shell command (ctrl+o to expand)
+● Ảnh 05: đạt
+
+  Ảnh thấy Player = Himass, Stage = Finals, dòng "Showing 1 of 6 reels", Sample
+  Reel 05 với FPS 52.8 và badge DESYNC, và thanh địa chỉ
+  lab5-evidence.vercel.app. Bạn giữ nguyên ảnh này.
+
+  Ảnh 06: chưa đạt, và lý do không phải do thao tác chụp
+
+  Ảnh có ba dòng PATCH endorse đều trả 200 (571 B, 569 B, 569 B) và không có 
+  dòng 409 nào. Trang hiện "Endorsed (3)" và "Thanks, your endorsement was
+  saved." Ảnh này cho thấy điều ngược lại với thứ cần chứng minh: server cho
+  cùng một tài khoản endorse nhiều lần. Con số 2 rồi 3 bạn gặp cũng cùng nguyên
+  nhân. Đừng nộp ảnh này.
+
+  Server chống trùng bằng voterHash = SHA-256(ip:uid) (voterHash.js:13,
+  reelRoutes.js:43). Nếu địa chỉ IP mà server thấy thay đổi giữa hai request,
+  mỗi lần bấm sẽ là một "người" mới và không bao giờ có 409.
+
+  Nguyên nhân tôi nghi là cấu hình proxy trên Render, chứ chưa kiểm chứng.
+  Header bạn dán ở lần curl trước có Server: cloudflare và
+  x-render-origin-server: Render, tức là request đi qua Cloudflare rồi Render
+  rồi mới tới app. Nếu TRUST_PROXY chưa đặt hoặc sai số hop, request.ip có thể
+  là địa chỉ của proxy, và địa chỉ này thay đổi giữa các request. Express đếm
+  hop theo hướng dẫn "behind proxies"
+  (https://expressjs.com/en/guide/behind-proxies.html): số n là số proxy tin cậy
+  tính từ app. Tôi không tìm được tài liệu của Render nói rõ có mấy hop, nên số
+  đúng phải thử trực tiếp.
+
+  Có một khả năng khác: giữa các lần bấm bạn đổi mạng (wifi, hotspot, VPN).
+  README ghi đây là giới hạn đã biết.
+
+  Cách kiểm tra
+
+  Bước 1: xem giá trị hiện tại. Render → service API → Environment → xem
+  TRUST_PROXY. Báo tôi giá trị đó (chưa đặt, hay là số mấy). Đây không phải bí
+  mật.
+
+  Bước 2: đặt lại dữ liệu thử.
+  - Atlas → collection appealsignatures → xóa các bản ghi.
+  - Collection evidencereels → sửa endorsements của các reel bạn đã bấm về 0.
+
+  Bước 3: thử lại một lần, trên cùng một mạng.
+  1. Network → Preserve log → filter endorse.
+  2. Bấm Endorse, F5, bấm Endorse lần nữa.
+  3. Kết quả đúng là 200 rồi 409.
+
+  Bước 4: nếu vẫn ra hai dòng 200, sửa TRUST_PROXY trên Render:
+  - Chưa đặt: đặt 1.
+  - Đang là 1: đổi thành 2.
+  - Bấm Save, đợi trạng thái Live, rồi lặp lại bước 2 và 3.
+
+  Nếu thử cả hai giá trị vẫn không ra 409
+
+  Khi đó tôi cần xem lại thiết kế, vì đây là điều kiện chấm của HW1. Một lựa
+  chọn là bỏ IP khỏi voterHash và chỉ dùng uid, nhưng README hiện ghi rõ đây là
+  hành vi cố ý, nên tôi không tự sửa mà cần bạn quyết định. Bạn thử bước 1 đến 4
+  trước và báo kết quả.
+
+✻ Crunched for 53s · done 6:22 PM
+
+※ recap: Mục tiêu là hoàn tất ảnh minh chứng HW1, HW2, HW3 trên bản deploy; đang kẹt ở ảnh l5hw1-06 vì endorse trùng vẫn trả 200 thay vì 409. Việc tiếp theo: báo tôi giá trị TRUST_PROXY trên Render.
+
+❯ Keep log được không                                                           
+
+● Được. Trong Edge, Keep log chính là Preserve log của Chrome, hai tên cho cùng
+  một chức năng. Nó giữ các dòng request cũ khi bạn tải lại trang (F5), nên dòng
+  200 từ lần bấm đầu không biến mất.
+
+  Ảnh của bạn đã tick sẵn Keep log (và cả Disable cache). Phần này đúng, bạn
+  không cần đổi gì. Vấn đề ở ảnh 06 là cả ba dòng đều 200 chứ không phải thiếu
+  log.
+
+  Bạn làm theo các bước 1 đến 4 ở tin trước, rồi gửi cho tôi giá trị TRUST_PROXY
+  hiện tại trên Render và kết quả thử lại.
+
+✻ Cogitated for 7s · done 6:30 PM
+
+❯ Đã làm nhưng vẫn bị                                                           
+
+● Tôi sẽ không đoán thêm giá trị TRUST_PROXY. Tôi kiểm tra model chữ ký trước,
+  vì có một nguyên nhân khác loại trừ được ngay bằng dữ liệu trong Atlas.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Cho tới giờ tôi mới có giả thuyết về IP. Có một cách kiểm tra cho biết chính
+  xác nguyên nhân, không cần đoán: xem dữ liệu thật trong Atlas. Code khai báo
+  chỉ mục duy nhất { reelId, voterHash } (AppealSignature.js:12) và không tắt
+  autoIndex, nên có hai nguyên nhân khả dĩ.
+
+  Việc cần làm (khoảng 2 phút)
+
+  1. Bấm Endorse trên một reel hai lần (có F5 ở giữa) để có ít nhất 2 dòng 200.
+  2. Atlas → Browse Collections → collection appealsignatures → tab Documents.
+     Mở các bản ghi có cùng reelId.
+  3. So sánh trường voterHash (chuỗi 64 ký tự hex) của các bản ghi đó.
+  4. Chuyển sang tab Indexes của cùng collection, xem có chỉ mục tên
+     reelId_1_voterHash_1 và cột Properties có chữ UNIQUE không.
+
+  Cách đọc kết quả
+
+  Bạn thấy: Các voterHash khác nhau
+  Nguyên nhân: Server thấy IP khác nhau ở mỗi request, tức là cấu hình proxy
+    chưa đúng.
+  Cách xử lý: Quay lại giả thuyết TRUST_PROXY. Nếu 1 và 2 đều không được, tôi
+    cần bạn quyết định về thiết kế (xem tin trước).
+  ────────────────────────────────────────
+  Bạn thấy: Các voterHash giống nhau
+  Nguyên nhân: IP ổn định, nhưng chỉ mục unique không tồn tại, nên insert
+    trùng không bị chặn.
+  Cách xử lý: Tạo chỉ mục như bên dưới.
+  ────────────────────────────────────────
+  Bạn thấy: Không có chỉ mục reelId_1_voterHash_1 hoặc không có chữ UNIQUE
+  Nguyên nhân: Chỉ mục chưa được tạo. Mongoose chỉ tạo nó khi server khởi
+    động.
+  Cách xử lý: Tạo chỉ mục như bên dưới.
+
+  Tạo chỉ mục (chỉ khi rơi vào hai dòng cuối): trước hết xóa hết bản ghi trong
+  appealsignatures, vì chỉ mục unique không tạo được khi đã có dữ liệu trùng.
+  Rồi tab Indexes → Create Index:
+  - Fields: { "reelId": 1, "voterHash": 1 }
+  - Options: bật Unique.
+  - Bấm Create Index, đợi hoàn tất.
+
+  Đặt lại endorsements của reel về 0 rồi thử lại đúng như trước: 200 rồi 409.
+
+  Gửi cho tôi
+
+  Để chắc, gửi tôi hai thứ:
+  - Ảnh chụp tab Documents (chỉ cần thấy cột reelId và voterHash, các hash này
+    không phải bí mật) và ảnh tab Indexes.
+  - Giá trị TRUST_PROXY bạn đã thử, và bạn có đổi mạng giữa các lần bấm hay
+    không.
+
+  Đừng chụp trang Render Environment hay chuỗi kết nối Atlas. Có hai thứ đó tôi
+  sẽ biết chính xác nên sửa chỗ nào.
+
+✻ Worked for 22s · done 6:32 PM
+
+❯ f5dbc45a780b6409ccdc7f9a9ba35e7ab045aec3a1f0ddf1035d0e278a2e1d09 và           
+  fd2316a64b04473d07531e379bf2972e3a299424501f4c9d3cfed35af980ed3c 4. có unique 
+  và compound                                                                   
+
+● Hai voterHash khác nhau và chỉ mục unique đã tồn tại, nên loại được khả năng
+  thiếu chỉ mục. Server đang thấy hai "người bỏ phiếu" khác nhau. Trước khi đề
+  xuất sửa, tôi xem quyết định thiết kế voterHash trong guide và đề bài.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Kết quả này chốt được nguyên nhân:
+  - Chỉ mục unique có và đúng (reelId + voterHash), nên phần bảo vệ trùng không
+    hỏng.
+  - Hai voterHash khác nhau cho cùng một tài khoản (giả sử bạn dùng một tài
+    khoản Google). Hash là SHA-256(ip:uid) nên uid giữ nguyên và chỉ có IP mà 
+    server thấy là đổi giữa hai request. Server đang nhận địa chỉ của proxy
+    (Cloudflare/Render) chứ chưa nhận IP của bạn, và địa chỉ proxy thay đổi mỗi
+    lần.
+
+  Thiết kế dùng IP cộng uid là quyết định D9 bạn đã xác nhận theo slide 30 của
+  đề, nên tôi không đổi thiết kế. Việc cần làm là cho server đọc đúng IP của
+  bạn, bằng cách đặt đúng số hop TRUST_PROXY trên Render. Số hop đúng của Render
+  cộng Cloudflare tôi chưa tìm được trong tài liệu, nên phải thử.
+
+  Thử lần lượt TRUST_PROXY = 1, 2, 3
+
+  Bạn nói "đã làm" nhưng tôi chưa biết bạn đã thử giá trị nào. Hãy cho tôi biết
+  các giá trị đã thử. Rồi làm lần lượt các giá trị chưa thử theo quy trình này:
+  1. Render → Environment → đặt TRUST_PROXY = giá trị cần thử → Save → đợi Live.
+     Mỗi lần đổi, Render tự deploy lại mất khoảng 1 đến 2 phút.
+  2. Dùng một reel chưa từng endorse cho mỗi lần thử (Sample Reel 03, 04, 05…),
+     nên không cần xóa dữ liệu. Nếu chỉ có 1 reel thì phải xóa appealsignatures
+     và đặt endorsements về 0 trước mỗi lần.
+  3. Mở Network (Keep log, filter endorse), bấm Endorse, nhấn F5, bấm Endorse
+     lần nữa, không đổi mạng.
+  4. Kết quả:
+     - Dòng thứ hai là 409: giá trị này đúng. Chụp ảnh 06 ngay lúc này.
+     - Dòng thứ hai vẫn 200: thử giá trị tiếp theo.
+
+  Nếu cả 1, 2, 3 đều không được, tôi sẽ cần xem header thật mà server nhận. Khi
+  đó tôi đề xuất thêm vào code một log tạm chỉ in số phần tử của X-Forwarded-For
+  (không in IP), bạn deploy rồi xóa sau khi xong. Tôi sẽ không sửa code trước
+  khi bạn đồng ý.
+
+  Bạn báo tôi hai điều: các giá trị TRUST_PROXY đã thử, và kết quả của lần thử
+  hiện tại.
+
+✻ Baked for 31s · done 6:34 PM
+
+❯ trong index có dòng _id_ và reelid...                                         
+
+● Hai dòng đó đúng, không có gì cần sửa:
+  - _id_ là chỉ mục mặc định mà MongoDB tự tạo cho mọi collection.
+  - reelId_1_voterHash_1 (tên đầy đủ bị cắt thành reelid...) là chỉ mục kép bạn
+    đã xác nhận có unique. Đây đúng là chỉ mục mà AppealSignature.js:12 khai
+    báo.
+
+  Như vậy phần chống trùng của database đang hoạt động. Hai voterHash khác nhau
+  lúc nãy cho thấy lỗi nằm ở IP mà server thấy, không phải ở chỉ mục.
+
+  Bước tiếp theo là thử TRUST_PROXY như tôi hướng dẫn ở tin trước:
+  1. Render → Environment → đặt TRUST_PROXY (thử lần lượt 1, 2, 3) → Save → đợi
+     Live.
+  2. Trên một reel chưa endorse: bấm Endorse, F5, bấm Endorse lần nữa, không đổi
+     mạng.
+  3. Nếu dòng thứ hai là 409 thì chụp ảnh 06. Nếu vẫn 200 thì thử giá trị tiếp
+     theo.
+
+  Bạn cho tôi biết TRUST_PROXY hiện đang là số mấy và bạn đã thử những số nào.
+
+✻ Sautéed for 7s · done 6:36 PM
+
+❯ tôi đã thử 1 và 2 ở trước đó rồi                                              
+
+● Vậy còn thử 3. Với chuỗi Cloudflare rồi Render rồi app, giá trị này hợp lý: 1
+  và 2 có thể vẫn trỏ vào một proxy trung gian thay vì IP của bạn.
+
+  1. Render → Environment → đặt TRUST_PROXY = 3 → Save → đợi Live.
+  2. Trên một reel chưa endorse: Network (Keep log, filter endorse), bấm
+     Endorse, F5, bấm Endorse lần nữa, không đổi mạng.
+  3. Nếu dòng thứ hai là 409 thì chụp ảnh 06 ngay.
+
+  Nếu 3 vẫn ra hai dòng 200
+
+  Thử thêm số hop sẽ không giúp. Nguyên nhân có thể không nằm ở số hop. Máy bạn
+  có thể đang gửi request lúc qua IPv4 và lúc qua IPv6 (trình duyệt tự chọn).
+  Khi đó cùng một người sẽ có hai địa chỉ khác nhau, voterHash đổi theo, và
+  không giá trị TRUST_PROXY nào sửa được. Muốn biết chắc, tôi cần xem server
+  thực sự nhận được gì.
+
+  Tôi đề xuất một thay đổi tạm trong server/src/reels/reelRoutes.js: ghi vào log
+  của Render loại địa chỉ (IPv4 hay IPv6), số phần tử trong X-Forwarded-For, và
+  6 ký tự đầu của hash. Nó không in IP thật, và tôi sẽ không commit. Bạn deploy
+  bản tạm, đọc log, rồi quay về bản cũ. Bạn đồng ý thì nhắn "đồng ý log tạm",
+  tôi sẽ làm. Còn nếu 3 chạy được thì không cần bước này.
+
+  Bạn thử 3 trước và báo tôi kết quả.
+
+✻ Brewed for 12s · done 6:36 PM
+
+❯ có khả năng là do tôi mới dùng 1 mạng WIFI khác không?                        
+
+● Có khả năng. README ghi đúng giới hạn này: cùng tài khoản nhưng đổi địa chỉ IP
+  công khai (đổi wifi, bật hotspot, VPN) thì server coi là người mới, nên không
+  có 409. Nếu hai lần bấm của bạn cách nhau và giữa chừng máy chuyển sang wifi
+  khác, hai voterHash khác nhau là bình thường, và TRUST_PROXY có thể hoàn toàn
+  không sai.
+
+  Kiểm tra bằng một lượt thử sạch, trên một mạng cố định, trong vài phút. Cách
+  này cũng cho biết luôn nguyên nhân qua việc so sánh IP.
+
+  Một lượt thử cho cả hai nghi vấn
+
+  1. Giữ một mạng wifi duy nhất, tắt VPN, tắt hotspot. Giữ nguyên giá trị
+     TRUST_PROXY hiện tại trên Render, đừng đổi nữa.
+  2. Chạy trong PowerShell và ghi lại kết quả (đây là IP công khai của chính
+     bạn, chỉ bạn xem):
+  curl.exe -4 https://api.ipify.org
+  curl.exe -6 https://api64.ipify.org
+     Lệnh đầu cho IPv4. Lệnh sau cho IPv6, và có thể báo lỗi nếu mạng bạn không
+  có IPv6.
+  3. Dùng một reel chưa từng endorse. Network (Keep log, filter endorse): bấm
+  Endorse, F5, bấm Endorse lần nữa. Làm cả hai lần trong vòng 1 đến 2 phút.
+  4. Chạy lại hai lệnh curl.exe ở bước 2 và so sánh với lần trước.
+
+  Cách đọc kết quả
+
+  ┌─────────────────┬───────────────────────────────────────────────────────┐
+  │     Kết quả     │                        Ý nghĩa                        │
+  ├─────────────────┼───────────────────────────────────────────────────────┤
+  │ Lần hai ra 409  │ Xong. Chụp ảnh 06. Lần trước chỉ là do đổi mạng.      │
+  ├─────────────────┼───────────────────────────────────────────────────────┤
+  │ Vẫn 200 + 200,  │ Mạng ổn định nhưng server vẫn thấy IP khác: đúng là   │
+  │ IP trước và sau │ vấn đề TRUST_PROXY hoặc IPv4/IPv6. Thử TRUST_PROXY=3. │
+  │  giống nhau     │  Không được thì chuyển sang log tạm như tôi đề xuất.  │
+  ├─────────────────┼───────────────────────────────────────────────────────┤
+  │ Vẫn 200 + 200,  │                                                       │
+  │ IP trước và sau │ Mạng đã đổi giữa chừng. Thử lại ở một mạng cố định.   │
+  │  khác nhau      │                                                       │
+  ├─────────────────┼───────────────────────────────────────────────────────┤
+  │ Máy có cả IPv4  │ Trình duyệt có thể xen kẽ hai loại địa chỉ giữa các   │
+  │ và IPv6         │ request. Báo tôi, vì khi đó phải xử lý khác.          │
+  └─────────────────┴───────────────────────────────────────────────────────┘
+
+  Bạn chạy xong thì báo tôi kết quả (200 hay 409, và hai IP trước/sau có giống
+  nhau không).
+
+✻ Crunched for 13s · done 6:37 PM
+
+❯ x.x.x.x                                                                
+
+● Đó là địa chỉ IPv4 công khai của bạn. Bạn không cần gửi lại các IP này nữa, vì
+  chúng chỉ để bạn tự so sánh trước và sau, và tôi không cần giữ chúng.
+
+  Tôi chưa có đủ dữ kiện để kết luận. Bạn tiếp tục lượt thử:
+  1. Lệnh curl.exe -6 https://api64.ipify.org cho kết quả gì? Nếu báo lỗi (không
+     kết nối được), mạng bạn không có IPv6, và nghi vấn IPv4/IPv6 được loại.
+     Nếu ra một địa chỉ dài có dấu :, hãy nói với tôi là có IPv6 (đừng dán địa
+     chỉ đó).
+  2. Bấm Endorse, F5, Endorse lần nữa trên một reel chưa endorse, trong 1 đến 2
+     phút, trên mạng này.
+  3. Chạy lại curl.exe -4 https://api.ipify.org. IP còn là x.x.x.x không?
+  4. Dòng thứ hai ra 409 hay 200?
+
+  Bạn trả lời 4 ý trên (chỉ cần "có IPv6 hay không", "IP trước/sau giống hay
+  khác", "409 hay 200") là đủ để tôi quyết định bước tiếp theo.
+
+✻ Cooked for 8s · done 6:38 PM
+
+※ recap: Mục tiêu là hoàn tất ảnh minh chứng HW1–HW3 cho Lab 5, hiện đang làm ảnh l5hw1-06 (lần endorse thứ hai phải trả 409). Bạn hãy thử endorse hai lần trên một mạng cố định, rồi báo tôi kết quả 409 hay 200, và có IPv6 hay không.
+
+❯ 1. báo lỗi 2. vẫn bị 3. vẫn ip đó                                             
+
+● Ba câu trả lời của bạn loại hết nguyên nhân phía bạn: không có IPv6, IP công
+  khai không đổi, nhưng vẫn ra hai dòng 200. Nên lỗi nằm ở số hop TRUST_PROXY 
+  trên Render. Server vẫn đang lấy địa chỉ của một proxy (đổi giữa các request)
+  thay vì IP của bạn. Bạn đã thử 1 và 2, nên còn 3 và 4.
+
+  Thử 3, rồi 4
+
+  1. Render → Environment → TRUST_PROXY = 3 → Save → đợi Live.
+  2. Trên một reel chưa từng endorse: Network (Keep log, filter endorse), bấm
+     Endorse, F5, bấm Endorse lần nữa, cùng một mạng.
+  3. Ra 409 ở dòng thứ hai thì chụp ảnh 06. Vẫn 200 thì làm lại với 4.
+
+  Lưu ý khi chọn được giá trị đúng
+
+  Giá trị tốt nhất là giá trị nhỏ nhất cho ra 409. Nếu đặt số lớn hơn số proxy
+  thật, người dùng có thể tự gửi header X-Forwarded-For giả để đổi IP và bỏ
+  phiếu lại. Bạn dừng ở giá trị nhỏ nhất chạy được, rồi cho tôi biết số đó để
+  tôi ghi vào README (mục Deployed instance).
+
+  Nếu cả 3 và 4 đều không được
+
+  Tôi không thể đoán tiếp. Khi đó tôi cần biết server nhận được gì, nên tôi sẽ
+  thêm một log tạm. Log này in số phần tử của X-Forwarded-For và loại địa chỉ,
+  không in IP thật. Bạn deploy bản tạm, đọc log trên Render rồi xóa đi. Chỉ làm
+  bước đó khi bạn nhắn "đồng ý log tạm".
+
+  Bạn thử 3 và báo tôi kết quả.
+
+✻ Cooked for 16s · done 6:41 PM
+
+❯ bạn xem ảnh 06 tôi mới cập nhật xem chính xác chưa nhé, trust proxy đổi lên 3 
+  mới ra dc                                                                     
+
+  Read 1 file (ctrl+o to expand)
+
+● Ảnh đã đủ bằng chứng: dòng PATCH endorse trả 200 rồi 409, và số đếm vẫn là 1.
+  Bạn có thể chụp lại ảnh với tab Response của dòng 409 để thấy lý do từ chối,
+  nhưng ảnh hiện tại vẫn dùng được; tôi sẽ cập nhật README theo giá trị đo được.
+  · summary
+
+● Update(README.md)
+  ⎿  Added 1 line, removed 1 line
+      116  3. **Firebase credentials.** Put the service-account JSON in t
+           he host's secret-file feature, mounted outside the repository,
+            and set `GOOGLE_APPLICATION_CREDENTIALS` to that mounted path
+           . Do not paste the JSON into an environment variable, a build
+           log or a screenshot: this server reads it only from a file or
+           from Application Default Credentials.
+      117  4. **Client.** Set the build-time variables, run `npm run buil
+           d`, and publish the `dist/` folder as static files. Changing a
+            `VITE_*` value needs a new build. Open the site at `/#lab5`.
+      118  5. **Firebase authorised domains.** In the Firebase console, A
+           uthentication, Settings, Authorised domains, add the client's
+           domain. Google sign-in fails on a domain that is not listed.
+      119 -6. **Proxy.** Set `TRUST_PROXY` to the number of proxies in fr
+          -ont of the API (usually `1` on a managed host). Without it the
+          - server sees the proxy's address, not the client's, and endors
+          -ement voter hashes are computed from that address.            
+      119 +6. **Proxy.** Set `TRUST_PROXY` to the number of proxies in fr
+          +ont of the API. Without the right number the server sees a pro
+          +xy's address, not the client's, and endorsement voter hashes a
+          +re computed from that address. Find the number by testing, not
+          + by guessing: endorse one reel twice from the same network; th
+          +e second request must return 409. On the deployed instance bel
+          +ow, `1` and `2` still let the same account endorse twice (two 
+          +different voter hashes in `appealsignatures`) and `3` returned
+          + 409, because the request passes through Cloudflare and Render
+          + before it reaches the API. Use the smallest number that works
+          +: a larger one lets a client forge its address with its own `X
+          +-Forwarded-For` header.                                       
+      120 
+      121  **Secret scan (must print nothing).** Run it before every evid
+           ence commit and before deploying. The pattern writes `[p]rivat
+           e_key` so this README does not match itself:
+      122 
+
+● Update(README.md)
+  ⎿  Added 1 line, removed 1 line
+      93 
+      94  Chat has two rooms, `appeals` (Community Appeal Hub) and `hen-h
+          o` (Hen Ho Nhung Khong Yeu). Deployment needs three managed ser
+          vices plus two places to run code: a MongoDB replica set (Chang
+          e Streams need one), a Firebase project with Google sign-in, a
+          Pusher app, a host for the API (`server/`) and a host for the b
+          uilt client (`dist/`). The steps below are host-neutral; use wh
+          ichever host you choose.
+      95 
+      96 -**Deployed instance.** Client on Vercel (Production branch `lab
+         -5`): <https://lab5-evidence.vercel.app/#lab5>. API on Render (f
+         -ree web service, sleeps after about 15 minutes idle, so the fir
+         -st request can take about a minute): <https://lab5-api-dz2c.onr
+         -ender.com> (`GET /api/health`). Database: MongoDB Atlas Free (M
+         -0) replica set, network access open to all addresses because Re
+         -nder's outbound addresses change. The author checked on this de
+         -ployment that Google sign-in works and that a message sent in o
+         -ne browser tab appears in a second tab without a reload.       
+      96 +**Deployed instance.** Client on Vercel (Production branch `lab
+         +5`): <https://lab5-evidence.vercel.app/#lab5>. API on Render (f
+         +ree web service, sleeps after about 15 minutes idle, so the fir
+         +st request can take about a minute): <https://lab5-api-dz2c.onr
+         +ender.com> (`GET /api/health`). `TRUST_PROXY=3` on Render. Data
+         +base: MongoDB Atlas Free (M0) replica set, network access open 
+         +to all addresses because Render's outbound addresses change. Th
+         +e author checked on this deployment that Google sign-in works a
+         +nd that a message sent in one browser tab appears in a second t
+         +ab without a reload.                                           
+      97 
+      98  **Variables.** Build-time variables are read by `npm run build`
+           and end up in the public bundle. Run-time variables are read b
+          y the API process and must stay secret.
+      99 
+
+● Tôi đã sửa hai chỗ trong README (chưa commit):
+  - Bước 6 Proxy: thay "usually 1 on a managed host" bằng cách tìm số bằng thử
+    nghiệm. Nội dung ghi rõ trên bản deploy của bạn 1 và 2 không đủ, 3 cho 409,
+    và nên dùng số nhỏ nhất chạy được để tránh bị giả mạo X-Forwarded-For.
+  - Deployed instance: thêm "TRUST_PROXY=3 on Render".
+
+  Việc "usually 1" trong README ban đầu là một lỗi thật mà bạn chỉ phát hiện nhờ
+  deploy. Nếu bạn muốn, tôi thêm một mục vào AI_FAILURE_AUDIT.md mô tả lỗi này:
+  README và guide nói số hop thường là 1, nhưng trên Render cộng Cloudflare
+  phải là 3, và hậu quả là endorse cùng tài khoản không bị chặn. Bạn nhắn "thêm
+  vào audit" nếu muốn.
+
+  Xong HW1. Bạn còn: HW2 (6 ảnh, làm khi DB còn reel mẫu. Lưu ý, DB đã có reel
+  nên bản deploy không còn ở chế độ demo. Với HW2 hãy chạy local với API tắt) và
+  HW3 (8 ảnh cộng 2 ảnh deploy). Bạn làm HW2 ảnh 01 và 02 rồi gửi tôi kiểm tra.
+✻ Cooked for 25s · done 6:44 PM
+
+❯ oke thêm vào AUDIT luôn nhé                                                   
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+● Update(AI_FAILURE_AUDIT.md)
+  ⎿  Added 14 lines
+      155  **Verification:** Found by reading the code against the Homewo
+           rk 3 invariant (an in-flight send is aborted on unmount and an
+            abort is not an error). There is no automated test for it, be
+           cause the repository has no component test runner; the compone
+           nt was only rendered once on the server to check its markup. T
+           he abort behaviour was not exercised in a browser.
+      156 
+      157  **Engineering Fix (commit `745b235`):** The composer keeps an
+           `AbortController`, aborts it in an effect cleanup, passes its
+           signal to `sendChatMessage`, and treats an aborted request as
+           silent: no status message and no state update.
+      158 +                                                              
+      159 +## Lab 5 Failure #09: the documented proxy hop count did not s
+          +top a repeat endorsement on the deployed API                  
+      160 +                                                              
+      161 +Logged 2026-12-10, found while taking the Homework 1 evidence 
+          +on the deployed instance (task L5H3-T11 added `TRUST_PROXY`; t
+          +he README deployment step is the text that was wrong).        
+      162 +                                                              
+      163 +**Prompt:** Not recorded. The README step and the `TRUST_PROXY
+          +` setting were written during Homework 3, and their prompt was
+          + not saved.                                                   
+      164 +                                                              
+      165 +**AI Code:** README step 6 said to set `TRUST_PROXY` "to the n
+          +umber of proxies in front of the API (usually `1` on a managed
+          + host)". The server reads that number in `server/src/app.js` a
+          +nd `computeVoterHash` in `server/src/reels/voterHash.js` hashe
+          +s `${request.ip}:${uid}`.                                     
+      166 +                                                              
+      167 +**Bug:** On Render the same signed-in Google account could end
+          +orse one reel several times. With `TRUST_PROXY=1` and with `2`
+          + the PATCH `/api/v2/reels/:id/endorse` request returned 200 on
+          + every attempt and the counter reached 2 and then 3. The `appe
+          +alsignatures` collection held two different `voterHash` values
+          + for the same account, so the server saw a different address o
+          +n each request. The unique `{ reelId, voterHash }` index exist
+          +ed and was correct (checked in Atlas); it could not reject two
+          + different hashes. The "usually 1" advice was a guess that was
+          + true on a single proxy, but the request reaches the API throu
+          +gh Cloudflare and Render.                                     
+      168 +                                                              
+      169 +**Verification:** Found by the author in a browser on the depl
+          +oyed site, not by a test. The automated tests use a fake IP an
+          +d fake models, so they cannot see a real proxy chain. To rule 
+          +out other causes I used one Wi-Fi network, checked the public 
+          +IPv4 address before and after (unchanged), confirmed there is 
+          +no IPv6 route, and read the two hashes in Atlas. With `TRUST_P
+          +ROXY=3` the first request returned 200 and the second returned
+          + 409 with the counter staying at 1 (`Screenshot/HW1/l5hw1-06-n
+          +etwork-409.png`). I did not read the raw `X-Forwarded-For` hea
+          +der, so the three hops (Cloudflare, Render, and one more) are 
+          +inferred from the result, not observed.                       
+      170 +                                                              
+      171 +**Engineering Fix (configuration and documentation, no code ch
+          +ange):** `TRUST_PROXY` is set to `3` on the Render service. RE
+          +ADME step 6 no longer says "usually 1"; it says to find the nu
+          +mber by endorsing one reel twice and expecting 409 on the seco
+          +nd request, to use the smallest number that works, and records
+          + that `1` and `2` failed on this deployment. A number larger t
+          +han the real hop count would let a client choose its own addre
+          +ss through `X-Forwarded-For`, so the value must not be raised 
+          +"to be safe". The remaining limit is unchanged: the same accou
+          +nt on a different network address is still a new voter.       
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Tôi đã thêm Lab 5 Failure #09 vào cuối AI_FAILURE_AUDIT.md (dòng 159), cùng
+  định dạng các mục #01–#08. Chưa commit.
+
+  Mục này có đủ các phần:
+  - AI Code: câu "usually 1 on a managed host" trong README bước 6, và
+    computeVoterHash dùng ${request.ip}:${uid}.
+  - Bug: trên Render, TRUST_PROXY là 1 hoặc 2 thì cùng một tài khoản endorse
+    nhiều lần, đều trả 200 (đếm lên 2 rồi 3), và có hai voterHash khác nhau
+    trong appealsignatures. Chỉ mục unique đúng nhưng không thể chặn hai hash
+    khác nhau.
+  - Verification: bạn tự phát hiện trên trình duyệt, không phải do test. Các
+    bước loại trừ gồm cùng một mạng wifi, IPv4 không đổi, không có IPv6, và so
+    sánh hai hash trong Atlas. Với TRUST_PROXY=3 kết quả là 200 rồi 409 và đếm
+    giữ ở 1 (ảnh l5hw1-06).
+  - Engineering Fix: chỉ là cấu hình và tài liệu, không đổi code.
+
+  Hai điểm tôi ghi trung thực vào mục này vì chúng là giới hạn thật:
+  - Prompt "Not recorded". Tôi không biết prompt gốc của đoạn README đó, nên ghi
+    giống các mục #06–#08 thay vì bịa. Nếu bạn còn nhớ hay còn lưu prompt, hãy
+    thay dòng đó.
+  - Số hop chưa được quan sát trực tiếp. Tôi ghi "three hops (Cloudflare,
+    Render, and one more) are inferred from the result" vì chưa đọc header
+    X-Forwarded-For thật. Nếu bạn muốn khẳng định chắc hơn, cần log tạm như tôi
+    đã đề xuất, nhưng không bắt buộc.
+
+  Hiện có hai file đã sửa trong working tree: README.md và AI_FAILURE_AUDIT.md.
+  Bạn tự commit và push khi xong phần ảnh minh chứng, vì tôi không push. Đừng
+  quên rằng ảnh trong Screenshot/ nằm ngoài repo và cần copy vào
+  docs/evidence/<thư mục HW>/ trước khi commit.
+
+  Tiếp theo là HW2. Bạn chạy local với API tắt (vì DB đã có reel, bản deploy
+  không còn ở chế độ demo) và làm ảnh 01 (text-checks) và 02 (tools-and-read),
+  rồi gửi tôi kiểm tra.
+
+✻ Baked for 35s · done 6:46 PM
+
+❯ Uncaught TypeError: Cannot read properties of undefined (reading 'getTools')  
+      at <anonymous>:1:43                                                       
+
+● Lỗi này nghĩa là trình duyệt hiện tại không có document.modelContext, tức là
+  WebMCP chưa bật hoặc API có tên khác. Tôi kiểm tra cách bài Ex 3 của bạn đã
+  gọi nó.
+
+  Read 1 file, ran 2 shell commands (ctrl+o to expand)
+
+● Nguyên nhân gần như chắc chắn là bạn đang dùng Microsoft Edge, không phải
+  Chrome. Ảnh l5hw1-04, 05, 06 gần đây có nút "Chat" (Copilot) ở góc phải, đó là
+  giao diện Edge. Còn ảnh Ex 3 cũ của bạn
+  (docs/evidence/Ex_Lab5/ex3-01-webmcp-readonly-search.png) chụp trong Google 
+  Chrome, với tab "Experiments" và nút "Ask Gemini". Ở ảnh đó dòng WebMCP 
+  available: true và getTools() chạy bình thường. Edge hiện không có
+  document.modelContext, nên báo undefined.
+
+  Cách làm
+
+  1. Mở lại bằng Google Chrome, đúng bản và đúng profile bạn đã dùng cho Ex 3
+     (đã bật WebMCP trong chrome://flags). Tôi không biết tên cờ chính xác bạn
+     đã bật, vì README ghi là chưa xác nhận. Nếu Chrome đó vẫn bật, bạn không
+     cần làm gì thêm.
+  2. Mở trang, F12 → Console, kiểm tra trước:
+  !!document.modelContext
+     Ra true là chạy được. Ra false thì flag bị tắt sau khi Chrome cập nhật hoặc
+  bạn đang dùng profile khác. Hãy mở chrome://flags, tìm "WebMCP", bật, rồi
+  khởi động lại Chrome, và cho tôi biết.
+  3. Chạy local, tắt API: npm run dev ở thư mục lab5-react19, mở
+  http://localhost:5173/#lab5. Đừng dùng bản Vercel cho HW2: DB đã có reel thật
+  nên trang đó không còn ở chế độ demo, và compareBanTimeline chỉ biết id
+  demo-reel-01…06. Chạy local, trang không gọi được API nên tự quay về 6 reel
+  mẫu (bạn sẽ thấy dòng "Reels API is unavailable…").
+  4. Vào Support chat, đăng nhập Google để sendSupportMessage được đăng ký. Sau
+  đó dán hai dòng này vào Console:
+  const tools = await document.modelContext.getTools()
+  const run = (n, a) => document.modelContext.executeTool(tools.find(t => t.name
+  === n), a)
+     Rồi làm lần lượt ảnh 01 đến 06 như hướng dẫn HW2 trước đó.
+
+  Nếu bạn muốn chụp HW2 trên bản deploy thay vì local, tôi vẫn chưa khuyến nghị,
+  vì DB đã có dữ liệu thật. Nếu bạn có lý do cần bản deploy, báo tôi để tôi đưa
+  cách khác.
+
+  Bạn mở Chrome, chạy !!document.modelContext và báo tôi kết quả true hay false.
+
+✻ Worked for 33s · done 6:49 PM
+
+❯ bạn hướng dẫn chi tiết lại cách chụp từng ảnh của HW2 nhé, dùng bản đã deploy 
+  hay bản local                                                                 
+
+● Tôi đọc lại code tool để mô tả chính xác từng kết quả và thông báo bạn sẽ thấy
+  ở mỗi ảnh.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Dùng bản local cho HW2, trên Google Chrome (không phải Edge), với API server
+  tắt. Lý do là DB trên bản deploy đã có reel thật nên không còn ở chế độ demo.
+  Reel thật có id dạng ObjectId, nên compareBanTimeline báo lỗi vì nhật ký ban
+  mẫu chỉ có demo-reel-01 đến demo-reel-06. Ở local khi không gọi được API,
+  trang tự quay về 6 reel mẫu có id đó.
+
+  Tôi đã đối chiếu kết quả mong đợi bên dưới với code (agentTools.js,
+  queryTelemetry.js, compareBanTimeline.js, banTimeline.js, ApprovalDialog.jsx).
+
+  Chuẩn bị (làm một lần)
+
+  1. Tắt API server nếu đang chạy. Terminal trong lab5-react19: npm run dev.
+  2. Mở Google Chrome (đúng bản bạn đã dùng cho Ex 3), vào
+     http://localhost:5173/#lab5 → tab Support chat → Sign in with Google. Đăng
+     nhập để tool sendSupportMessage được đăng ký.
+  3. F12 → Console. Gõ kiểm tra:
+  !!document.modelContext
+  Phải ra true. Nếu false thì dừng và báo tôi (xem lại cờ WebMCP trong
+  chrome://flags).
+  4. Dán hai dòng này:
+  const tools = await document.modelContext.getTools()
+  const run = (n, a) => document.modelContext.executeTool(tools.find(t => t.name
+  === n), a)
+  5. Nên dock DevTools sang bên phải để thấy cả trang và Console trong cùng một
+     ảnh. Lưu ảnh vào Screenshot\HW2\l5hw2-NN-tên.png.
+
+  ---
+
+  Ảnh 01: l5hw2-01-text-checks
+
+  PowerShell, thư mục lab5-react19:
+  Get-ChildItem src\components, src\hooks -Recurse -Include *.jsx |
+  Select-String '<div'
+  Get-ChildItem src -Recurse -Include *.js,*.jsx | Where-Object Name -notlike
+  '*.test.js' | Select-String '\b(window|globalThis)\.(alert|confirm|prompt)\b|(
+  ?<![\w.])(alert|confirm|prompt)\s*\('
+  Select-String src\hooks\agentTools.js -Pattern 'requestApproval\('
+  Select-String src\hooks\useAgentTools.js -Pattern 'registerToolWithLifecycle'
+  Select-String public\llms.txt -Pattern 'searchEvidenceClips|queryEvidenceTelem
+  etry|compareBanTimeline|draftCommunityAppeal|sendSupportMessage' -AllMatches |
+  % { $_.Matches.Value } | Sort-Object -Unique
+  Get-Content public\robots.txt
+  Mong đợi:
+  - Hai lệnh đầu không in gì.
+  - Lệnh 3 in ít nhất một dòng chứa requestApproval(. Lệnh 4 in ít nhất một dòng
+    chứa registerToolWithLifecycle.
+  - Lệnh 5 in đủ 5 tên tool, mỗi tên một dòng.
+  - Lệnh 6 in robots.txt, trong đó có Disallow: /api/.
+
+  Chụp toàn bộ terminal. Hai lệnh Select-String đầu tiên của nhóm cuối là phần
+  tôi chưa chạy thử, nên nếu kết quả khác mong đợi thì gửi tôi.
+
+  Ảnh 02: l5hw2-02-tools-and-read
+
+  Dán vào Console:
+  console.log(tools.map(t => t.name))
+  console.log(await run('queryEvidenceTelemetry', { reelId: 'demo-reel-03' }))
+  console.log(await run('compareBanTimeline', { reelId: 'demo-reel-03' }))
+  console.log(await run('compareBanTimeline', { reelId: 'demo-reel-05' }))
+  Mong đợi:
+  - Dòng 1: mảng 5 tên searchEvidenceClips, queryEvidenceTelemetry,
+    compareBanTimeline, draftCommunityAppeal, sendSupportMessage (thứ tự có thể
+    khác).
+  - Dòng 2 (kết quả có thể hiện dạng chuỗi JSON, như ảnh Ex 3): fps 57.2,
+    fpsStability "MARGINAL", verticalRecoilDeg 15.1, syncOffsetMs 38, sample 
+    true.
+  - Dòng 3: deltaMs -400, withinToleranceMs true, toleranceMs 1000, sample true.
+  - Dòng 4 (thêm để đối chiếu): deltaMs 5200, withinToleranceMs false.
+
+  Nếu chỉ có 4 tool trong dòng 1, bạn chưa đăng nhập ở tab Support chat.
+
+  Ảnh 03: l5hw2-03-approval-dialog
+
+  Dán lệnh này. Không await và không bấm gì trong dialog:
+  run('draftCommunityAppeal', { reelId: 'demo-reel-03', verifiedData: 'Synthetic
+  sample check: fps 57.2, sync offset 38 ms.' }).then(r =>
+  console.log('RESULT', r), e => console.log('ERROR', e.message))
+  Một hộp thoại modal hiện ra. Chụp lúc nó còn mở, ảnh phải thấy:
+  - Tiêu đề "Stage this appeal draft in the chat composer?".
+  - Nội dung đúng: Appeal regarding reel demo-reel-03. rồi dòng trống rồi
+    Verified data provided: Synthetic sample check: fps 57.2, sync offset 38 ms.
+  - Hai nút Cancel và Approve. Focus mặc định nằm ở Cancel.
+
+  Ảnh này là bằng chứng của "đồng ý có điều kiện": tool thấy đúng chữ sẽ được
+  gửi trước khi hành động.
+
+  Ảnh 04: l5hw2-04-cancel
+
+  Bấm Cancel (hoặc Escape). Ảnh phải thấy:
+  - Dialog đã đóng.
+  - Console in RESULT với status: 'canceled' và message: 'Canceled. No draft was
+    staged.'.
+  - Ô soạn tin của phòng Community Appeal Hub vẫn trống.
+
+  Ảnh 05: l5hw2-05-approve-draft
+
+  Chạy lại đúng lệnh ở ảnh 03, lần này bấm Approve. Ảnh phải thấy:
+  - Console in RESULT với status: 'staged', reelId: 'demo-reel-03' và một
+    draftId (chuỗi UUID).
+  - Ô soạn tin trong Community Appeal Hub chứa chữ "Appeal regarding reel
+    demo-reel-03…" cùng dòng "Verified data provided: …".
+
+  Không bấm Send. Bản nháp chỉ nằm trong ô soạn để người đọc, sửa và tự gửi.
+
+  Ảnh 06: l5hw2-06-tools-removed
+
+  1. Bấm link HW2 Piano 88 trên thanh điều hướng đầu trang (hoặc một link sang
+     view khác) để rời dashboard.
+  2. Trong Console (không cần tải lại trang) chạy:
+  (await document.modelContext.getTools()).map(t => t.name)
+  Mong đợi: []. Ảnh phải thấy trang đã đổi sang view mới (ví dụ có piano), và
+  Console in mảng rỗng. Đó là bằng chứng tool được gỡ khi dashboard unmount.
+
+  ---
+
+  Nếu gặp sự cố
+
+  Hiện tượng: document.modelContext là undefined
+  Cách xử lý: Đang dùng Edge, hoặc cờ WebMCP chưa bật. Chuyển sang Chrome đúng
+    profile của Ex 3.
+  ────────────────────────────────────────
+  Hiện tượng: Dòng 1 ảnh 02 chỉ có 4 tên
+  Cách xử lý: Chưa đăng nhập. Vào Support chat, đăng nhập rồi chạy lại hai
+    dòng tools và run.
+  ────────────────────────────────────────
+  Hiện tượng: ERROR Reel not found
+  Cách xử lý: Trang đang hiện reel thật chứ không phải mẫu. Kiểm tra API có
+    đang tắt không, hoặc .env local có trỏ VITE_API_BASE_URL về Render. Khi
+    API không gọi được, trang phải hiện thông báo demo ở tab Reels.
+  ────────────────────────────────────────
+  Hiện tượng: Dialog không hiện ở ảnh 03
+  Cách xử lý: Gõ lại lệnh run(...). Nếu biến tools cũ không còn khớp (bạn đã
+    đổi trang), chạy lại hai dòng chuẩn bị.
+  ────────────────────────────────────────
+  Hiện tượng: Ảnh 06 vẫn ra danh sách tên
+  Cách xử lý: Bạn chưa rời hẳn dashboard. Bấm link sang view khác rồi chạy
+    lại.
+
+  Bạn làm xong ảnh nào thì gửi tôi, tôi kiểm tra từng ảnh. Làm 01 và 02 trước.
+
+✻ Brewed for 44s · done 6:50 PM
+
+※ recap: Mục tiêu là hoàn thành ảnh minh chứng HW1–HW3 của Lab 5; HW1 đã xong, đang hướng dẫn HW2 (6 ảnh). Bước tiếp theo: mở Chrome, vào localhost:5173/#lab5 với API tắt, đăng nhập, chạy `!!document.modelContext` rồi làm ảnh 01 và 02.
+
+❯ dialog là cái gì                                                              
+
+● Dialog là hộp thoại nhỏ nổi lên giữa màn hình, che phần còn lại của trang, và
+  buộc bạn trả lời nó (bấm nút) trước khi làm gì khác. Ví dụ quen thuộc là hộp
+  "Bạn có chắc muốn xóa không? [Hủy] [Đồng ý]".
+
+  Trong bài này, dialog là cổng xin phép của HW2. Khi một AI agent gọi tool
+  draftCommunityAppeal (tool thay đổi trạng thái), trang không tự làm ngay mà
+  hiện hộp thoại ra để người thật quyết định:
+
+  - Tiêu đề: "Stage this appeal draft in the chat composer?" (đặt bản nháp này
+    vào ô soạn tin, đúng không?).
+  - Nội dung: đúng đoạn chữ mà tool sắp đặt vào ô soạn tin, để bạn đọc trước.
+  - Hai nút: Cancel (không cho làm) và Approve (cho làm).
+
+  Hộp thoại này chính là điều đề HW2 yêu cầu: agent không được tự ý hành động,
+  phải có con người đồng ý. Trong code nó là thẻ HTML <dialog> mở bằng
+  showModal() (ApprovalDialog.jsx). Cancel, phím Escape hay lỗi đều có nghĩa là
+  không làm gì cả. Không có tự động đồng ý.
+
+  Bạn sẽ thấy gì khi chụp ảnh 03
+
+  Sau khi dán lệnh run('draftCommunityAppeal', …) vào Console, hộp thoại này 
+  hiện lên trên trang (khung có tiêu đề, đoạn chữ, hai nút Cancel và Approve,
+  nền phía sau mờ đi). Bạn chưa bấm gì, chụp ảnh lúc nó đang hiện. Rồi ở ảnh 04
+  bạn bấm Cancel, ở ảnh 05 bạn chạy lại lệnh và bấm Approve.
+
+  Nếu lệnh đã chạy mà không thấy hộp thoại nào, thường là trang đang ở chế độ
+  khác hoặc chưa đăng nhập. Báo tôi và cho biết Console in ra gì.
+
+✻ Crunched for 9s · done 8:17 PM
+
+❯ ý là dán vào đâu, tôi ko biết dialog đó là cái gì mà nằm ở đâu                
+
+● Bạn không dán gì vào dialog. Dialog là thứ trang tự hiện ra sau khi bạn chạy
+  một lệnh. Có hai chỗ khác nhau:
+
+  ┌───────────────────────────────┬────────────────────────────┬────────────┐
+  │              Thứ              │           Ở đâu            │ Bạn làm gì │
+  ├───────────────────────────────┼────────────────────────────┼────────────┤
+  │ Lệnh                          │ Ô gõ lệnh trong Console    │ Dán vào    │
+  │ (run('draftCommunityAppeal',  │ của DevTools (F12 → tab    │ đây rồi    │
+  │ …))                           │ Console, ô có dấu > ở      │ nhấn Enter │
+  │                               │ cuối)                      │            │
+  ├───────────────────────────────┼────────────────────────────┼────────────┤
+  │                               │ Trên chính trang web       │ Không dán  │
+  │ Dialog (hộp thoại             │ localhost:5173, nổi lên    │ gì. Chỉ    │
+  │ Cancel/Approve)               │ giữa màn hình              │ nhìn và    │
+  │                               │                            │ bấm nút    │
+  └───────────────────────────────┴────────────────────────────┴────────────┘
+
+  Làm từng bước, rõ từng chỗ
+
+  1. Mở Chrome, vào http://localhost:5173/#lab5, bấm tab Support chat và đăng
+     nhập Google.
+  2. Nhấn F12. Bấm tab Console trong khung DevTools. Dưới cùng của Console có
+     dòng trống bắt đầu bằng >. Bấm chuột vào đó.
+  3. Dán hai dòng chuẩn bị rồi nhấn Enter:
+  const tools = await document.modelContext.getTools()
+  const run = (n, a) => document.modelContext.executeTool(tools.find(t => t.name
+  === n), a)
+  4. Dán lệnh này vào cùng chỗ đó (dòng > của Console) rồi nhấn Enter:
+  run('draftCommunityAppeal', { reelId: 'demo-reel-03', verifiedData: 'Synthetic
+  sample check: fps 57.2, sync offset 38 ms.' }).then(r =>
+  console.log('RESULT', r), e => console.log('ERROR', e.message))
+  5. Ngay lúc nhấn Enter, nhìn sang phần trang web bên trái (hoặc phía trên
+     DevTools). Một hộp nổi lên giữa trang, nền phía sau tối đi. Đó chính là
+     dialog. Trong hộp có tiêu đề "Stage this appeal draft in the chat
+     composer?", đoạn chữ "Appeal regarding reel demo-reel-03…", và hai nút
+     Cancel và Approve.
+  6. Lúc này chụp ảnh 03. Đừng bấm gì trước khi chụp.
+
+  Nếu bấm Enter mà không thấy hộp nào
+
+  - Nhìn lại Console có dòng đỏ báo lỗi không. Nếu có Reel not found thì trang
+    đang hiện reel thật chứ không phải reel mẫu. Hãy chắc là API đã tắt.
+  - Nếu Console không báo gì và trang cũng không hiện hộp, có thể trình duyệt
+    đang giữ hộp bên dưới DevTools. Thử thu nhỏ hoặc dock DevTools sang bên phải
+    để thấy toàn bộ trang.
+
+  Nếu vẫn không thấy, bạn chụp màn hình cả trang lẫn Console gửi tôi, tôi xem
+  thử.
+
+✻ Baked for 10s · done 8:17 PM
+
+※ recap: Đang hoàn tất ảnh minh chứng Lab 5 sau khi deploy xong; HW1 xong, đang chụp HW2 trên Chrome local với API tắt. Bước tiếp theo: dán lệnh `run('draftCommunityAppeal', …)` vào Console để hiện hộp thoại rồi chụp ảnh 03.
+
+❯ bạn kiểm tra 5 ảnh hw2 tôi chụp vậy đúng chưa nhé                             
+
+  Ran 2 shell commands · 1 failed (ctrl+o to expand)
+
+● Thư mục đã được đổi tên thành HW1_LAB5 và HW2_LAB5. Tôi đọc cả 5 ảnh.
+
+  Read 5 files (ctrl+o to expand)
+
+● Kết quả: 01, 02, 03 và 04 đạt. 05 chưa đủ, cần chụp lại. Ngoài ra còn thiếu
+  ảnh 06. Các ảnh nằm trong Screenshot\HW2_LAB5\.
+
+  Ảnh: 01 text-checks
+  Kết luận: Đạt
+  Chi tiết: Hai lệnh đầu không in gì. Thấy agentTools.js:103 …
+    requestApproval(, useAgentTools.js:3 và :20 (registerToolWithLifecycle),
+    đủ 5 tên tool, và robots.txt có Disallow: /api/.
+  ────────────────────────────────────────
+  Ảnh: 02 tools-and-read
+  Kết luận: Đạt
+  Chi tiết: 5 tên tool. Telemetry demo-reel-03: fps 57.2, MARGINAL,
+    sample:true. Ban timeline: deltaMs -400, withinToleranceMs true. Reel 05:
+    deltaMs 5200, withinToleranceMs false. Thanh địa chỉ localhost:5173/#lab5.
+  ────────────────────────────────────────
+  Ảnh: 03 approval-dialog
+  Kết luận: Đạt
+  Chi tiết: Hộp thoại có tiêu đề "Stage this appeal draft in the chat
+    composer?", dòng "This is exactly what will be used if you approve:", đúng
+    nội dung Appeal regarding reel demo-reel-03… và dòng Verified data
+    provided: …, hai nút Cancel và Approve. Console thấy Promise {<pending>},
+    tức là lệnh đang chờ bạn quyết định.
+  ────────────────────────────────────────
+  Ảnh: 04 cancel
+  Kết luận: Đạt
+  Chi tiết: Console in RESULT {"status":"canceled","message":"Canceled. No
+    draft was staged."}. Hộp thoại đã đóng, và focus quay về nút "Support
+    chat" (viền sáng quanh nút), đúng điều README mô tả.
+  ────────────────────────────────────────
+  Ảnh: 05 approve-draft
+  Kết luận: Chưa đủ
+  Chi tiết: Console in RESULT
+    {"status":"staged","draftId":"6df118b5-…","reelId":"demo-reel-03"}, nên
+    tool đã chạy. Nhưng ảnh không thấy ô soạn tin chứa bản nháp, vốn là bằng
+    chứng chính của ảnh này.
+
+  Vì sao 05 chưa đủ
+
+  Khung rỗng lớn bên dưới hai nút phòng chat nhiều khả năng là danh sách tin 
+  nhắn (API tắt nên trống), chứ không phải ô soạn tin. Ô soạn tin và nút Send
+  nằm thấp hơn, ngoài phần màn hình trong ảnh. Vì thế ảnh không chứng minh được
+  rằng bản nháp đã vào ô soạn.
+
+  Ảnh 04 cũng có cùng điểm yếu nhẹ: nó khẳng định "ô soạn vẫn trống" nhưng chưa
+  thấy ô soạn. Dòng canceled đã đủ bằng chứng, nên 04 vẫn đạt. Nếu bạn muốn chắc
+  hơn thì chụp lại luôn.
+
+  Chụp lại 05 (và 04 nếu muốn)
+
+  1. Reload trang localhost:5173/#lab5, vào Support chat, chọn Community Appeal 
+     Hub.
+  2. Cuộn trang xuống cho đến khi thấy ô soạn tin và nút Send. Console vẫn mở
+     bên cạnh.
+  3. Chạy lại hai dòng tools và run (vì tải lại trang làm mất biến), rồi chạy
+     lệnh run('draftCommunityAppeal', …) như ảnh 03.
+  4. Bấm Approve trong hộp thoại.
+  5. Chụp một ảnh thấy cả hai: Console có RESULT … "status":"staged" và ô soạn
+     tin chứa chữ Appeal regarding reel demo-reel-03. và dòng Verified data 
+     provided: …. Không bấm Send.
+
+  Nếu cuộn xuống mà ô soạn tin vẫn trống dù Console báo staged, đó là lỗi thật
+  cần xem lại. Khi đó bạn báo tôi, kèm ảnh.
+
+  Còn thiếu: ảnh 06 l5hw2-06-tools-removed
+
+  1. Bấm link HW2 Piano 88 ở đầu trang để rời dashboard.
+  2. Chạy trong Console (không tải lại trang):
+  (await document.modelContext.getTools()).map(t => t.name)
+  3. Mong đợi []. Ảnh phải thấy trang đã chuyển sang view piano và Console in
+     mảng rỗng.
+
+  Chụp xong 05 và 06 thì gửi tôi kiểm tra tiếp.
+
+✻ Crunched for 35s · done 8:27 PM
+
+❯ console.log(tools.map(t => t.name))                                           
+  console.log(await run('queryEvidenceTelemetry', { reelId: 'demo-reel-03' }))  
+  console.log(await run('compareBanTimeline', { reelId: 'demo-reel-03' }))      
+  console.log(await run('compareBanTimeline', { reelId: 'demo-reel-05' }))      
+  VM1180:1 Uncaught ReferenceError: tools is not defined                        
+      at <anonymous>:1:13                                                       
+  (anonymous) @ VM1180:1                                                        
+  sao giờ lại bị lỗi vậy                                                        
+
+● Lỗi này là do biến tools không còn trong Console. Bạn không làm sai gì.
+
+  tools và run là biến bạn tạo bằng hai dòng chuẩn bị ở đầu. Chúng chỉ sống
+  trong trang hiện tại. Khi bạn tải lại trang (F5), hoặc chuyển sang view khác
+  rồi quay lại, Console bị làm mới và hai biến biến mất, nên có ReferenceError: 
+  tools is not defined. Tôi đã nhắc điều này ở bước chụp lại ảnh 05, và nó cũng
+  sẽ xảy ra ở ảnh 06 nếu trang tải lại.
+
+  Cách sửa: tạo lại hai biến
+
+  Trong Console, dán lại hai dòng này, nhấn Enter, rồi mới chạy lệnh cần dùng:
+  const tools = await document.modelContext.getTools()
+  const run = (n, a) => document.modelContext.executeTool(tools.find(t => t.name
+  === n), a)
+  Nếu trình duyệt báo Identifier 'tools' has already been declared, nghĩa là
+  biến vẫn còn ở lần chạy trước. Khi đó chỉ cần chạy các lệnh bên dưới mà không
+  khai báo lại, hoặc đổi const thành var.
+
+  Điều kiện để getTools() có kết quả
+
+  - Bạn phải đang ở dashboard #lab5 thì 5 tool mới được đăng ký (và đã đăng nhập
+    ở tab Support chat để có sendSupportMessage).
+  - Nếu vừa tải lại trang, đợi trang hiện xong và đăng nhập xong rồi mới chạy
+    hai dòng trên.
+
+  Với ảnh 06 (tools-removed)
+
+  Ảnh này không dùng tools hay run. Lệnh của nó tự lấy danh sách mới:
+  (await document.modelContext.getTools()).map(t => t.name)
+  Nên bạn không cần tạo lại biến. Chỉ cần rời dashboard (bấm HW2 Piano 88) rồi
+  chạy lệnh đó. Phải thấy [].
+
+  Gợi ý để tránh bị mất biến
+
+  Ở ảnh 05, nếu bạn tải lại trang để cuộn xuống thấy ô soạn tin, hãy nhớ dán lại
+  hai dòng chuẩn bị. Cách tiện hơn là không tải lại: chỉ cuộn trang xuống, rồi
+  chạy lệnh run('draftCommunityAppeal', …) như bình thường.
+
+✻ Cogitated for 11s · done 8:29 PM
+
+❯ giờ kiểm tra lại cả 6 ảnh hw2 giúp tôi coi chính xác chưa nhé                 
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Ảnh 05 và 06 là mới (sửa lúc 20:31). Ảnh 01 đến 04 giữ nguyên như lần trước,
+  nên tôi đọc 05 và 06.
+
+  Read 2 files (ctrl+o to expand)
+
+● Ảnh 06 có một dòng lỗi đỏ ở Console. Tôi xem dòng 19 của useRealtimeRoom.js để
+  nói đúng bản chất của nó.
+  Ran 1 shell command (ctrl+o to expand)
+
+● Cả 6 ảnh HW2 đều dùng được làm bằng chứng. Ảnh 01 đến 04 giữ nguyên từ lần
+  kiểm tra trước (đạt). Hai ảnh mới là 05 và 06.
+
+  Ảnh: 05 approve-draft
+  Kết luận: Đạt
+  Chi tiết: Console in RESULT
+    {"status":"staged","draftId":"259665cc-…","reelId":"demo-reel-03"}. Ô soạn
+    tin chứa đúng Appeal regarding reel demo-reel-03. và Verified data
+    provided: Synthetic sample check: fps 57.2, sync offset 38 ms. Trang hiện
+    dòng "An appeal draft was staged for reel demo-reel-03. Read it, edit it
+    if needed, and send it yourself." Nút Send message còn đó và bạn chưa bấm.
+  ────────────────────────────────────────
+  Ảnh: 06 tools-removed
+  Kết luận: Đạt, kèm một lưu ý
+  Chi tiết: URL đã chuyển thành localhost:5173/#hw2, trang là piano. Lệnh
+    (await document.modelContext.getTools()).map(t => t.name) in ra [], chứng
+    minh 5 tool bị gỡ khi rời dashboard.
+
+  Lưu ý ở ảnh 06
+
+  Console có một dòng đỏ: WebSocket is already in CLOSING or CLOSED state. từ
+  useRealtimeRoom.js:19. Dòng đó là client.unsubscribe(channelName) trong hàm
+  dọn dẹp khi rời trang chat. Nó không ảnh hưởng điều ảnh này cần chứng minh
+  (tool đã bị gỡ), nhưng người chấm có thể thấy dòng đỏ và hỏi.
+
+  Tôi chưa xác định chắc nguyên nhân. Có thể socket Pusher đã đóng (hoặc chưa
+  kịp mở) lúc hàm dọn dẹp chạy. Trong chế độ dev, React StrictMode cũng gọi dọn
+  dẹp ngay sau khi mount, nên thông báo kiểu này hay gặp ở npm run dev và có thể
+  không xuất hiện ở bản build.
+
+  Bạn có hai cách:
+  - Giữ nguyên ảnh. Ảnh vẫn đúng. Nếu bị hỏi, trả lời đây là cảnh báo của
+    pusher-js khi huỷ đăng ký trên socket đã đóng, không liên quan tới việc gỡ
+    tool.
+  - Chụp lại cho sạch (không bắt buộc). Tải lại trang, vào Support chat, đợi vài
+    giây cho kết nối ổn, bấm biểu tượng 🚫 để xóa Console, rồi bấm HW2 Piano 88
+    và chạy lệnh getTools(). Nếu dòng đỏ vẫn xuất hiện mỗi lần, đó là lỗi nhỏ
+    thật của hàm dọn dẹp, và tôi có thể đề xuất một chỉnh sửa. Tôi chưa sửa code
+    vì chưa xác nhận nó lặp lại.
+
+  Hai việc nhỏ trước khi commit
+
+  - Ba ảnh 02 đến 05 có tên hiển thị của bạn ("Sign out Thiện Văn"). Đó là tên
+    của chính bạn nên không sao.
+  - Copy cả 6 ảnh vào docs/evidence/L5HW2_AgenticWebMcp/ theo đúng tên file khi
+    tới bước commit.
+
+  HW1 và HW2 xong. Tiếp theo là HW3: 8 ảnh cộng 2 ảnh deploy (01
+  build-lint-test, 02 checks và secret scan, 03 two-rooms, 04 một WebSocket qua
+  20 tin, 05 401, 06 và 07 drawer 599/601, 08 Lighthouse, 09 và 10 deploy). Bạn
+  muốn làm lần lượt từ ảnh nào, hay tôi hướng dẫn lại chi tiết từng ảnh như đã
+  làm với HW2?
+
+✻ Cogitated for 30s · done 8:32 PM
+
+❯ Giờ hướng dẫn chi tiết chụp hw3 nhé                                           
+
+● Tôi đối chiếu với code chat trước khi viết: route gửi tin, mã trạng thái trả
+  về, cách drawer đổi theo độ rộng.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Mỗi ảnh dưới đây có thao tác và kết quả mong đợi. Tôi đã đối chiếu với
+  chatRoutes.js (gửi tin trả 201, dùng roomId và text), RoomDrawer.jsx và
+  RoomDrawer.module.css (nút "Rooms: …" và mốc 600px của container) và
+  ChatWorkspace.module.css (container là .rooms).
+
+  Lưu ảnh vào Screenshot\HW3_LAB5\l5hw3-NN-tên.png, cùng kiểu với HW1_LAB5 và
+  HW2_LAB5.
+
+  Thứ tự làm cho đỡ mất công
+
+  - Nhóm A, terminal (không cần trình duyệt): ảnh 01, 02, 05, 10.
+  - Nhóm B, trình duyệt, trên bản deploy https://lab5-evidence.vercel.app/#lab5:
+    ảnh 03, 09, 04, 06, 07, 08. Dùng Chrome, đăng nhập Google một lần.
+  - Trước nhóm B, mở https://lab5-api-dz2c.onrender.com/api/health để đánh thức
+    Render (gói free ngủ sau 15 phút).
+
+  ---
+
+  Nhóm A: terminal
+
+  Ảnh 01 l5hw3-01-build-lint-test
+
+  PowerShell, thư mục lab5-react19:
+  npm run build | Select-Object -Last 5
+  npm run lint | Select-Object -Last 8
+  npm test | Select-Object -Last 12
+  npm run test:server | Select-Object -Last 12
+  Mong đợi: build kết thúc không lỗi, lint chỉ có 1 warning ở
+  PubgMatchTelemetry.jsx (bài EX3 cũ), npm test ghi pass 523 … fail 0, npm run 
+  test:server ghi pass 76 … fail 0. Chụp toàn bộ phần kết quả trong một ảnh
+  (cuộn nếu cần, hoặc chụp hai ảnh ghép).
+
+  Ảnh 02 l5hw3-02-checks-and-secret-scan
+
+  Select-String src\data\chatRooms.js, server\src\chat\rooms.js,
+  src\components\ChatWorkspace.jsx, src\hooks\useWebMcpChatTools.js -Pattern
+  "'telemetry'|'general'"
+  Select-String src\hooks\useRealtimeRoom.js -Pattern '\[roomId, dispatch\]'
+  Select-String src\components\RoomDrawer.module.css,
+  src\components\RoomDrawer.jsx, src\components\ChatWorkspace.module.css
+  -Pattern '@container|container-type|aria-expanded'
+  git ls-files | Where-Object { $_ -notlike 'docs/evidence/*' } | ForEach-Object
+  { Select-String -Path $_ -Pattern 'AIza[0-9A-Za-z_-]{35}|-----BEGIN [A-Z 
+  ]*PRIVATE KEY-----|"[p]rivate_key"|mongodb(\+srv)?://[^<\s:]+:[^<\s@]+@' }
+  git ls-files '*service-account*' '.env' '.env.*' | Where-Object { $_ -ne
+  '.env.example' }
+  git log --all --oneline -S"BEGIN PRIVATE KEY" -- . ':(exclude)README.md'
+  Mong đợi:
+  - Lệnh 1: không in gì (không có phòng ngoài hai phòng đề yêu cầu).
+  - Lệnh 2: đúng 1 dòng useRealtimeRoom.js:…  }), [roomId, dispatch]).
+  - Lệnh 3: vài dòng chứa @container, container-type và aria-expanded.
+  - Ba lệnh cuối: không in gì. Đây là bằng chứng không lộ secret.
+
+  Nếu lệnh 4, 5 hoặc 6 in ra bất cứ thứ gì, dừng lại và gửi tôi, đừng chụp.
+
+  Ảnh 05 l5hw3-05-401-no-token
+
+  curl.exe -i -X POST -H "Content-Type: application/json" -d "{}"
+  https://lab5-api-dz2c.onrender.com/api/v2/chat/messages
+  Mong đợi: dòng đầu HTTP/1.1 401. Chụp lệnh và dòng trạng thái. Không chứa
+  token vì bạn không gửi token.
+
+  Ảnh 10 l5hw3-10-deployed-api-health
+
+  Mở trình duyệt vào https://lab5-api-dz2c.onrender.com/api/health. Phải thấy
+  {"status":"ok"} và thanh địa chỉ. Chụp cả thanh địa chỉ.
+
+  ---
+
+  Nhóm B: trình duyệt, bản deploy
+
+  Mở Chrome, vào https://lab5-evidence.vercel.app/#lab5, bấm tab Support chat,
+  Sign in with Google.
+
+  Ảnh 03 l5hw3-03-two-rooms
+
+  Cửa sổ rộng bình thường (không bật Responsive mode, không mở DevTools). Phải
+  thấy:
+  - Cả hai phòng Community Appeal Hub và Hen Ho Nhung Khong Yeu.
+  - Phòng đang chọn in đậm, có thanh màu bên trái.
+  - Thanh địa chỉ lab5-evidence.vercel.app.
+
+  Ảnh 09 l5hw3-09-deployed-client
+
+  Chọn Community Appeal Hub, gửi một tin thử bình thường (ví dụ "hello") và đợi
+  nó hiện trong danh sách. Chụp trang đã đăng nhập có tin nhắn, thấy thanh địa
+  chỉ. Ảnh 03 và 09 có thể gộp nếu ảnh 03 đã có tin nhắn.
+
+  Ảnh 04 l5hw3-04-one-websocket-20-messages
+
+  Đây là ảnh khó nhất.
+  1. Ở trang chat này mở F12 → Network. Tick Preserve log (hoặc Keep log). Bấm
+     nút lọc WS.
+  2. Nhấn F5 tải lại trang để Network ghi lại kết nối từ đầu. Đăng nhập lại nếu
+     bị hỏi, vào Support chat, chọn Community Appeal Hub. Network phải hiện một 
+     dòng WebSocket (tên dạng …?protocol=7&client=js…).
+  3. Mở Console, dán script (không in token) và nhấn Enter:
+  const API = 'https://lab5-api-dz2c.onrender.com'
+  const db = await new Promise((ok,no)=>{const r=indexedDB.open('firebaseLocalSt
+  orageDb');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})
+  const rows = await new Promise(ok=>{const
+  q=db.transaction('firebaseLocalStorage').objectStore('firebaseLocalStorage').g
+  etAll();q.onsuccess=()=>ok(q.result)})
+  const token = rows.find(r=>r.fbase_key.startsWith('firebase:authUser:')).value
+  .stsTokenManager.accessToken
+  for (let i=1;i<=20;i++){const r=await fetch(`${API}/api/v2/chat/messages`,{met
+  hod:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer 
+  ${token}`},body:JSON.stringify({roomId:'appeals',text:`WS test 
+  ${i}`})});console.log(i,r.status);await new Promise(x=>setTimeout(x,300))}
+     Console in 1 201 đến 20 201 sau khoảng 6 giây.
+  4. Quay lại Network, bấm dòng WebSocket duy nhất, chọn sub-tab Messages. Phải
+  thấy các khung chat-message (20 khung). Có thể gõ chat-message vào ô lọc của
+  tab Messages.
+  5. Chụp một ảnh có:
+  - Network với đúng 1 dòng WebSocket (không có dòng thứ hai).
+  - Tab Messages liệt kê khung chat-message.
+  - Phần trang chat thấy tin "WS test 20".
+
+  Nếu quá nhiều thứ cho một ảnh, chụp thêm ảnh phụ l5hw3-04b chỉ có Console 1 
+  201 … 20 201.
+
+  Lưu ý:
+  - Dòng WebSocket có URL chứa khóa ứng dụng Pusher. Khóa này là công khai,
+    không có token đăng nhập, nên chụp được. Không bấm tab Headers.
+  - Nếu Console báo 401, tải lại trang để làm mới token rồi chạy lại. Nếu báo
+    Identifier 'API' has already been declared, hãy tải lại trang trước khi
+    chạy.
+  - 20 tin này nằm trong DB thật và hiện trong phòng Community Appeal Hub. Vô
+    hại, nhưng sẽ thấy trong lịch sử chat.
+
+  Ảnh 06 và 07 l5hw3-06-drawer-599 và l5hw3-07-drawer-601
+
+  Mốc 600px là của container .rooms, không phải của cả cửa sổ, nên phải đo.
+  1. Ở trang Support chat, bấm Ctrl+Shift+M để bật Responsive mode, hoặc biểu
+     tượng điện thoại/máy tính bảng trong DevTools.
+  2. Đặt chiều rộng (ô thứ nhất ở thanh "Dimensions") là 700. Dán lệnh đo vào
+     Console:
+  (()=>{const
+  e=document.querySelector('[class*="_rooms_"]'),c=getComputedStyle(e);return
+  e.clientWidth-parseFloat(c.paddingLeft)-parseFloat(c.paddingRight)})()
+  3. Giả sử kết quả là X. Độ chênh d = 700 − X. Muốn đo ra 599, đặt chiều rộng
+     viewport = 599 + d. Gõ số đó vào ô Dimensions rồi chạy lại lệnh đo để xác
+     nhận ra đúng 599 (chỉnh ±1 nếu lệch).
+  4. Khi lệnh đo trả 599, chụp ảnh 06. Phải thấy:
+     - Nút "Rooms: Community Appeal Hub" (toggle).
+     - Danh sách phòng bị ẩn.
+     - Kết quả 599 trong Console.
+  5. Tăng chiều rộng viewport thêm 2 (lên 601 + d), đo lại phải ra 601. Chụp
+     ảnh 07. Phải thấy:
+     - Nút "Rooms: …" biến mất.
+     - Danh sách phòng luôn hiển thị.
+     - Kết quả 601 trong Console.
+
+  Cả hai ảnh phải có con số đo trong Console, vì chính số đó chứng minh
+  container đang ở 599 hoặc 601px.
+
+  Ảnh 08 l5hw3-08-lighthouse
+
+  1. Tắt Responsive mode (Ctrl+Shift+M) để về cửa sổ thường. Đứng ở tab Support 
+     chat, đã đăng nhập.
+  2. DevTools → tab Lighthouse (bấm » nếu chưa thấy).
+  3. Chọn mode Snapshot, không phải Navigation (Navigation sẽ tải lại trang và
+     đo nhầm tab Evidence). Chỉ tick Accessibility. Bấm Analyze page state.
+  4. Điểm Accessibility phải ≥ 95. Chụp khi thấy điểm.
+
+  Nếu điểm dưới 95, đừng lưu ảnh, báo tôi kèm danh sách mục không đạt trong báo
+  cáo.
+
+  ---
+
+  Sau khi chụp hết
+
+  - Có đủ 10 ảnh: 01, 02, 03, 04 (và 04b tùy chọn), 05, 06, 07, 08, 09, 10.
+  - Gửi cho tôi từng nhóm, tôi kiểm tra như đã làm với HW1 và HW2.
+  - Khi HW3 xong tôi cập nhật câu "Not verified" trong README (đúng 1 WebSocket,
+    drawer 599/601, Lighthouse, 401) thành kết quả thật.
+  - Cuối cùng bạn copy ảnh vào docs/evidence/L5HW3_MultiRoomChat/, chạy lại lệnh
+    quét secret, commit và push.
+
+  Bạn làm nhóm A trước (nhanh nhất) hay nhóm B? Gửi tôi ảnh nào xong thì tôi
+  kiểm tra ngay.
+
+✻ Sautéed for 59s · done 8:35 PM
+
+※ recap: Mục tiêu là hoàn tất bằng chứng Lab 5 cho HW1, HW2 và HW3 trên bản deploy. HW1 và HW2 đã xong, và tôi vừa đưa hướng dẫn chi tiết 10 ảnh HW3. Việc tiếp theo là bạn chụp nhóm terminal (01, 02, 05, 10) rồi gửi tôi kiểm tra.
+
+❯ WS  là Wasm dk                                                                
+
+● Không phải. Hai nút này khác nhau:
+
+  - WS là WebSocket, thứ bạn cần lọc cho ảnh 04.
+  - Wasm là WebAssembly, không liên quan.
+
+  Tên nút đổi theo trình duyệt:
+  - Chrome: dãy nút lọc trong Network là All | Fetch/XHR | Doc | CSS | JS | Font
+    | Img | Media | Manifest | WS | Wasm | Other. Bấm WS.
+  - Edge: nút WebSocket có tên Socket. Trong ảnh l5hw1-06 của bạn, dãy nút là … 
+    Manifest | Socket | Wasm | Other. Bấm Socket.
+
+  Hai nút này đứng cạnh nhau, WS/Socket nằm trước Wasm, nên đừng bấm nhầm nút
+  bên phải.
+
+  Lọc đúng thì danh sách chỉ còn các dòng WebSocket (tên dạng
+  …?protocol=7&client=js…). Nếu danh sách trống, thường là do chưa tải lại trang
+  sau khi mở Network. Hãy nhấn F5 rồi vào lại Support chat để trình duyệt ghi
+  lại kết nối.
+
+  Dùng Chrome cho ảnh 04 (như hướng dẫn).
+
+✻ Cooked for 8s · done 8:50 PM
+
+❯ kết quả 604 ở bước 06 dc k                                                    
+
+● Với ảnh 06 thì không được, vì cần đúng 599. Với ảnh 07 thì tạm chấp nhận được
+  nhưng nên chỉnh cho đúng 601.
+
+  Lý do là mốc của container query là 600px:
+  - 599 là ngay dưới mốc, nên nút "Rooms: …" hiện và danh sách bị ẩn. Đó là điều
+    ảnh 06 phải chứng minh.
+  - 604 đã trên mốc, nên nút biến mất và danh sách hiện ra. Nó cho thấy trạng
+    thái "≥ 600", giống ảnh 07, không phải trạng thái "< 600".
+
+  Hai ảnh 06 và 07 phải đứng sát hai bên mốc 600 để chứng minh trang đổi đúng
+  tại 600. Ảnh ở 604 không làm được điều đó.
+
+  Cách chỉnh nhanh
+
+  Chiều rộng viewport và chiều rộng container thay đổi theo tỷ lệ 1:1 (phần
+  padding giữ nguyên). Bạn đã có kết quả 604, nên:
+  - Muốn 599: giảm chiều rộng viewport đi 5 (604 → 599).
+  - Muốn 601: giảm đi 3 (604 → 601).
+
+  Ví dụ, nếu lúc đo ra 604 bạn đã để viewport là W, thì:
+  1. Gõ W − 5 vào ô chiều rộng của Responsive mode. Chạy lại lệnh đo, phải ra
+     599. Chụp ảnh 06 (thấy nút "Rooms: …", danh sách ẩn, và số 599 trong
+     Console).
+  2. Gõ W − 3. Đo lại phải ra 601. Chụp ảnh 07 (nút biến mất, danh sách hiện, số
+     601).
+
+  Nếu kết quả lệch 1px so với dự tính (ví dụ ra 598 hoặc 600), chỉnh thêm ±1 rồi
+  đo lại. Luôn đo lại sau mỗi lần đổi, và dùng con số trong Console làm căn cứ.
+
+  Nếu bạn không nhớ W, hãy nhìn lại ô Dimensions hiện đang ghi số nào, vì đó
+  chính là W của lần đo 604.
+
+✻ Baked for 13s · done 8:56 PM
+
+❯ Vậy giờ cần phải làm gì                                                       
+
+● Bạn chỉ cần làm theo thứ tự này. Tôi chưa biết bạn đã xong những ảnh HW3 nào,
+  nên làm từ ảnh 06 trở đi và bỏ qua phần đã có.
+
+  Ngay bây giờ: ảnh 06 và 07
+
+  1. Nhìn ô chiều rộng trong Responsive mode. Đó là số W hiện tại (lúc đo
+     ra 604).
+  2. Gõ W − 5 vào ô đó. Chạy lệnh đo trong Console (lệnh (()=>{const 
+     e=document.querySelector('[class*="_rooms_"]') …). Phải ra 599.
+  3. Chụp 06 khi Console hiện 599 và trang có nút "Rooms: …" với danh sách phòng
+     bị ẩn.
+  4. Gõ W − 3. Đo lại phải ra 601. Chụp 07 khi Console hiện 601, nút "Rooms"
+     biến mất và danh sách phòng luôn hiện.
+
+  Sau đó, theo thứ tự
+
+  5. 08 Lighthouse: tắt Responsive mode, đứng ở Support chat, Lighthouse →
+     Snapshot → chỉ tick Accessibility → Analyze. Điểm phải ≥ 95.
+  6. 04 một WebSocket qua 20 tin: Network → bấm nút lọc WS (Chrome) hoặc Socket
+     (Edge), F5, chạy script 20 tin, chụp dòng WebSocket duy nhất kèm tab
+     Messages.
+  7. 03 và 09: ảnh trang chat đã đăng nhập, rộng, có thanh địa chỉ
+     lab5-evidence.vercel.app.
+  8. Terminal: 01 (build, lint, test), 02 (checks và secret scan), 05 (curl.exe
+     ra 401). 10: tab /api/health hiện {"status":"ok"}.
+
+  Khi xong
+
+  Gửi tôi các ảnh HW3. Tôi sẽ kiểm tra từng ảnh như đã làm với HW1 và HW2.
+
+  Nếu có bước nào bị kẹt (ví dụ đo mãi không ra 599), cho tôi biết con số bạn
+  đang thấy và số trong ô chiều rộng, tôi sẽ tính giúp.
+
+✻ Worked for 10s · done 9:00 PM
+
+※ recap: Mục tiêu là hoàn tất ảnh minh chứng HW1, HW2, HW3 cho Lab 5 (HW1 và HW2 đã xong, đang làm HW3). Việc tiếp theo là chỉnh Responsive mode để Console đo ra đúng 599 rồi chụp ảnh 06, sau đó 601 cho ảnh 07.
+
+❯ W-5 ra 695 chạy ra 599 nhưng W-3 ra 697 thì kết quả lại ra 602                
+
+● Hai kết quả của bạn cho thấy container không đổi đúng 1:1 theo viewport:
+  viewport tăng 2px (695 → 697) mà container tăng 3px (599 → 602). Tôi nói "1:1"
+  ở tin trước là sai. Có thể padding hoặc khoảng cách trong layout dùng giá trị
+  co giãn theo vw hoặc clamp(), nên container nhạy hơn viewport một chút. Tôi
+  chưa mở file CSS để xác nhận, nên đây chỉ là suy đoán. Việc cần làm vẫn như
+  cũ: dùng con số đo được làm căn cứ, không dùng phép tính.
+
+  Cách làm
+
+  Giữ nguyên ảnh 06 (viewport 695, đo ra 599), ảnh này đã đúng.
+
+  Với ảnh 07 cần đúng 601. Thử viewport ở giữa:
+  1. Gõ 696, chạy lại lệnh đo. Có thể ra 600 hoặc 601.
+  2. Nếu ra 601: chụp ảnh 07 ngay.
+  3. Nếu ra 600: đây là trường hợp đặc biệt, vì @container (min-width: 600px) đã
+     bật từ đúng 600. Thử thêm giá trị lẻ nếu trình duyệt cho (ví dụ 696.5),
+     nếu không thì xử lý theo mục dưới.
+
+  Nếu không đo ra đúng 601
+
+  Không sao. Mục đích của hai ảnh là một ảnh ngay dưới mốc và một ảnh ngay trên 
+  mốc. Bạn có:
+  - 599 (ảnh 06): nút "Rooms: …" hiện, danh sách ẩn.
+  - 600 hoặc 602: nút biến mất, danh sách hiện.
+
+  Hai ảnh này vẫn chứng minh mốc là 600. Khi đó đổi tên file ảnh 07 theo số đo
+  thực (ví dụ l5hw3-07-drawer-602.png), và nhớ ảnh phải có con số đo trong
+  Console. Tôi sẽ ghi số thật trong README, không ghi 601.
+
+  Bạn thử viewport 696 và cho tôi biết kết quả đo.
+
+✻ Churned for 11s · done 9:06 PM
+
+❯ tôi đã chụp các ảnh cho hw3, bạn kiểm tra nhé                                 
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Có đủ 10 ảnh HW3. Tôi đọc lần lượt.
+
+  Read 10 files (ctrl+o to expand)
+
+● Tôi đã đọc cả 10 ảnh. 9 ảnh đạt. Ảnh 04 cần thêm một ảnh phụ. Ảnh 08 đạt nhưng
+  có điểm cần ghi chú.
+
+  Ảnh: 01 build-lint-test
+  Kết luận: Đạt
+  Chi tiết: Build xong (built in 381ms). Lint 1 warning and 0 errors (warning
+    của PubgMatchTelemetry bài EX3 cũ). tests 523 / pass 523 / fail 0 và tests
+    76 / pass 76 / fail 0. Các ký tự lạ Γëô chỉ là lỗi hiển thị bảng mã của
+    terminal, không ảnh hưởng.
+  ────────────────────────────────────────
+  Ảnh: 02 checks-and-secret-scan
+  Kết luận: Đạt
+  Chi tiết: Lệnh 1 không in gì. Lệnh 2 in đúng useRealtimeRoom.js:30 }),
+    [roomId, dispatch]). Lệnh 3 in các dòng @container, container-type,
+    aria-expanded. Ba lệnh cuối (quét secret, file nhạy cảm, lịch sử git)
+    không in gì.
+  ────────────────────────────────────────
+  Ảnh: 03 two-rooms
+  Kết luận: Đạt
+  Chi tiết: Thấy cả hai phòng, phòng "Community Appeal Hub" đậm có thanh bên
+    trái, thanh địa chỉ lab5-evidence.vercel.app.
+  ────────────────────────────────────────
+  Ảnh: 04 one-websocket
+  Kết luận: Chưa đủ
+  Chi tiết: Xem mục dưới.
+  ────────────────────────────────────────
+  Ảnh: 05 401-no-token
+  Kết luận: Đạt
+  Chi tiết: HTTP/1.1 401 Unauthorized và {"error":"Bearer token required"}.
+    Không có token.
+  ────────────────────────────────────────
+  Ảnh: 06 drawer-599
+  Kết luận: Đạt
+  Chi tiết: Viewport 695, Console đo 599. Có nút "Rooms: Community Appeal Hub"
+    và danh sách phòng bị ẩn.
+  ────────────────────────────────────────
+  Ảnh: 07 drawer-602
+  Kết luận: Đạt
+  Chi tiết: Viewport 697, Console đo 602. Nút "Rooms" biến mất, cả hai phòng
+    hiển thị. Tên file ghi 602, khớp con số đo.
+  ────────────────────────────────────────
+  Ảnh: 08 lighthouse
+  Kết luận: Đạt, có ghi chú
+  Chi tiết: Xem mục dưới.
+  ────────────────────────────────────────
+  Ảnh: 09 deployed-client
+  Kết luận: Đạt
+  Chi tiết: Trang đã đăng nhập trên lab5-evidence.vercel.app, có tin "Hello"
+    lúc 8:46:00 PM và dòng "Message sent."
+  ────────────────────────────────────────
+  Ảnh: 10 deployed-api-health
+  Kết luận: Đạt
+  Chi tiết: lab5-api-dz2c.onrender.com/api/health hiện {"status":"ok"}.
+
+  Ảnh 04: đã chứng minh được gì và còn thiếu gì
+
+  Đã chứng minh: Network lọc Socket chỉ có đúng 1 dòng WebSocket
+  (…?protocol=7&client=js&version=8.6.0…). Dòng trạng thái ghi 1 / 59 requests,
+  tức 1 dòng khớp bộ lọc. Tab Messages liệt kê nhiều khung chat-message, và
+  trang bên trái thấy các tin "WS test 1" đến "WS test 4".
+
+  Còn thiếu: ảnh không cho thấy được 20 tin nhắn. Trong ảnh chỉ thấy khoảng 13
+  khung và tin 1 đến 4, không thấy tin 20. Console 1 201 … 20 201 cũng không có
+  trong ảnh. Người chấm khó kiểm đếm.
+
+  Chụp thêm ảnh phụ l5hw3-04b. Danh sách chat chỉ có tin nhận trực tiếp trong
+  phiên đó (server không có route đọc lịch sử), nên nếu bạn chưa tải lại trang
+  thì tin vẫn còn. Làm thế này:
+  1. Ở trang chat, cuộn danh sách tin xuống cuối cho thấy "WS test 20".
+  2. Mở Console và chạy:
+  document.body.innerText.match(/WS test \d+/g)?.length
+     Phải ra 20.
+  3. Chụp ảnh có tin "WS test 20" và con số 20 trong Console. Bật thêm Network
+  lọc Socket để vẫn thấy một dòng WebSocket thì tốt nhất.
+
+  Nếu bạn đã tải lại trang nên danh sách trống: chạy lại script 20 tin (thêm 20
+  tin nữa vào phòng, vô hại). Lần này giữ Network mở và chụp ngay sau khi xong.
+
+  Ảnh 08: ghi chú
+
+  Lighthouse hiện "23/23" màu xanh dưới chữ Accessibility, chứ không phải con số
+  0 đến 100. Tôi hiểu đây là cả 23 trên 23 mục kiểm tra áp dụng được đều đạt,
+  tương đương điểm tối đa, nên thỏa yêu cầu ≥ 95. Nhưng giao diện này không hiện
+  điểm số, và tôi không chắc cách tính của phiên bản Lighthouse trong Chrome
+  của bạn. Khi viết trong báo cáo, hãy ghi đúng như ảnh: "Accessibility: 23/23
+  audits passed". Đừng ghi "100" nếu ảnh không hiện số đó. Ảnh cũng không hiện
+  chế độ Snapshot, nhưng nền trang đúng là tab Support chat đã đăng nhập nên
+  chấp nhận được.
+
+  Lưu ý nhỏ cho mọi ảnh
+
+  Thanh bookmark của Chrome có các trang cá nhân (Gmail, tài liệu học, tài
+  khoản). Không có secret nhưng nếu muốn gọn, bạn có thể ẩn thanh bookmark
+  (Ctrl+Shift+B) trước khi chụp lại ảnh nào đó.
+
+  Việc tiếp theo
+
+  1. Chụp ảnh phụ 04b như trên.
+  2. Gửi tôi 04b. Tôi sẽ cập nhật câu "Not verified" trong README thành kết quả
+     thật: 1 WebSocket, drawer 599 và 602, Lighthouse 23/23, 401. Tôi sẽ ghi
+     đúng số 602, không phải 601.
+  3. Bạn copy ảnh vào docs/evidence/L5HW1_TelemetryReels/, L5HW2_AgenticWebMcp/,
+     L5HW3_MultiRoomChat/, chạy lại lệnh quét secret, commit và push.
+
+✻ Cooked for 55s · done 9:10 PM
+
+❯ đã xong, bạn kiểm tra nhé                                                     
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+● Ảnh 04b đạt: console đếm được 20 dòng "WS test" và chúng đi qua một kết nối
+  WebSocket duy nhất, nên cả 10 ảnh HW3 cùng ảnh phụ 04b đều đạt. Tôi sẽ cập
+  nhật mục "Not verified" trong README theo kết quả này. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Update(README.md)
+  ⎿  Added 8 lines, removed 1 line
+      132  - There is still no application-level API rate limiter. Apply
+           request limits at the host or gateway.
+      133  - The `.env.example` values are placeholders. A browser Fireba
+           se key is public by design, but restrict it in the Firebase co
+           nsole.
+      134 
+      135 -Not verified by automated tests (they need your own run on the
+          - deployment): that exactly one WebSocket stays open across 20 
+          -messages in one room, the drawer at 599px and 601px container 
+          -width, Lighthouse Accessibility, and a 401 for a request with 
+          -no token.                                                     
+      135 +Checked by the author in Chrome on the deployed instance on 20
+          +26-12-10 (screenshots in `docs/evidence/L5HW3_MultiRoomChat/`)
+          +, not by automated tests:                                     
+      136 
+      137 +- **One WebSocket.** With the Network panel filtered to socket
+          +s, one Pusher connection stayed open while 20 messages were po
+          +sted to `appeals` (`WS test 1` to `WS test 20`, 201 each) and 
+          +the list showed all 20. The frames were not counted one by one
+          +; the count of 20 comes from the messages rendered in the page
+          +.                                                             
+      138 +- **Drawer breakpoint.** The `.rooms` container measured 599px
+          + with the "Rooms" toggle shown and the list hidden, and 602px 
+          +with the toggle hidden and both rooms visible. The 601px case 
+          +was not captured, because the container width moves a little m
+          +ore than the viewport width.                                  
+      139 +- **Lighthouse Accessibility.** A Snapshot of the signed-in ch
+          +at tab reported 23/23 audits passed. The panel showed no 0-100
+          + number, so no score is claimed beyond that.                  
+      140 +- **No token.** `POST /api/v2/chat/messages` without a token r
+          +eturned 401 `{"error":"Bearer token required"}`.              
+      141 +                                                              
+      142 +Not checked: other browsers, a real MongoDB failover, and the 
+          +first request after Render has been idle (it can take about a 
+          +minute).                                                      
+      143 +                                                              
+      144  ## Commands
+      145 
+      146  Run them from the repository root.
+
+● README đã cập nhật (chưa commit). Câu cũ giờ liệt kê bốn kết quả thật: 1
+  WebSocket với 20 tin, drawer 599px và 602px, Lighthouse 23/23, và 401. Tôi ghi
+  rõ ba giới hạn: không đếm từng khung WebSocket mà dùng số 20 tin hiển thị,
+  không chụp ca 601px, và không có điểm Lighthouse 0 đến 100. Phần "Not checked"
+  nói rõ còn thiếu trình duyệt khác, failover MongoDB và lần gọi đầu khi Render
+  ngủ.
+
+  Tổng kết ảnh minh chứng
+
+  ┌─────┬────────────────┬──────────────────────────────────────────────────┐
+  │ Bài │      Ảnh       │                    Trạng thái                    │
+  ├─────┼────────────────┼──────────────────────────────────────────────────┤
+  │     │ 01, 02, 03     │ Đạt. Ảnh 02 là ảnh cũ chụp khi code còn <div> và │
+  │ HW1 │ (cũ), 04, 05,  │  window.confirm, nên nếu muốn chắc thì chụp lại. │
+  │     │ 06             │                                                  │
+  ├─────┼────────────────┼──────────────────────────────────────────────────┤
+  │ HW2 │ 01 đến 06      │ Đạt (06 có dòng đỏ của pusher-js, chấp nhận      │
+  │     │                │ được).                                           │
+  ├─────┼────────────────┼──────────────────────────────────────────────────┤
+  │ HW3 │ 01 đến 10 và   │ Đạt.                                             │
+  │     │ 04b            │                                                  │
+  └─────┴────────────────┴──────────────────────────────────────────────────┘
+
+  Việc còn lại của bạn
+
+  1. Copy ảnh vào repo (tôi không tạo hay sửa ảnh minh chứng):
+     - Screenshot\HW1_LAB5\* → docs/evidence/L5HW1_TelemetryReels/
+     - Screenshot\HW2_LAB5\* → docs/evidence/L5HW2_AgenticWebMcp/
+     - Screenshot\HW3_LAB5\* → docs/evidence/L5HW3_MultiRoomChat/
+  2. Prompt log: guide yêu cầu docs/prompt_logs/<tên thư mục>.txt cho từng bài.
+     File này bạn tự viết.
+  3. Quét secret trước khi commit (phải in rỗng):
+  git ls-files | Where-Object { $_ -notlike 'docs/evidence/*' } | ForEach-Object
+  { Select-String -Path $_ -Pattern 'AIza[0-9A-Za-z_-]{35}|-----BEGIN [A-Z 
+  ]*PRIVATE KEY-----|"[p]rivate_key"|mongodb(\+srv)?://[^<\s:]+:[^<\s@]+@' }
+  git log --all --oneline -S"BEGIN PRIVATE KEY" -- . ':(exclude)README.md'
+  4. Commit và push nhánh lab5. Theo kế hoạch, mỗi bài một commit
+     docs(evidence): archive lab5 homework N screenshots and prompt log (các
+     task L5H1-T19, L5H2-T19, L5H3-T15), cộng một commit cho README.md và
+     AI_FAILURE_AUDIT.md. Tôi không push.
+  5. Sau khi push, Vercel tự build lại bản Production từ lab5. Mở lại
+     https://lab5-evidence.vercel.app/#lab5 để chắc trang vẫn chạy.
+
+  Tôi có thể làm thêm nếu bạn muốn
+
+  - Cập nhật hai câu "Not verified" của HW1 (dòng 62) và HW2 (dòng 90) trong
+    README theo những gì ảnh của bạn thực sự chứng minh. Câu của HW2 liệt kê các
+    điều như tool xuất hiện, dialog hiện đúng chữ, Cancel không đổi gì, focus
+    quay lại. Một số mục ảnh đã chứng minh (Cancel, dialog, tool bị gỡ), một số
+    thì chưa (rate limit). Tôi sẽ chỉ ghi những gì có ảnh.
+  - Thêm vào audit nếu dòng đỏ WebSocket is already in CLOSING or CLOSED state ở
+    ảnh HW2-06 lặp lại và hóa ra là lỗi thật của hàm dọn dẹp.
+
+  Bạn muốn tôi làm phần cập nhật README cho HW1 và HW2 không?
+
+✻ Sautéed for 30s · done 9:12 PM
+
+❯ Bạn giúp tôi copy ảnh vào repo chính xác luôn nhé                             
+
+● Trước khi copy, tôi kiểm tra quy tắc về file minh chứng trong Agent.md và xem
+  thư mục đích đã có gì.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Agent.md không quy định gì về ảnh; quy tắc cấm AI tạo, sửa hay xóa minh chứng
+  nằm ở guide của bạn. Tôi sẽ chỉ sao chép nguyên byte các ảnh bạn đã chụp bằng
+  cp -n và tạo ba thư mục đích mới. · summary
+  Ran 1 shell command (ctrl+o to expand)
+
+● Cả 23 ảnh đã vào repo và khớp từng byte với bản gốc. Tôi chạy luôn lệnh quét
+  secret để bạn biết trạng thái trước khi commit.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Ảnh đã nằm trong repo và quét secret không in gì. Tôi đã copy 23 ảnh, đúng tên
+  file gốc, và kiểm tra từng ảnh bằng hash SHA-256 thấy khớp với bản trong
+  Screenshot\:
+
+  ┌───────────────────────────────────────────┬─────────────────────────────┐
+  │            Thư mục đích trong             │           Số ảnh            │
+  │        lab5-react19/docs/evidence/        │                             │
+  ├───────────────────────────────────────────┼─────────────────────────────┤
+  │ L5HW1_TelemetryReels/                     │ 6 (l5hw1-01 đến -06)        │
+  ├───────────────────────────────────────────┼─────────────────────────────┤
+  │ L5HW2_AgenticWebMcp/                      │ 6 (l5hw2-01 đến -06)        │
+  ├───────────────────────────────────────────┼─────────────────────────────┤
+  │ L5HW3_MultiRoomChat/                      │ 11 (l5hw3-01 đến -10 và     │
+  │                                           │ l5hw3-04b)                  │
+  └───────────────────────────────────────────┴─────────────────────────────┘
+
+  Ba thư mục này mới tạo, nên không có file nào bị ghi đè. Các file gốc trong
+  Screenshot\ vẫn còn nguyên.
+
+  Quét secret ở các file đang được git theo dõi, file nhạy cảm (.env,
+  service-account) và lịch sử git đều không in gì. Ba thư mục ảnh hiện là file
+  chưa theo dõi (??), nên chưa vào git cho đến khi bạn commit.
+
+  Còn lại phần của bạn
+
+  1. Prompt log: docs/prompt_logs/ chưa có file nào cho Lab 5. Guide yêu cầu
+     docs/prompt_logs/L5HW1_TelemetryReels.txt, L5HW2_AgenticWebMcp.txt,
+     L5HW3_MultiRoomChat.txt. Các file này bạn tự viết, tôi không tạo.
+  2. Commit và push. Gợi ý theo kế hoạch:
+  git add docs/evidence/L5HW1_TelemetryReels
+  docs/prompt_logs/L5HW1_TelemetryReels.txt
+  git commit -m "docs(evidence): archive lab5 homework 1 screenshots and prompt 
+  log"
+  git add docs/evidence/L5HW2_AgenticWebMcp
+  docs/prompt_logs/L5HW2_AgenticWebMcp.txt
+  git commit -m "docs(evidence): archive lab5 homework 2 screenshots and prompt 
+  log"
+  git add docs/evidence/L5HW3_MultiRoomChat
+  docs/prompt_logs/L5HW3_MultiRoomChat.txt
+  git commit -m "docs(evidence): archive lab5 homework 3 screenshots and prompt 
+  log"
+  git add README.md AI_FAILURE_AUDIT.md
+  git commit -m "docs: record deployed URLs, proxy hop count and homework 3 
+  checks"
+  git push origin lab5
+  3. Sau push, Vercel tự build lại bản Production. Mở
+     https://lab5-evidence.vercel.app/#lab5 kiểm tra lần cuối.
+
+  Một điều cần lưu ý: ảnh l5hw1-02-text-checks.png là ảnh cũ chụp ngày 06/12,
+  khi code còn <div> ở ChatWorkspace và window.confirm. Nếu muốn ảnh khớp trạng
+  thái code hiện tại, hãy chụp lại rồi thay file trước khi commit. Nếu muốn, tôi
+  đưa lại lệnh cho ảnh đó.
+
+✻ Baked for 52s · done 10:13 PM
+
+❯ /export                                                                       
+  ⎿  Conversation copied to clipboard
