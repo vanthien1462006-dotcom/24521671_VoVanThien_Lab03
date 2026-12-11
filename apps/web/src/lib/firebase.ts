@@ -52,6 +52,11 @@ export async function registerWithEmail(input: RegistrationInput): Promise<void>
   await updateProfile(credential.user, { displayName: input.username })
 }
 
+/** The current user's ID token, or undefined when nobody is signed in. Firebase refreshes it when it is close to expiry. */
+export async function getIdToken(): Promise<string | undefined> {
+  return getFirebaseAuth().currentUser?.getIdToken()
+}
+
 export async function signOutUser(): Promise<void> {
   await signOut(getFirebaseAuth())
 }

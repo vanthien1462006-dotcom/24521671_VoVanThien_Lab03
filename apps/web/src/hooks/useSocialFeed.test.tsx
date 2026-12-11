@@ -144,3 +144,21 @@ describe('useSocialFeed', () => {
     expect(pusher.client.disconnect).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('useSocialFeed addPost', () => {
+  it('adds a created post once, even when realtime delivers the same post afterwards', async () => {
+    const pusher = createFakePusher()
+    const load = vi.fn(() => Promise.resolve([makePost('a')]))
+    const { result } = renderHook(() => useSocialFeed({ load, pusherConfig: config, createPusher: pusher.factory }))
+    await waitFor(() => expect(result.current.status).toBe('ready'))
+
+    act(() => result.current.addPost(makePost('mine')))
+    expect(ids(result.current.posts)).toEqual(['mine', 'a'])
+
+    pusher.emit(makePost('mine'))
+    expect(ids(result.current.posts)).toEqual(['mine', 'a'])
+
+    act(() => result.current.addPost(makePost('mine')))
+    expect(ids(result.current.posts)).toEqual(['mine', 'a'])
+  })
+})

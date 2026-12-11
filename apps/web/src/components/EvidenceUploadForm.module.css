@@ -34,6 +34,12 @@
   color: var(--color-text-muted);
 }
 
+.error {
+  color: var(--color-error);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
 .field input:disabled,
 .field textarea:disabled {
   opacity: 0.7;

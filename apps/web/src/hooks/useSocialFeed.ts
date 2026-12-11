@@ -15,6 +15,8 @@ export interface UseSocialFeedOptions {
 export interface SocialFeed {
   posts: readonly Post[]
   status: FeedStatus
+  /** Adds a post the user just created. A post that is already present (by `_id`) is not added twice. */
+  addPost: (post: Post) => void
 }
 
 function isAbortError(error: unknown): boolean {
@@ -65,5 +67,5 @@ export function useSocialFeed({ load, pusherConfig, createPusher }: UseSocialFee
 
   usePusherDelta({ config: pusherConfig, createPusher, onPost: handlePost })
 
-  return { posts, status }
+  return { posts, status, addPost: handlePost }
 }
