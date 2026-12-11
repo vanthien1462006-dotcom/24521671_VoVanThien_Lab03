@@ -1026,7 +1026,7 @@ Rules: `project-rules.md` sections 1-21 (and 22 for the homeworks). Where this P
 | 8 | Exercise 0.2: FormData, stable keys, delta sync, teardown | L6E02-T01..T08 |
 | 9, 23 | Sprint 1: social evidence feed, `usePusherDelta` | L6S1-T01..T08 |
 | 10 | Exercise 1.1: replace GridFS with signed direct upload (architecture) | L6E11-T01 |
-| 11 | Exercise 1.2: Express 5, Mongoose 8, Multer 2.x security | L6E12-T01..T08 |
+| 11 | Exercise 1.2: Express 5, Mongoose (9.x, see D20), Multer 2.x security | L6E12-T01..T08 |
 | 12, 24, 25 | Sprint 2: signed direct media upload pipeline | L6S2-T01..T11 |
 | 13 | Exercise 2.1: custom MCP server v2 | L6E21-T01..T08 |
 | 14 | Exercise 2.2: ToolLoopAgent, Playwright MCP, DevTools MCP | L6E22-T01..T07 |
@@ -1052,7 +1052,7 @@ Verified on 2026-12-11 from the npm registry, the GitHub Advisory Database, the 
 | Unit tests | `vitest ^5.1.2`, `jsdom ^31.2.0`, `@testing-library/react ^16.3.3` (and its peer `@testing-library/dom`), `@types/node ^24` | Vitest 5 supports Vite 8. |
 | E2E | `@playwright/test ^1.66.0`, `playwright ^1.66.0` (HW2 and agent tools) | `page.accessibility` is not present in the 1.66 types; `page.ariaSnapshot()` is (D3). |
 | Web | `react ^19.3.1`, `react-dom ^19.3.1`, `vite ^8.4.2`, `@vitejs/plugin-react ^6.3.1`, `@types/react ^19.3.0`, `@types/react-dom ^19.3.0`, `firebase ^13.4.0`, `pusher-js ^8.6.0`, `zod ^4.6.7`, `@sentry/react ^11.26.0` | Lab 5 already uses React 19.3, Vite 8, Firebase 13 and pusher-js 8.6. |
-| API | `express ^5.3.0`, `cors ^2.8.6`, `mongoose ^8.24.13`, `firebase-admin ^14.6.0`, `pusher ^5.3.4`, `multer ^2.5.0`, `cloudinary ^2.11.0`, `zod`, `@types/express`, `@types/cors`, `@types/multer` | Mongoose latest is 9.13.4; the PDF says 8 (D12). Multer: see below. |
+| API | `express ^5.3.0`, `cors ^2.8.6`, `mongoose ^9.13.4`, `firebase-admin ^14.6.0`, `pusher ^5.3.4`, `multer ^2.5.0`, `cloudinary ^2.11.0`, `zod`, `@types/express`, `@types/cors`, `@types/multer` | Mongoose latest is 9.13.4; the PDF says 8 (D12). Multer: see below. |
 | MCP | `@modelcontextprotocol/server ^2.5.0`, `@modelcontextprotocol/node ^2.1.2`, `@modelcontextprotocol/express ^2.0.2`, `@modelcontextprotocol/client ^2.5.0` (tests only), `zod` | Package names and entry points are from the v2 documentation (D7). |
 | Agent | `ai ^7.1.4`, `@ai-sdk/google ^4.0.138`, `@ai-sdk/mcp ^2.0.114` | `ai` 7 needs Node 22 or newer. `@ai-sdk/mcp` API shape is re-verified in L6E22-T04. |
 | HW2 only | `diff` (for the unified diff builder) | Version is checked at approval time. |
@@ -1088,6 +1088,7 @@ MCP SDK v2 documentation facts: `registerTool(name, { description, inputSchema, 
 | D17 | Slide 33 and 44: Lighthouse 95, live URL, Sentry | Author-run. | Reported only when supplied. |
 | D18 | Slide 32 `tracePropagationTargets` uses an invented domain | Dead URL risk. | Use the real API origin from configuration. |
 | D19 | Slide 30 `ttl: 3600` in the Cloudinary response | Not a Cloudinary parameter. | Return `expiresAt = timestamp + 3600` (Cloudinary's fixed one-hour window). |
+| D20 | The PDF and rubric say Mongoose 8 | `npm audit --omit=dev` (2026-12-11) reports a critical advisory in the `mongodb` driver 6.20.0 that Mongoose 8.24.13 pins (`GHSA-qmhq-mh7j-xr7c`, SRV validation, patched only from driver 7.8.0; also `GHSA-77w5-j825-v4qm` and `GHSA-c5cf-gf4q-92vj`). No 6.x release fixes the critical one. Mongoose 9.13.4 depends on driver `~7.9`. | Use `mongoose ^9.13.4`. Approved by the user on 2026-12-11. The code uses only `Schema`, `model`, `connect` and `disconnect`. The rubric text "Mongoose 8" is read as "a current Mongoose with async/await and no deprecated flags". |
 
 ### 9.5 Architecture and contracts
 
@@ -1111,7 +1112,7 @@ MCP SDK v2 documentation facts: `registerTool(name, { description, inputSchema, 
 | `GET /api/v2/matches` (HW3) | none | none | 200 array, newest matchday first | 500 |
 | `POST /api/v2/matches` (HW3) | Bearer | `MatchResult` without `_id` | 201 match document | 400, 401 |
 
-**Post document** (Mongoose 8 and Zod): `_id`, `authorUid`, `username`, `caption`, `mediaUrl`, `createdAt`, `updatedAt`. The client schema (`PostSchema`, slide 23) requires `_id`, `authorUid`, `username`, `caption`, `mediaUrl` (URL) and `createdAt` (ISO datetime); `updatedAt` is accepted and ignored. A client-only optimistic post adds `pending: true` and an id that starts with `pending-`; it never reaches the server.
+**Post document** (Mongoose 9 and Zod): `_id`, `authorUid`, `username`, `caption`, `mediaUrl`, `createdAt`, `updatedAt`. The client schema (`PostSchema`, slide 23) requires `_id`, `authorUid`, `username`, `caption`, `mediaUrl` (URL) and `createdAt` (ISO datetime); `updatedAt` is accepted and ignored. A client-only optimistic post adds `pending: true` and an id that starts with `pending-`; it never reaches the server.
 
 **Realtime.** Pusher channel `posts`, event `inserted`, payload is the full post document with `_id` as a string. HW3 adds channel `matchday`, event `result-recorded`. The publisher is a Change Stream on inserts.
 
@@ -1153,6 +1154,8 @@ One row is one task, one prompt and one atomic commit (rows marked "No commit" a
 | L6-T08 | Add the Vitest projects and the Playwright config | `vitest.config.ts`, `tests/e2e/playwright.config.ts`, `tests/e2e/smoke.spec.ts`, `package.json` | `npm test` runs web (jsdom) and api (node) projects. `npm run test:e2e` builds, serves with `vite preview`, and the smoke spec checks the title, exactly one `<h1>` and no console error. `webServer` env uses non-secret placeholder `VITE_*` values. | `chore(test): add vitest projects and playwright config` |
 | L6-T10 | Use separate dev scripts for web and api | `project-rules.md`, `TASK_DECOMPOSITION.md` | Rule 21.8 names `dev:web` and `dev:api` instead of one `dev` script, because npm cannot run two long-lived workspace scripts in parallel on Windows without an extra package. No code change. Committed before L6-T04. | `docs(spec): use separate dev scripts for web and api` |
 | L6-T11 | Stage lockfiles with their package manifests | `project-rules.md`, `TASK_DECOMPOSITION.md` | Rule 21.3 states that `package-lock.json` is committed with the `package.json` that changes it and that each workspace installs its approved packages in its scaffold row. No code change. Committed before L6-T06. | `docs(spec): stage lockfile with its package manifest` |
+| L6-T13 | Record the Mongoose 9 decision | `project-rules.md`, `TASK_DECOMPOSITION.md` | D20 and the Mongoose mentions in 9.3, 9.5, 9.7.6 and rules 21.2, 21.3, 21.5 say Mongoose 9. Found by the Exercise 1.2 gate. No code change. Committed before L6-T14. | `docs(spec): move lab6 to mongoose 9 for patched driver` |
+| L6-T14 | Upgrade Mongoose to 9 | `apps/api/package.json`, `package-lock.json` | `mongoose ^9.13.4`. After install: `npm audit --omit=dev` has no mongodb advisory, `typecheck`, `lint`, `test` and `build` pass, and the model still loads under `node src/...ts`. | `chore(deps): upgrade mongoose to 9 for patched mongodb driver` |
 | L6-T12 | Fix the `git grep` flag order in the text checks | `TASK_DECOMPOSITION.md` | In 9.8 every `git grep` form puts `--untracked` before the pattern. The seven commands were run against a planted `<div` (hit) and against the tree (clean). Found after L6-T06: the original order made git read `--untracked` as a revision and fail, so the checks had silently not run. | `docs(spec): fix untracked flag order in text checks` |
 | L6-T09 | Replace the Lab 3 README | `README.md` | English README: Lab 6 purpose, layout, commands and ports, environment names, sample-data label, known limits. No score, URL or result that was not produced in the session. | `docs(readme): replace lab3 readme with lab6 overview` |
 
@@ -1201,7 +1204,7 @@ One row is one task, one prompt and one atomic commit (rows marked "No commit" a
 | --- | --- | --- | --- | --- |
 | L6E11-T01 | Document the direct upload architecture | `README.md` | Section covers: why GridFS is gone (deprecated package, driver incompatibility, 255KB chunks, no CDN caching); the three steps (sign, direct upload, persist the CDN URL); what the signature binds; the one-hour Cloudinary window; the residual risk from 21.6. Matches the code contracts in 9.5. | `docs(readme): document direct media upload architecture` |
 
-#### 9.7.6 Exercise 1.2: Express 5, Mongoose 8 and Multer 2.5
+#### 9.7.6 Exercise 1.2: Express 5, Mongoose 9 and Multer 2.5
 
 | ID | Task | Files | Acceptance criteria | Commit message |
 | --- | --- | --- | --- | --- |

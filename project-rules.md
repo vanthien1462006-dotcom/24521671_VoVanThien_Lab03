@@ -242,7 +242,7 @@ This section applies to Part 9 of `TASK_DECOMPOSITION.md` (Exercises 0.1 to 3.2 
 
 - Layout (slide 34, adapted to this repository root):
   - `apps/web/` React 19 + Vite + TypeScript strict. `src/` holds `components/`, `hooks/`, `lib/`, `types/`, `styles/`, `shell/`, `data/`.
-  - `apps/api/` Express 5 + Mongoose 8 + TypeScript. `src/` holds `middleware/`, `routes/`, `models/`, `realtime/`, `lib/`.
+  - `apps/api/` Express 5 + Mongoose 9 + TypeScript. `src/` holds `middleware/`, `routes/`, `models/`, `realtime/`, `lib/`.
   - `packages/mcp-audit-server/` is the Sprint 3 and Exercise 2.1 MCP server; its `agent/` folder holds the Exercise 2.2 agent. `packages/mcp-dev-agent/` is the Homework 2 server (decision D8).
   - `tests/e2e/` holds Playwright specs. `scripts/` holds repository scripts. `.github/workflows/ci.yml` is the CI pipeline.
   - Root documents: `Agent.md`, `project-rules.md`, `TASK_DECOMPOSITION.md`, `AI_FAILURE_AUDIT.md`, `AGENTS.md` (created in L6E31-T01), `README.md`.
@@ -256,7 +256,7 @@ This section applies to Part 9 of `TASK_DECOMPOSITION.md` (Exercises 0.1 to 3.2 
 - Only the packages in 9.3 may be installed, and only after row L6-T02 records the user's approval. Any other package needs the user's explicit approval recorded in a `docs(spec)` row before the install.
 - Node is 22 or newer (the project runs on 24). Server, MCP and script code runs with Node's native type stripping (`node src/server.ts`), so it uses erasable TypeScript only: no `enum`, no `namespace`, no constructor parameter properties (`erasableSyntaxOnly: true`).
 - `typescript` is pinned to `~6.0.3` because `typescript-eslint` 8.75 declares `typescript <6.1.0`. Do not upgrade to TypeScript 7 until the lint stack supports it.
-- `mongoose` stays on the 8.x line (the PDF and rubric say Mongoose 8; 9.x exists). `multer` is `^2.5.0` (21.5). `ai` is `^7` (21.9).
+- `mongoose` is `^9.13.4`. The PDF says Mongoose 8, but the 8.x line pins `mongodb` 6.20.0, which has an unpatched critical advisory (decision D20). `multer` is `^2.5.0` (21.5). `ai` is `^7` (21.9).
 - Versions in 9.3 were verified on 2026-12-11 against the npm registry and official documentation. A later session re-checks a version or API name against the installed package's types or docs before relying on a slide or on memory.
 - A change to `package-lock.json` is staged in the same commit as the `package.json` that causes it, even when the WBS row lists only the `package.json`. Each workspace installs all of its approved packages in the row that scaffolds it, so later rows never edit its `package.json`.
 - `npx` calls in committed scripts or configuration pin an exact version (`@playwright/mcp@0.0.87`, `chrome-devtools-mcp@1.16.0`). Never `@latest`.
@@ -269,10 +269,10 @@ This section applies to Part 9 of `TASK_DECOMPOSITION.md` (Exercises 0.1 to 3.2 
 - Zod is imported as `import * as z from 'zod/v4'` everywhere (the MCP v2 documentation uses this path). The TypeScript type is always `z.infer<typeof Schema>`; never write the same shape twice.
 - Every trust boundary is parsed with Zod before use: environment variables at startup, request bodies, Multer fields, Pusher payloads (`safeParse`, ignore on failure), `fetch` responses, MCP tool input and output. A failed parse is a 400 on the server and an ignored message or an error state on the client. Never `as` a value across a boundary.
 
-### 21.5 API rules (Express 5, Mongoose 8, Multer)
+### 21.5 API rules (Express 5, Mongoose 9, Multer)
 
 - Handlers are `async` functions with no manual `try/catch` that only forwards the error. Express 5 passes a rejected promise to the error middleware. One error middleware returns `{ error: string }` with a generic message for 500 and never a stack trace or an internal message.
-- Mongoose 8 uses `async/await` and no callbacks or deprecated connection flags. The Post schema is exactly `authorUid`, `username`, `caption`, `mediaUrl` (all required strings), `timestamps: true` and `PostSchema.index({ createdAt: -1 })`. Reads use `.sort({ createdAt: -1 }).limit(n).lean()`.
+- Mongoose 9 uses `async/await` and no callbacks or deprecated connection flags. The Post schema is exactly `authorUid`, `username`, `caption`, `mediaUrl` (all required strings), `timestamps: true` and `PostSchema.index({ createdAt: -1 })`. Reads use `.sort({ createdAt: -1 }).limit(n).lean()`.
 - Never spread `req.body` into a document. Copy named, validated fields. `authorUid` and `username` come from the verified token, never from the body.
 - Every write route is behind `verifyFirebaseToken` (Firebase Admin). A missing or invalid Bearer token returns 401 before any validation, upload or database write. Read-only feed routes may stay public.
 - Multer (the Exercise 1.2 avatar route only): `multer` at `^2.5.0`, `memoryStorage()`, `limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 5, parts: 6 }`, and a synchronous `fileFilter` that checks the declared MIME type against `image/jpeg`, `image/png`, `image/webp`. The `fileFilter` is never `async` and never reads the file body (it cannot: the stream has not arrived). After upload the handler checks the magic bytes of `req.file.buffer` (JPEG `FF D8 FF`, PNG `89 50 4E 47 0D 0A 1A 0A`, WebP `RIFF` then `WEBP` at byte 8) and answers 400 on a mismatch. `MulterError` maps to 400 (413 is not used). No disk storage and no GridFS.
