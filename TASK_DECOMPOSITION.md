@@ -1157,6 +1157,7 @@ One row is one task, one prompt and one atomic commit (rows marked "No commit" a
 | L6-T13 | Record the Mongoose 9 decision | `project-rules.md`, `TASK_DECOMPOSITION.md` | D20 and the Mongoose mentions in 9.3, 9.5, 9.7.6 and rules 21.2, 21.3, 21.5 say Mongoose 9. Found by the Exercise 1.2 gate. No code change. Committed before L6-T14. | `docs(spec): move lab6 to mongoose 9 for patched driver` |
 | L6-T14 | Upgrade Mongoose to 9 | `apps/api/package.json`, `package-lock.json` | `mongoose ^9.13.4`. After install: `npm audit --omit=dev` has no mongodb advisory, `typecheck`, `lint`, `test` and `build` pass, and the model still loads under `node src/...ts`. | `chore(deps): upgrade mongoose to 9 for patched mongodb driver` |
 | L6-T12 | Fix the `git grep` flag order in the text checks | `TASK_DECOMPOSITION.md` | In 9.8 every `git grep` form puts `--untracked` before the pattern. The seven commands were run against a planted `<div` (hit) and against the tree (clean). Found after L6-T06: the original order made git read `--untracked` as a revision and fail, so the checks had silently not run. | `docs(spec): fix untracked flag order in text checks` |
+| L6-T15 | Scope the insecure URL check C2 | `TASK_DECOMPOSITION.md` | In 9.8 check C2 flags only a literal host after `http://`, allows `www.w3.org/` (the SVG XML namespace in `sampleFeed.ts`, never fetched), and excludes `*.test.ts` and `*.test.tsx` (tests pass `http://` URLs on purpose to prove they are rejected, and an in-process client never dials its fake host). A template such as `http://${host}` has no literal host and is not flagged. Found while writing L6E31-T02: the original command reported six legitimate lines. No code change. Committed before L6E31-T02. | `docs(spec): scope insecure url check to literal hosts outside tests` |
 | L6-T09 | Replace the Lab 3 README | `README.md` | English README: Lab 6 purpose, layout, commands and ports, environment names, sample-data label, known limits. No score, URL or result that was not produced in the session. | `docs(readme): replace lab3 readme with lab6 overview` |
 
 #### 9.7.2 Exercise 0.1: React 19 createRoot, TypeScript strict and auth hygiene
@@ -1307,8 +1308,8 @@ Run before every commit, from the repository root. If an item fails, do not comm
 ```sh
 # C1 no div in components
 git grep --untracked -nE '<div' -- 'apps/web/src/*.tsx'
-# C2 no insecure URL (localhost and 127.0.0.1 are allowed)
-git grep --untracked -nE 'http://' -- 'apps/*/src/*' 'packages/*/src/*' 'tests/*' '.github/*' | grep -vE 'http://(localhost|127\.0\.0\.1)'
+# C2 no insecure URL (a literal host only; localhost, 127.0.0.1 and the W3C XML namespace host are allowed; test files are excluded because they feed insecure URLs on purpose)
+git grep --untracked -nE 'http://[A-Za-z0-9]' -- 'apps/*/src/*' 'packages/*/src/*' 'tests/*' '.github/*' ':!*.test.ts' ':!*.test.tsx' | grep -vE 'http://(localhost|127\.0\.0\.1|www\.w3\.org/)'
 # C3 legacy and forbidden APIs
 git grep --untracked -nE "ReactDOM\.render|gridfs|multer-gridfs|from 'form-data'|herokuapp\.com|server\.tool\(|SSEServerTransport|maxSteps|accessibility\.snapshot|isLoopFinished|window\.(alert|confirm|prompt)|\balert\(|dangerouslySetInnerHTML|innerHTML|React\.FC|import \* as React|@modelcontextprotocol/sdk|firebase/compat|useNewUrlParser|useUnifiedTopology" -- 'apps/*/src/*' 'packages/*/src/*' 'packages/*/agent/*'
 # C4 no any and no ts-ignore
