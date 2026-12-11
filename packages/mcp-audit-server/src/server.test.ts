@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
@@ -109,5 +109,64 @@ describe('check_env_leaks', () => {
   it('rejects arguments that do not match the input schema', async () => {
     const result = await client.callTool({ name: 'check_env_leaks', arguments: { dir: 42 } })
     expect(result.isError).toBe(true)
+  })
+})
+
+describe('recoverable error frames', () => {
+  it('answers a missing directory with isError and a text block, and the connection keeps working', async () => {
+    await writeFile(join(root, 'a.ts'), 'export const a = 1\n')
+
+    const missing = await client.callTool({ name: 'check_env_leaks', arguments: { dir: 'does-not-exist' } })
+    expect(missing.isError).toBe(true)
+    expect(missing.content).toEqual([{ type: 'text', text: 'The directory was not found' }])
+    expect(missing.structuredContent).toBeUndefined()
+
+    const next = await client.callTool({ name: 'check_env_leaks', arguments: { dir: '.' } })
+    expect(next.isError).toBeFalsy()
+    expect(next.structuredContent).toMatchObject({ clean: true, filesScanned: 1 })
+  })
+
+  it('answers a path that is a file, not a directory, with isError', async () => {
+    await writeFile(join(root, 'a.ts'), 'x\n')
+    const result = await client.callTool({ name: 'check_env_leaks', arguments: { dir: 'a.ts' } })
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toBe('The path is not a directory')
+  })
+
+  it('answers an unreadable file with isError naming the file, and the next call still succeeds', async () => {
+    await writeFile(join(root, 'locked.ts'), 'secret stuff\n')
+    await client.close()
+    await handler.close()
+    const failing = (path: string): Promise<Buffer> =>
+      path.endsWith('locked.ts') ? Promise.reject(Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' })) : readFile(path)
+    handler = createMcpHandler(() => createAuditServer({ rootDir: root, readFileImpl: failing }))
+    client = new Client({ name: 'test-harness', version: '1.0.0' }, { versionNegotiation: { mode: 'auto' } })
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL('http://test.local/mcp'), {
+        fetch: (url, init) => handler.fetch(new Request(url, init)),
+      }),
+    )
+
+    const result = await client.callTool({ name: 'check_env_leaks', arguments: { dir: '.' } })
+    expect(result.isError).toBe(true)
+    expect(result.content).toEqual([{ type: 'text', text: 'A file could not be read: locked.ts' }])
+
+    await rm(join(root, 'locked.ts'))
+    const next = await client.callTool({ name: 'check_env_leaks', arguments: { dir: '.' } })
+    expect(next.isError).toBeFalsy()
+  })
+
+  it('never puts a stack trace, an absolute path or an error code in any error result', async () => {
+    const outcomes = [
+      await client.callTool({ name: 'check_env_leaks', arguments: { dir: 'nope' } }),
+      await client.callTool({ name: 'check_env_leaks', arguments: { dir: '..' } }),
+      await client.callTool({ name: 'check_env_leaks', arguments: { dir: 7 } }),
+    ]
+    for (const outcome of outcomes) {
+      const text = textOf(outcome)
+      expect(outcome.isError).toBe(true)
+      expect(text).not.toMatch(/\bat\s+\S+\s+\(|\.ts:\d+|node:internal|ENOENT|EACCES/)
+      expect(text).not.toContain(root)
+    }
   })
 })

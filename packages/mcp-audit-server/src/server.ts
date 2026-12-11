@@ -13,6 +13,8 @@ const MAX_FILE_BYTES = 1024 * 1024
 export interface AuditServerOptions {
   /** Every path a tool receives is resolved inside this directory. */
   rootDir: string
+  /** Reads one file. Defaults to `fs.readFile`; tests inject a reader that fails. */
+  readFileImpl?: (path: string) => Promise<Buffer>
 }
 
 const FindingSchema = z.object({
@@ -77,7 +79,11 @@ async function readGitignore(rootDir: string): Promise<string> {
   }
 }
 
-async function scanDirectory(rootDir: string, requested: string) {
+async function scanDirectory(
+  rootDir: string,
+  requested: string,
+  readFileImpl: (path: string) => Promise<Buffer>,
+) {
   let directory: string
   try {
     directory = resolveInsideRoot(rootDir, requested)
@@ -117,7 +123,7 @@ async function scanDirectory(rootDir: string, requested: string) {
       if ((await stat(file)).size > MAX_FILE_BYTES) {
         continue
       }
-      buffer = await readFile(file)
+      buffer = await readFileImpl(file)
     } catch {
       throw new ToolFailure(`A file could not be read: ${shown}`)
     }
@@ -145,7 +151,7 @@ function summarise(result: { filesScanned: number; findings: Array<z.infer<typeo
 }
 
 export function createAuditServer(options: AuditServerOptions): McpServer {
-  const { rootDir } = options
+  const { rootDir, readFileImpl = (path: string) => readFile(path) } = options
   const server = new McpServer({ name: SERVER_INFO.name, version: SERVER_INFO.version })
 
   server.registerTool(
@@ -160,7 +166,7 @@ export function createAuditServer(options: AuditServerOptions): McpServer {
     },
     async ({ dir }) => {
       try {
-        const result = await scanDirectory(rootDir, dir)
+        const result = await scanDirectory(rootDir, dir, readFileImpl)
         const text = summarise(result)
         // Findings are reported as isError (decision D12) with the structured detail attached.
         return result.clean
