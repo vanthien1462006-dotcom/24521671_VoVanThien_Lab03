@@ -56,6 +56,35 @@ Copy `.env.example` to `.env`. The `.env` file is ignored by Git. `.env.example`
 | --- | --- |
 | `GET /api/health` | `200 { "status": "ok" }`, needs no database |
 
+## Direct media upload architecture
+
+Media is stored in Cloudinary, not in MongoDB. Posts keep only the CDN URL. This section describes the design; the routes it names are built in the Sprint 2 rows and are not in the tree yet.
+
+### Why GridFS is not used
+
+- `gridfs-stream` is marked as sunset on npm ("This project has been sunset. Please migrate to an alternative."). Its use in this project is banned and checked by a text search.
+- `multer-gridfs-storage` is still published, but it ties every upload to the application server and to the database connection.
+- GridFS splits a file into chunks inside MongoDB (255 KiB by default). Every image then costs many documents, database connections and working memory, and reading it back goes through the query path.
+- A database cannot act as an edge cache. Cloudinary serves the file from its CDN and can make thumbnails on the fly; the API and MongoDB stay out of the read path.
+
+### The three steps
+
+1. **Sign.** The signed-in browser calls `POST /api/v2/media/sign` with the file's `mimeType` and `size`. The API checks the Firebase token and the input, then signs the upload parameters with the Cloudinary API secret and returns `uploadUrl`, `apiKey`, `cloudName`, `timestamp`, `folder`, `signature` and `expiresAt`.
+2. **Direct upload.** The browser sends the file straight to Cloudinary with a `FormData` request (`XMLHttpRequest`, so a `<progress>` bar can show progress). The binary never passes through the API.
+3. **Persist.** The browser calls `POST /api/v2/posts` with the caption and the `secure_url` Cloudinary returned. The API accepts only an `https:` URL on `res.cloudinary.com` whose first path segment is the configured cloud name, and stores that URL and nothing else about the file. `authorUid` and `username` come from the verified token, never from the request body.
+
+### What the signature binds
+
+The signature covers the parameters the API signed (`folder` and `timestamp`, plus any other signed field the client sends). It is a hash of those parameters and the API secret, so the browser cannot choose another folder or change the timestamp without the signature failing. The API secret never leaves the server: it is not in the response, the logs or the client bundle.
+
+### The one-hour window
+
+Cloudinary accepts a signature for one hour after its `timestamp`. The server cannot make that shorter, so `expiresAt` is simply `timestamp + 3600`. There is no `ttl` upload parameter.
+
+### Residual risk
+
+The API cannot read the bytes of a direct upload. What limits abuse is the signed parameters, the client-side 5 MB and MIME check, Cloudinary's own validation, the Firebase-guarded signing route, and the URL rule in step 3. A signed-in user could still upload a file of another type that Cloudinary accepts. The small avatar route (Exercise 1.2) is the one exception that receives bytes, and it checks them itself.
+
 ## Sample data
 
 Any person, club or post that appears in this project is synthetic sample data and is labelled as such in the interface.
