@@ -17,7 +17,7 @@ Node.js 22.18 or newer. The entry points are TypeScript files that Node runs dir
 
 Environment variables (both optional):
 
-- `AUDIT_ROOT_DIR`: the directory every tool path is resolved against. Default: the current working directory.
+- `AUDIT_ROOT_DIR`: the directory every tool path is resolved against. Default: the current working directory. An npm workspace script runs inside the package folder, so set this to the repository root to scan the whole repository.
 - `AUDIT_HTTP_PORT`: the HTTP port. Default: 3333.
 
 To try the stdio server with the MCP Inspector: `npx @modelcontextprotocol/inspector node packages/mcp-audit-server/src/stdio.ts`. The Inspector has not been run for this README; the automated tests below are what has been verified.
