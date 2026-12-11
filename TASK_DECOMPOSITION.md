@@ -1153,6 +1153,7 @@ One row is one task, one prompt and one atomic commit (rows marked "No commit" a
 | L6-T08 | Add the Vitest projects and the Playwright config | `vitest.config.ts`, `tests/e2e/playwright.config.ts`, `tests/e2e/smoke.spec.ts`, `package.json` | `npm test` runs web (jsdom) and api (node) projects. `npm run test:e2e` builds, serves with `vite preview`, and the smoke spec checks the title, exactly one `<h1>` and no console error. `webServer` env uses non-secret placeholder `VITE_*` values. | `chore(test): add vitest projects and playwright config` |
 | L6-T10 | Use separate dev scripts for web and api | `project-rules.md`, `TASK_DECOMPOSITION.md` | Rule 21.8 names `dev:web` and `dev:api` instead of one `dev` script, because npm cannot run two long-lived workspace scripts in parallel on Windows without an extra package. No code change. Committed before L6-T04. | `docs(spec): use separate dev scripts for web and api` |
 | L6-T11 | Stage lockfiles with their package manifests | `project-rules.md`, `TASK_DECOMPOSITION.md` | Rule 21.3 states that `package-lock.json` is committed with the `package.json` that changes it and that each workspace installs its approved packages in its scaffold row. No code change. Committed before L6-T06. | `docs(spec): stage lockfile with its package manifest` |
+| L6-T12 | Fix the `git grep` flag order in the text checks | `TASK_DECOMPOSITION.md` | In 9.8 every `git grep` form puts `--untracked` before the pattern. The seven commands were run against a planted `<div` (hit) and against the tree (clean). Found after L6-T06: the original order made git read `--untracked` as a revision and fail, so the checks had silently not run. | `docs(spec): fix untracked flag order in text checks` |
 | L6-T09 | Replace the Lab 3 README | `README.md` | English README: Lab 6 purpose, layout, commands and ports, environment names, sample-data label, known limits. No score, URL or result that was not produced in the session. | `docs(readme): replace lab3 readme with lab6 overview` |
 
 #### 9.7.2 Exercise 0.1: React 19 createRoot, TypeScript strict and auth hygiene
@@ -1297,27 +1298,27 @@ Run before every commit, from the repository root. If an item fails, do not comm
 4. The text checks below. Until L6E31-T02 exists, run them with `git grep`; after that `npm run check:text` runs all eight. Each must print nothing.
 5. `git show --stat HEAD` after the commit. It lists only the files the row names.
 
-`git grep` forms (they work in PowerShell and Git Bash; `--untracked` includes new files):
+`git grep` forms (they work in PowerShell and Git Bash; `--untracked` must come before the pattern and includes new files):
 
 ```sh
 # C1 no div in components
-git grep -nE '<div' --untracked -- 'apps/web/src/*.tsx'
+git grep --untracked -nE '<div' -- 'apps/web/src/*.tsx'
 # C2 no insecure URL (localhost and 127.0.0.1 are allowed)
-git grep -nE 'http://' --untracked -- 'apps/*/src/*' 'packages/*/src/*' 'tests/*' '.github/*' | grep -vE 'http://(localhost|127\.0\.0\.1)'
+git grep --untracked -nE 'http://' -- 'apps/*/src/*' 'packages/*/src/*' 'tests/*' '.github/*' | grep -vE 'http://(localhost|127\.0\.0\.1)'
 # C3 legacy and forbidden APIs
-git grep -nE "ReactDOM\.render|gridfs|multer-gridfs|from 'form-data'|herokuapp\.com|server\.tool\(|SSEServerTransport|maxSteps|accessibility\.snapshot|isLoopFinished|window\.(alert|confirm|prompt)|\balert\(|dangerouslySetInnerHTML|innerHTML|React\.FC|import \* as React|@modelcontextprotocol/sdk|firebase/compat|useNewUrlParser|useUnifiedTopology" --untracked -- 'apps/*/src/*' 'packages/*/src/*' 'packages/*/agent/*'
+git grep --untracked -nE "ReactDOM\.render|gridfs|multer-gridfs|from 'form-data'|herokuapp\.com|server\.tool\(|SSEServerTransport|maxSteps|accessibility\.snapshot|isLoopFinished|window\.(alert|confirm|prompt)|\balert\(|dangerouslySetInnerHTML|innerHTML|React\.FC|import \* as React|@modelcontextprotocol/sdk|firebase/compat|useNewUrlParser|useUnifiedTopology" -- 'apps/*/src/*' 'packages/*/src/*' 'packages/*/agent/*'
 # C4 no any and no ts-ignore
-git grep -nE ': any\b|as any\b|<any>|@ts-ignore' --untracked -- '*.ts' '*.tsx'
+git grep --untracked -nE ': any\b|as any\b|<any>|@ts-ignore' -- '*.ts' '*.tsx'
 # C5 no hard-coded colour outside tokens.css
-git grep -nE '#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(' --untracked -- 'apps/web/src/*.css' ':!apps/web/src/styles/tokens.css'
+git grep --untracked -nE '#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(' -- 'apps/web/src/*.css' ':!apps/web/src/styles/tokens.css'
 # C6 no console.log or stdout writes in committed source (tests may print)
-git grep -nE 'console\.log|process\.stdout\.write' --untracked -- 'apps/*/src/*.ts' 'apps/*/src/*.tsx' 'packages/*/src/*.ts' ':!*.test.ts' ':!*.test.tsx'
+git grep --untracked -nE 'console\.log|process\.stdout\.write' -- 'apps/*/src/*.ts' 'apps/*/src/*.tsx' 'packages/*/src/*.ts' ':!*.test.ts' ':!*.test.tsx'
 # C7 secrets: key shapes, private keys, tracked env files
 git ls-files | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example$'
 git ls-files | grep -iE 'service-account.*\.json$|\.pem$'
 git grep -nE 'AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|cloudinary://[^ ]+:[^ ]+@|AIza[0-9A-Za-z_-]{35}|sk_live_[0-9a-zA-Z]{16,}'
 # C8 index keys
-git grep -nE 'key=\{(i|idx|index)\}' --untracked -- 'apps/web/src/*.tsx'
+git grep --untracked -nE 'key=\{(i|idx|index)\}' -- 'apps/web/src/*.tsx'
 ```
 
 `scripts/check-text.ts` (L6E31-T02) is the single implementation of these rules and replaces the commands above. If a command changes, this block is updated in a `docs(spec)` row first.
