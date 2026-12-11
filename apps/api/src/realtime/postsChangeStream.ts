@@ -13,7 +13,7 @@ export interface ChangeStreamLike {
 
 /** A collection that can be watched. Tests inject a fake; production passes the Mongoose collection. */
 export interface PostsCollection {
-  watch(pipeline: object[]): ChangeStreamLike
+  watch(pipeline: Record<string, unknown>[]): ChangeStreamLike
 }
 
 export interface PostsChangeStreamOptions {
