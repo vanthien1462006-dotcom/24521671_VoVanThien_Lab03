@@ -31,5 +31,6 @@
 
   --target-min: 2.75rem; /* 44px */
   --focus-width: 3px;
+  --progress-height: 0.75rem;
   --content-max: 60rem;
 }
