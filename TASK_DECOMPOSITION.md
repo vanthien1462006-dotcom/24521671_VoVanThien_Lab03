@@ -1007,3 +1007,482 @@ sanitizeCount(valueAsNumber): NaN → 0; -3 → 0; 2.7 → 2; 42 → 42.
 | B-T16 | Sync the commits metric | `src/components/DeveloperCard.jsx` | Only `metrics.commits`, value from the author. | `fix(ex1): sync commits metric after bonus` |
 | B-T17 | Final audit | No file changes | Checks pass; log matches Parts 1 to 8. | (no commit) |
 | B-T18 | Archive bonus evidence | `docs/evidence/BONUS_Situationship/*.png`, `docs/prompt_logs/BONUS_Situationship.txt` | Copied, names unchanged. | `docs(evidence): archive bonus screenshots and prompt log` |
+
+## Part 9. Lab 6: Typed Full-Stack, Signed Media and Agents for Web Developers
+
+### 9.1 Scope and continuity
+
+This Part covers the eight in-class exercises (0.1, 0.2, 1.1, 1.2, 2.1, 2.2, 3.1, 3.2), the three in-class sprints, the live defense and the AI failure audit in `Lab 6 Web.pdf` (slides 7-18, 22-29, 33). Parts 10-12 cover the three take-home homeworks (slides 19-21, contracts 30-32). Slides 36-46 (four Bonus homeworks, the S3T Pulse capstone, matrices, references) are out of scope unless a `docs(spec)` row adds them. Slides 1-6, 22, 34, 35 and 45 are context only.
+
+Lab 6 is a sibling branch from `main` (Lab 3 baseline), in its own worktree. Lab 3 app sources are removed in L6-T03 and stay reachable on `main`. The Lab 4 and Lab 5 worktrees are read-only; code is ported by reading it and writing a TypeScript version, never by editing those branches. Files worth porting from Lab 5: `server/src/middleware/verifyFirebaseToken.js`, `server/src/realtime/changeStream.js` and `pusher.js`, `src/firebase/client.js`, `.env.example` structure.
+
+Rules: `project-rules.md` sections 1-21 (and 22 for the homeworks). Where this Part and the PDF disagree, 9.4 records the decision. Never copy a slide snippet without applying 21.10 and 9.4.
+
+### 9.2 Requirement map (PDF to rows)
+
+| Slide | PDF item | Rows |
+| --- | --- | --- |
+| 7 | Exercise 0.1: createRoot, TS strict, Zod, auth hygiene | L6-T06, L6E01-T01..T08 |
+| 8 | Exercise 0.2: FormData, stable keys, delta sync, teardown | L6E02-T01..T08 |
+| 9, 23 | Sprint 1: social evidence feed, `usePusherDelta` | L6S1-T01..T08 |
+| 10 | Exercise 1.1: replace GridFS with signed direct upload (architecture) | L6E11-T01 |
+| 11 | Exercise 1.2: Express 5, Mongoose 8, Multer 2.x security | L6E12-T01..T08 |
+| 12, 24, 25 | Sprint 2: signed direct media upload pipeline | L6S2-T01..T11 |
+| 13 | Exercise 2.1: custom MCP server v2 | L6E21-T01..T08 |
+| 14 | Exercise 2.2: ToolLoopAgent, Playwright MCP, DevTools MCP | L6E22-T01..T07 |
+| 15, 27 | Exercise 3.1: AGENTS.md and CI gates | L6E31-T01..T03 |
+| 16 | Exercise 3.2: 2026 hiring skills (knowledge, no code) | L6E32-T01 |
+| 17, 26 | Sprint 3: audit MCP server, AGENTS.md, Playwright snapshot | L6S3-T01..T06 |
+| 18, 28, 29 | Live defense, challenge bank, `AI_FAILURE_AUDIT.md` (15%) | L6D-T01..T03 |
+| 19, 30 | Homework 1 | Part 10 |
+| 20, 31 | Homework 2 | Part 11 |
+| 21, 32 | Homework 3 | Part 12 |
+| 33 | Rubric: four 25-point blocks, minus 20 for committed secrets, Heroku URLs, GridFS imports or unguarded mutating agent tools | 9.10 |
+
+### 9.3 Verified facts and approved-dependency candidates
+
+Verified on 2026-12-11 from the npm registry, the GitHub Advisory Database, the AI SDK reference (`ai-sdk.dev`), the MCP TypeScript SDK v2 documentation (`ts.sdk.modelcontextprotocol.io/v2`) and the Playwright 1.66 type definitions. Re-verify before relying on a version later. Row L6-T02 records which of these the user approves.
+
+| Area | Package and version range | Verified note |
+| --- | --- | --- |
+| Language | `typescript ~6.0.3` | Latest is 7.0.2, but `typescript-eslint` 8.75.0 declares `typescript >=4.8.4 <6.1.0`. |
+| Lint | `eslint ^10.16.0`, `typescript-eslint ^8.75.0`, `eslint-plugin-react-hooks ^7.1.1` | Slide 15 names ESLint. Lab 5 used oxlint; Lab 6 follows the slide (D14). |
+| Unit tests | `vitest ^5.1.2`, `jsdom ^31.2.0`, `@testing-library/react ^16.3.3` (and its peer `@testing-library/dom`), `@types/node ^24` | Vitest 5 supports Vite 8. |
+| E2E | `@playwright/test ^1.66.0`, `playwright ^1.66.0` (HW2 and agent tools) | `page.accessibility` is not present in the 1.66 types; `page.ariaSnapshot()` is (D3). |
+| Web | `react ^19.3.1`, `react-dom ^19.3.1`, `vite ^8.4.2`, `@vitejs/plugin-react ^6.3.1`, `@types/react ^19.3.0`, `@types/react-dom ^19.3.0`, `firebase ^13.4.0`, `pusher-js ^8.6.0`, `zod ^4.6.7`, `@sentry/react ^11.26.0` | Lab 5 already uses React 19.3, Vite 8, Firebase 13 and pusher-js 8.6. |
+| API | `express ^5.3.0`, `cors ^2.8.6`, `mongoose ^8.24.13`, `firebase-admin ^14.6.0`, `pusher ^5.3.4`, `multer ^2.5.0`, `cloudinary ^2.11.0`, `zod`, `@types/express`, `@types/cors`, `@types/multer` | Mongoose latest is 9.13.4; the PDF says 8 (D12). Multer: see below. |
+| MCP | `@modelcontextprotocol/server ^2.5.0`, `@modelcontextprotocol/node ^2.1.2`, `@modelcontextprotocol/express ^2.0.2`, `@modelcontextprotocol/client ^2.5.0` (tests only), `zod` | Package names and entry points are from the v2 documentation (D7). |
+| Agent | `ai ^7.1.4`, `@ai-sdk/google ^4.0.138`, `@ai-sdk/mcp ^2.0.114` | `ai` 7 needs Node 22 or newer. `@ai-sdk/mcp` API shape is re-verified in L6E22-T04. |
+| HW2 only | `diff` (for the unified diff builder) | Version is checked at approval time. |
+| Run through `npx`, pinned, not installed | `@playwright/mcp@0.0.87`, `chrome-devtools-mcp@1.16.0` | `chrome-devtools-mcp` needs Node `^20.19 \|\| ^22.12 \|\| >=23`. |
+| Conditional (O5, D6) | `@google/genai ^3.9.0` with peer `@modelcontextprotocol/sdk ^1.25.2` | Only if the user approves the v1 client as a peer dependency. Not installed by default. |
+
+Multer advisories (GitHub Advisory Database): `GHSA-qvfw-j98x-7q72` is "file size limit bypass via async fileFilter race condition", severity low, CVE-2026-77063, fixed in 2.3.0. Later high-severity denial-of-service advisories were fixed in 2.3.0, 2.4.0 and 2.5.0 (for example `GHSA-q7qp-rjg7-q26m`, "pending asynchronous fileFilter after request teardown", fixed in 2.5.0). The PDF's "multer >= 2.3.0" is therefore a minimum; the project pins `^2.5.0` (D4).
+
+AI SDK 7 reference facts: `ToolLoopAgent`, `isStepCount(n)`, `isLoopFinished()` and `hasToolCall(...)` are exported from `ai`; the default `stopWhen` is `isStepCount(20)`; `toolApproval` is an agent option whose per-tool values include `'user-approval'`, `'approved'`, `'denied'` and `'not-applicable'`; with `'user-approval'`, `agent.generate` returns `tool-approval-request` parts, and the caller appends the response messages plus a `tool` message holding `{ type: 'tool-approval-response', approvalId, approved }` parts, then calls `generate` again. `stepCountIs` belongs to older major versions.
+
+MCP SDK v2 documentation facts: `registerTool(name, { description, inputSchema, outputSchema, annotations }, handler)` with `inputSchema` a Zod object; the SDK validates arguments before the handler and validates `structuredContent` against `outputSchema` before sending; a failed validation or a thrown error becomes a result with `isError: true`, and `outputSchema` validation is skipped for `isError` results; stdio is `serveStdio(factory)` from `@modelcontextprotocol/server/stdio` and stdout carries only JSON-RPC; HTTP is `createMcpHandler(factory)` wrapped by `toNodeHandler` from `@modelcontextprotocol/node`; `createMcpExpressApp` from `@modelcontextprotocol/express` binds `127.0.0.1` by default and answers 403 to a non-local `Host` or `Origin`; a request without `Origin` passes; a handler can ask the user mid-call with `ctx.mcpReq.elicitInput`.
+
+### 9.4 Decisions and slide discrepancies
+
+| ID | PDF says | Reality or conflict | Decision |
+| --- | --- | --- | --- |
+| D1 | `stopWhen: isStepCount(n)`, `toolApproval: { x: 'user-approval' }` | Correct for `ai` 7. | Pin `ai ^7`. Use both exactly as written. |
+| D2 | Slide 27 uses model `anthropic/claude-3-5-sonnet-20241022` | Stale id; the author has a Gemini key. | Use `@ai-sdk/google`; the model id comes from `QA_AGENT_MODEL`. No id in code. |
+| D3 | Slide 31: `page.accessibility.snapshot()` | Removed from Playwright; absent in 1.66 types. | Use `page.ariaSnapshot()` and parse the YAML text. Print one real snapshot before writing the parser. |
+| D4 | Exercise 1.2: Multer `>= 2.3.0`, `fileFilter` magic bytes (slide 28 A) | `fileFilter` runs before the body arrives, so it cannot read bytes. Async `fileFilter` is the vulnerability. Later advisories need 2.5.0. | `multer ^2.5.0`, synchronous MIME `fileFilter`, magic bytes checked on `req.file.buffer` in the handler. Multer is used only for the avatar route. |
+| D5 | Slide 25 and 12: R2 or S3 presigned PUT; slide 30: Cloudinary | The user chose Cloudinary. | Cloudinary signed `POST` upload with `FormData` through `XMLHttpRequest`. No S3 SDK, no `@aws-sdk/*`. Slide 24's PUT flow and `fetch` are adapted (`fetch` has no upload progress). |
+| D6 | Exercise 2.2: "Leverage `@google/genai`" | Its MCP helper needs the v1 `@modelcontextprotocol/sdk` as a peer; the PDF also bans v1 for servers. | Main agent is `ai` 7 plus `@ai-sdk/google`. The `@google/genai` demo is the conditional row L6E22-T06, only with explicit approval (O5). |
+| D7 | Slide 26: `new StdioServerTransport()` and `server.connect` | v2 docs show `serveStdio(factory)`. | Use `serveStdio`. If the installed 2.5.0 types differ, the installed types win and the difference is logged. |
+| D8 | Slide 34 lists one `mcp-audit-server`; slide 31 uses `mcp-dev-agent/`; Sprint 3 and HW2 name different tools | Two tool sets. | Two packages: `packages/mcp-audit-server` (Sprint 3, Exercises 2.1 and 2.2) and `packages/mcp-dev-agent` (HW2). Needs the user's confirmation (O3). |
+| D9 | Exercise 2.2: `isStepCount(20)`; Sprint 3, HW2, rubric: `isStepCount(15)` | 20 is the SDK default. | Use 15 everywhere. |
+| D10 | Sprint 1: hook `usePusherDelta`; slide 23: file `useSocialFeed.ts` | Two names for one idea. | `usePusherDelta` (channel subscription and merge) and `useSocialFeed` (initial load plus delta). Both exist. |
+| D11 | HW3: "consecutive losing streak" | Draw handling is not stated. | A draw ends the streak. Documented in the README and tested. |
+| D12 | Sprint 3: "return structured JSON-RPC errors with `isError: true`" when a planted defect is detected | Ambiguous: findings versus failures. | A scan that finds defects returns `isError: true`, a text summary and `structuredContent` with the findings. A scan that cannot run (bad path, unreadable file) returns `isError: true` and a text message. A clean scan returns `isError` absent and `structuredContent.violationCount: 0`. |
+| D13 | Slide 3 and 34 mention Tailwind | Rubric does not require it; the repository uses CSS Modules and tokens. | CSS Modules and `tokens.css`. No Tailwind. |
+| D14 | Slide 15 says ESLint; Lab 5 used oxlint | | ESLint flat config (L6-T05). |
+| D15 | Slides 30-32 call the contracts "Homework 4, 5, 6" | They are the contracts of HW1, HW2 and HW3. | Part 10, 11 and 12 reference them as such. |
+| D16 | Slide 24 uses `alert`, `<div>`, `React.FC`, PUT upload; slide 26 uses `catch (err: any)` | Violates sections 2, 3 and 21.4. | Rewritten per 21.10. |
+| D17 | Slide 33 and 44: Lighthouse 95, live URL, Sentry | Author-run. | Reported only when supplied. |
+| D18 | Slide 32 `tracePropagationTargets` uses an invented domain | Dead URL risk. | Use the real API origin from configuration. |
+| D19 | Slide 30 `ttl: 3600` in the Cloudinary response | Not a Cloudinary parameter. | Return `expiresAt = timestamp + 3600` (Cloudinary's fixed one-hour window). |
+
+### 9.5 Architecture and contracts
+
+**Repository layout** (21.2). Root scripts: `typecheck`, `lint`, `test`, `test:e2e`, `build`, `check:text`, `verify`.
+
+**Environment names** (`.env.example` holds placeholders only; values live in the ignored `.env` or in host settings):
+
+- Public, build time (`apps/web`, read only by `lib/env.ts`): `VITE_API_BASE_URL`, `VITE_DEV_API_TARGET`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`, `VITE_PUSHER_KEY` (optional; empty disables realtime), `VITE_PUSHER_CLUSTER`, `VITE_SENTRY_DSN` (optional).
+- Server only (`apps/api`): `PORT`, `CLIENT_ORIGIN`, `TRUST_PROXY`, `MONGODB_URI`, `PUSHER_APP_ID`, `PUSHER_KEY`, `PUSHER_SECRET`, `PUSHER_CLUSTER`, `GOOGLE_APPLICATION_CREDENTIALS`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_UPLOAD_FOLDER` (default `evidence-feed`).
+- Agents: `GOOGLE_GENERATIVE_AI_API_KEY` (name re-verified in L6E22-T05), `QA_AGENT_MODEL`, `AUDIT_ALLOWED_ORIGINS` (HW2, optional).
+
+**HTTP contracts** (`apps/api`). Error body is always `{ "error": "<generic text>" }`.
+
+| Method and path | Auth | Request | Success | Failures |
+| --- | --- | --- | --- | --- |
+| `GET /api/health` | none | none | 200 `{ "status": "ok" }` | none |
+| `GET /api/v2/posts` | none | none | 200 array, at most 20 posts, newest first | 500 |
+| `POST /api/v2/posts` | Bearer | `{ caption: 1-500 chars trimmed, mediaUrl: https Cloudinary URL of this cloud }` | 201 post document | 400, 401 |
+| `POST /api/v2/media/sign` | Bearer | `{ mimeType: 'image/jpeg' \| 'image/png' \| 'image/webp', size: integer 1..5242880 }` | 200 `{ uploadUrl, apiKey, cloudName, timestamp, folder, signature, expiresAt }` | 400, 401 |
+| `POST /api/v2/users/me/avatar` | Bearer | multipart field `avatar`, at most 5 MB | 200 `{ avatarUrl }` | 400 (size, MIME, magic bytes, extra parts), 401 |
+| `GET /api/v2/matches` (HW3) | none | none | 200 array, newest matchday first | 500 |
+| `POST /api/v2/matches` (HW3) | Bearer | `MatchResult` without `_id` | 201 match document | 400, 401 |
+
+**Post document** (Mongoose 8 and Zod): `_id`, `authorUid`, `username`, `caption`, `mediaUrl`, `createdAt`, `updatedAt`. The client schema (`PostSchema`, slide 23) requires `_id`, `authorUid`, `username`, `caption`, `mediaUrl` (URL) and `createdAt` (ISO datetime); `updatedAt` is accepted and ignored. A client-only optimistic post adds `pending: true` and an id that starts with `pending-`; it never reaches the server.
+
+**Realtime.** Pusher channel `posts`, event `inserted`, payload is the full post document with `_id` as a string. HW3 adds channel `matchday`, event `result-recorded`. The publisher is a Change Stream on inserts.
+
+**MCP tools of `packages/mcp-audit-server`.** Both are `readOnlyHint: true`.
+
+- `check_env_leaks`: input `{ dir: string }` (resolved under the server root). Output `{ clean: boolean, filesScanned: number, findings: Array<{ file: string, line: number, rule: string, maskedValue: string }> }`.
+- `audit_wcag_buttons`: input `{ dir: string }`. Output `{ violationCount: number, violations: Array<{ file: string, line: number, rule: 'clickable-non-button' \| 'button-without-name' \| 'button-without-type', message: string }> }`.
+- Convention D12 applies to both.
+
+**Agent contract** (`packages/mcp-audit-server/agent/`): `createQaAgent({ model, tools })` returns a `ToolLoopAgent` with `stopWhen: isStepCount(15)` and `toolApproval: { applyPatch: 'user-approval' }`. `runQaAgent({ agent, prompt, askUser })` loops: call `generate`, collect `tool-approval-request` parts, ask the human through `askUser(details)`, append the responses, and stop when no request is pending. `askUser` failure counts as a denial. `applyPatch` edits one file with exact `{ path, find, replace }` and a single match.
+
+### 9.6 Invariants
+
+1. No code path reaches MongoDB, Cloudinary signing or a file write without a verified Firebase token (API) or an explicit human approval (agent).
+2. No secret in Git, in a bundle, in a log, in a tool result or in a screenshot. Planted test secrets exist only in temporary directories at run time.
+3. Every list key is a stable `_id` or id. The feed never contains two posts with the same `_id`.
+4. Every subscription, listener, request and process started by a hook or an entry point is closed or aborted by its cleanup. `AbortError` is a normal outcome.
+5. Every trust boundary is parsed by Zod (21.4).
+6. Agent loops are bounded by `isStepCount(15)`; no mutating tool runs unapproved.
+7. stdout of an MCP stdio process carries only JSON-RPC. HTTP MCP binds `127.0.0.1` and rejects foreign origins with 403.
+8. Sample data is labelled (21.10). No real accusation, ban date or measured claim.
+9. Nothing in a committed file contradicts a verified fact in 9.3.
+
+### 9.7 Work breakdown structure
+
+One row is one task, one prompt and one atomic commit (rows marked "No commit" are gates). The row is committed before the task it describes. Commit messages are exact. Pure-logic rows are test-first and committed with their tests (21.8). "The standard checks" means `npm run typecheck`, `npm run lint`, `npm test` and the text checks of 9.8 that exist at that point.
+
+#### 9.7.1 Foundation
+
+| ID | Task | Files | Acceptance criteria | Commit message |
+| --- | --- | --- | --- | --- |
+| L6-T01 | Add the Lab 6 decomposition and rules | `TASK_DECOMPOSITION.md`, `project-rules.md` | Parts 9-12 and sections 21-22 exist before any source change. Parts 1-8 and sections 1-20 are unchanged. Commit lists exactly these two files. | `docs(spec): add lab6 decomposition and rules` |
+| L6-T02 | Record the approved dependency set | `TASK_DECOMPOSITION.md` | The author's answers to open items O1, O2, O3 and O5 are written into 9.3 and 9.4. No install yet. | `docs(spec): record approved lab6 dependencies` |
+| L6-T03 | Remove the Lab 3 application sources | `git rm` of `src/`, `public/`, `index.html`, `vite.config.js`, `.oxlintrc.json` | Only deletions. `docs/`, the root documents and `package*.json` are untouched. Lab 3 remains on `main`. | `chore(scaffold): remove lab3 app sources` |
+| L6-T04 | Create the workspace root and shared tooling | `package.json`, `package-lock.json`, `.gitignore`, `.env.example`, `tsconfig.base.json` | `workspaces: ["apps/*", "packages/*"]`, `engines.node >=22`, root scripts from 21.8 that run with `--workspaces --if-present`. TypeScript options from 21.4 plus `erasableSyntaxOnly`. `.env.example` has every name in 9.5 as a placeholder. `.gitignore` covers `.env*` (not `.env.example`), `*service-account*.json`, `dist`, `coverage`, `playwright-report`, `test-results`. `npm ci` works. | `chore(deps): create workspace root and shared tooling` |
+| L6-T05 | Add the ESLint flat config | `eslint.config.js` | typescript-eslint recommended plus `no-explicit-any`, `react-hooks` (`rules-of-hooks` and `exhaustive-deps` as errors), `no-console` as an error. No disable comment anywhere. `npm run lint` passes. | `chore(lint): add eslint flat config with strict rules` |
+| L6-T06 | Scaffold the web app | `apps/web/package.json`, `apps/web/tsconfig.json`, `apps/web/vite.config.ts`, `apps/web/index.html`, `apps/web/src/main.tsx`, `apps/web/src/App.tsx`, `apps/web/src/vite-env.d.ts` | `main.tsx` uses `createRoot` inside `StrictMode` and throws when `#root` is missing. `App` is a named export returning one `<main>` with one `<h1>`. `index.html` has `lang="en"`, title, description, viewport and the only `div` (`#root`). Vite proxies `/api` to `VITE_DEV_API_TARGET` or `http://localhost:3001`. Typecheck, lint and build pass. | `chore(web): scaffold react 19 app with vite and strict typescript` |
+| L6-T07 | Scaffold the API, test first | `apps/api/package.json`, `apps/api/tsconfig.json`, `apps/api/src/app.ts`, `apps/api/src/server.ts`, `apps/api/src/app.test.ts` | The test starts `createApp()` on port 0 and expects `GET /api/health` to return 200 `{ status: 'ok' }`. `server.ts` reads `PORT`. Start script runs `node --env-file-if-exists=../../.env src/server.ts`. Typecheck and lint pass. | `chore(api): scaffold express 5 api with health route` |
+| L6-T08 | Add the Vitest projects and the Playwright config | `vitest.config.ts`, `tests/e2e/playwright.config.ts`, `tests/e2e/smoke.spec.ts`, `package.json` | `npm test` runs web (jsdom) and api (node) projects. `npm run test:e2e` builds, serves with `vite preview`, and the smoke spec checks the title, exactly one `<h1>` and no console error. `webServer` env uses non-secret placeholder `VITE_*` values. | `chore(test): add vitest projects and playwright config` |
+| L6-T09 | Replace the Lab 3 README | `README.md` | English README: Lab 6 purpose, layout, commands and ports, environment names, sample-data label, known limits. No score, URL or result that was not produced in the session. | `docs(readme): replace lab3 readme with lab6 overview` |
+
+#### 9.7.2 Exercise 0.1: React 19 createRoot, TypeScript strict and auth hygiene
+
+| ID | Task | Files | Acceptance criteria | Commit message |
+| --- | --- | --- | --- | --- |
+| L6E01-T01 | Add the auth schemas, test first | `apps/web/src/types/auth.ts`, `apps/web/src/types/auth.test.ts` | `CredentialSchema` (`email`, `password` 8-128 chars) and `RegistrationSchema` (adds `username`, 3-24 chars of `[a-z0-9_]`), both `.strict()`. Types come from `z.infer`. Tests cover valid, empty, short, malformed email, extra key. | `feat(auth): add zod credential and registration schemas` |
+| L6E01-T02 | Parse the public environment, test first | `apps/web/src/lib/env.ts`, `apps/web/src/lib/env.test.ts` | `parseEnv(record)` returns a typed config; a missing required `VITE_FIREBASE_*` name throws an error that lists names, never values; `VITE_PUSHER_KEY` and `VITE_SENTRY_DSN` are optional. `readEnv()` is the only place that touches `import.meta.env`. | `feat(config): parse public env with zod` |
+| L6E01-T03 | Add the Firebase modular client | `apps/web/src/lib/firebase.ts` | `getFirebaseAuth()` initialises lazily from `readEnv()`. Imports only from `firebase/app` and `firebase/auth`. No `firebase/compat`. Typecheck passes. Live behaviour is unverified. | `feat(auth): add firebase modular client` |
+| L6E01-T04 | Add the single-subscription auth hook, test first | `apps/web/src/hooks/useAuthUser.ts`, `apps/web/src/hooks/useAuthUser.test.tsx` | The hook takes an injectable `subscribe` function. The effect has no dependency on form fields. Tests: 10 re-renders with changed unrelated props give one subscription; unmount calls the unsubscribe once; user updates flow to the returned value. | `feat(auth): add single-subscription auth state hook` |
+| L6E01-T05 | Add the accessible auth dialog | `apps/web/src/components/AuthDialog.tsx`, `apps/web/src/components/AuthDialog.module.css`, `apps/web/src/components/AuthDialog.test.tsx` | Native `<dialog>` opened with `showModal()`. One `<form onSubmit>` with `preventDefault`. Every input has a visible `<label htmlFor={id}>` with `useId()`. Zod errors in `role="alert"`. Escape closes. Tests: invalid input shows errors and never calls `onSubmit`; valid input calls it once. No `<div`, no `<center>`. Minimal CSS only. | `feat(auth): add accessible auth dialog` |
+| L6E01-T06 | Integrate auth into the shell | `apps/web/src/App.tsx`, `apps/web/src/components/SiteHeader.tsx` | Header shows Sign in or the user name and Sign out as `<button type="button">`. One `<main>`, one `<h1>`. Sign-in handlers call Firebase only through `lib/firebase.ts`. | `feat(auth): integrate auth dialog into app shell` |
+| L6E01-T07 | Add tokens, reset and layout styles | `apps/web/src/styles/tokens.css`, `apps/web/src/styles/reset.css`, `apps/web/src/styles/layout.css`, `apps/web/src/main.tsx`, `apps/web/src/components/AuthDialog.module.css` | Tokens only, no colour literal elsewhere. Mobile first, no horizontal scroll at 375px and 320px, focus rings, 44px targets, reduced motion. `main.tsx` gains import lines only. | `style(auth): add design tokens, reset and dialog styling` |
+| L6E01-T08 | Exercise 0.1 verification gate | No file changes | Standard checks pass. Text checks show no `ReactDOM.render`, `<center>`, `firebase/compat`, `alert(` or hard-coded key. The author verifies in the browser: typing in the dialog does not create network traffic or new Firebase subscriptions; the Profiler is quiet. | No commit |
+
+#### 9.7.3 Exercise 0.2: native FormData, stable keys and delta feed sync
+
+| ID | Task | Files | Acceptance criteria | Commit message |
+| --- | --- | --- | --- | --- |
+| L6E02-T01 | Add the post schema, test first | `apps/web/src/types/post.ts`, `apps/web/src/types/post.test.ts` | `PostSchema` as in 9.5 (slide 23 shape) and `type Post = z.infer<...>`. Tests: valid post, non-URL `mediaUrl`, bad datetime, missing `_id`. | `feat(feed): add post schema and type` |
+| L6E02-T02 | Add the delta merge helper, test first | `apps/web/src/lib/mergePostDelta.ts`, `apps/web/src/lib/mergePostDelta.test.ts` | New `_id` is prepended; a known `_id` returns the same array reference; input never mutated; empty list works. | `feat(feed): add post delta merge helper` |
+| L6E02-T03 | Add the FormData builder, test first | `apps/web/src/lib/buildFormData.ts`, `apps/web/src/lib/buildFormData.test.ts` | Builds a native `FormData` from a record of strings and Blobs; skips `undefined`; rejects an empty record; exposes no header or boundary option. | `feat(upload): add native formdata builder` |
+| L6E02-T04 | Add the Pusher delta hook, test first | `apps/web/src/hooks/usePusherDelta.ts`, `apps/web/src/hooks/usePusherDelta.test.tsx` | Injected Pusher factory. One client per mount. Binds `inserted` on `posts`; payload parsed by `PostSchema.safeParse`; invalid payload ignored; duplicate `_id` ignored. Cleanup calls `unbind_all`, `unsubscribe('posts')`, `disconnect` once. A missing key makes the hook a no-op. | `feat(realtime): add pusher delta hook with full teardown` |
+| L6E02-T05 | Publish post inserts from a Change Stream, test first | `apps/api/src/realtime/pusher.ts`, `apps/api/src/realtime/postsChangeStream.ts`, `apps/api/src/realtime/postsChangeStream.test.ts` | Watches `insert` only; publishes the full document on `posts` / `inserted` with `_id` as a string; closes on `stop()`; a stream error calls an injected `onError` and closes. Collection and Pusher are injected. | `feat(realtime): publish post inserts from change stream` |
+| L6E02-T06 | Add the typed fetch helper, test first | `apps/web/src/lib/api.ts`, `apps/web/src/lib/api.test.ts` | `fetchPosts({ signal, fetchImpl })` returns `Post[]`; throws on `ok === false` and on a payload that fails Zod; passes the signal; fake responses carry `ok` and `status`. | `feat(api-client): add typed fetch helper with response checks` |
+| L6E02-T07 | Add the social feed hook | `apps/web/src/hooks/useSocialFeed.ts`, `apps/web/src/hooks/useSocialFeed.test.tsx` | Loads once with an `AbortController`, then applies deltas from `usePusherDelta` with `mergePostDelta`. Abort on unmount is silent. Returns `{ posts, status }` with status `loading`, `ready` or `error`. | `feat(feed): add social feed hook combining load and delta` |
+| L6E02-T08 | Exercise 0.2 verification gate | No file changes | Standard checks pass. No `form-data`, no manual `Content-Type` on multipart, no `key={index}`. The author verifies in DevTools: after a new post only one new card appears, and unmount closes the WebSocket. | No commit |
+
+#### 9.7.4 Sprint 1: social evidence feed
+
+| ID | Task | Files | Acceptance criteria | Commit message |
+| --- | --- | --- | --- | --- |
+| L6S1-T01 | Add labelled sample feed data, test first | `apps/web/src/data/sampleFeed.ts`, `apps/web/src/data/sampleFeed.test.ts` | Frozen arrays of posts and stories with stable ids; the label "Sample data, not verified match evidence." is exported; every post passes `PostSchema`. Himass and TanVuu appear only as tags and labels (21.10). | `feat(data): add labelled sample feed data` |
+| L6S1-T02 | Add the stories strip | `apps/web/src/components/StoriesStrip.tsx`, `apps/web/src/components/StoriesStrip.module.css` | `StoryProps` interface. `<ul>` of stories keyed by id. No `<div`. | `feat(feed): add stories strip component` |
+| L6S1-T03 | Add the evidence upload form shell | `apps/web/src/components/EvidenceUploadForm.tsx`, `apps/web/src/components/EvidenceUploadForm.module.css` | Labelled caption `<textarea>` and file `<input>` with `useId()`; `<form onSubmit>` with `preventDefault`; typed props; no upload yet. | `feat(feed): add evidence upload form shell` |
+| L6S1-T04 | Add the accessible evidence post card, test first | `apps/web/src/components/EvidencePostCard.tsx`, `apps/web/src/components/EvidencePostCard.module.css`, `apps/web/src/components/EvidencePostCard.test.tsx` | `PostProps` interface. Like, Verify, Share are `<button type="button">` with `aria-pressed` that toggles and an `aria-label` naming the post. `<article>` with heading, `<time>`, image with `alt`, `width`, `height`, `loading="lazy"`. No `<div`. | `feat(feed): add accessible evidence post card` |
+| L6S1-T05 | Add the post stream | `apps/web/src/components/PostStream.tsx`, `apps/web/src/components/PostStream.module.css` | `<section aria-labelledby>` with a list keyed by `post._id`; an empty state in an `<output>`. | `feat(feed): add post stream list` |
+| L6S1-T06 | Integrate the feed view | `apps/web/src/App.tsx`, `apps/web/src/shell/resolveView.ts`, `apps/web/src/shell/resolveView.test.ts`, `apps/web/src/components/FeedPage.tsx` | `#feed` view built from header, stories, form and stream; falls back to sample data when the API is unreachable and says so; unknown hash shows the feed. `resolveView` is tested. | `feat(sprint1): integrate social evidence feed shell` |
+| L6S1-T07 | Style the feed | `apps/web/src/components/*.module.css`, `apps/web/src/styles/tokens.css` | Tokens only; no horizontal scroll at 375px and 320px; 44px targets; reduced motion; contrast at least 4.5:1 as reported by the author. | `style(feed): add feed layout and responsive styles` |
+| L6S1-T08 | Sprint 1 verification gate | No file changes | Standard checks pass. The author verifies: zero console warnings, no missing-key warning, toggle buttons announced with their state. | No commit |
+
+#### 9.7.5 Exercise 1.1: direct upload architecture
+
+| ID | Task | Files | Acceptance criteria | Commit message |
+| --- | --- | --- | --- | --- |
+| L6E11-T01 | Document the direct upload architecture | `README.md` | Section covers: why GridFS is gone (deprecated package, driver incompatibility, 255KB chunks, no CDN caching); the three steps (sign, direct upload, persist the CDN URL); what the signature binds; the one-hour Cloudinary window; the residual risk from 21.6. Matches the code contracts in 9.5. | `docs(readme): document direct media upload architecture` |
+
+#### 9.7.6 Exercise 1.2: Express 5, Mongoose 8 and Multer 2.5
+
+| ID | Task | Files | Acceptance criteria | Commit message |
+| --- | --- | --- | --- | --- |
+| L6E12-T01 | Parse the API environment, test first | `apps/api/src/lib/env.ts`, `apps/api/src/lib/env.test.ts` | `parseApiEnv(record)` returns typed config; missing required names throw an error that lists names only; `TRUST_PROXY` non-integer is ignored; the only reader of `process.env`. | `feat(config): parse api env with zod` |
+| L6E12-T02 | Add the Mongoose connection helper | `apps/api/src/lib/db.ts` | `connectDb(uri)` uses `mongoose.connect(uri)` with no deprecated flag and returns a `close` function. | `feat(db): add mongoose 8 connection helper` |
+| L6E12-T03 | Add the Post model, test first | `apps/api/src/models/Post.ts`, `apps/api/src/models/Post.test.ts` | Schema exactly as in 21.5. Test uses `validateSync` for missing fields and inspects `schema.indexes()` for `{ createdAt: -1 }`. | `feat(posts): add post model with created-at index` |
+| L6E12-T04 | Add the Firebase token guard, test first | `apps/api/src/middleware/verifyFirebaseToken.ts`, `apps/api/src/middleware/verifyFirebaseToken.test.ts` | Factory with an injected verifier. Missing header, wrong scheme, empty token and a rejecting verifier all give 401 and never call `next`. Success sets `req.user = { uid, name }`. Tokens are never logged. | `feat(auth): add firebase bearer token guard` |
+| L6E12-T05 | Add the error pipeline | `apps/api/src/middleware/errorHandler.ts`, `apps/api/src/middleware/errorHandler.test.ts`, `apps/api/src/app.ts` | Rejected async handlers reach one error middleware. `ZodError` and `MulterError` give 400; anything else gives 500 `{ error: 'Internal error' }` with no stack. CORS allows only `CLIENT_ORIGIN`. `express.json` has a small limit. | `feat(api): add async error pipeline and cors origin guard` |
+| L6E12-T06 | Add the image signature checker, test first | `apps/api/src/lib/imageSignature.ts`, `apps/api/src/lib/imageSignature.test.ts` | `detectImageType(buffer)` returns the MIME type for JPEG, PNG and WebP signatures and `null` otherwise, including short buffers and an `MZ` header. | `feat(media): add image magic byte detection` |
+| L6E12-T07 | Add the avatar route with Multer, test first | `apps/api/src/routes/avatar.ts`, `apps/api/src/routes/avatar.test.ts`, `apps/api/src/app.ts` | As in 21.5. Tests with a real multipart request: 401 first; 400 for oversize, wrong MIME, spoofed bytes, extra file; the injected uploader is never called on a 400; 200 returns `{ avatarUrl }`. The `fileFilter` is a plain function. | `feat(media): add avatar upload route with multer 2.5 guards` |
+| L6E12-T08 | Exercise 1.2 verification gate | No file changes | Standard checks pass. `npm audit --omit=dev` prints no Multer advisory. No `useNewUrlParser`, `useUnifiedTopology`, `gridfs`. | No commit |
+
+#### 9.7.7 Sprint 2: signed direct media upload
+
+| ID | Task | Files | Acceptance criteria | Commit message |
+| --- | --- | --- | --- | --- |
+| L6S2-T01 | Add the media schemas, test first | `apps/api/src/lib/mediaSchemas.ts`, `apps/api/src/lib/mediaSchemas.test.ts` | `SignRequestSchema`, `SignResponseSchema`, and `createPostSchema(cloudName)` as in 9.5. Tests: size 0, 5242881, float, bad MIME; `http:` URL, wrong host, wrong cloud segment, caption 0 and 501 characters, extra keys. | `feat(media): add upload request and response schemas` |
+| L6S2-T02 | Add the Cloudinary signing helper, test first | `apps/api/src/lib/cloudinarySign.ts`, `apps/api/src/lib/cloudinarySign.test.ts` | `signUpload` signs `folder` and `timestamp` with the API secret. The test recomputes the expected hash with `node:crypto` from the sorted parameter string (independent of the SDK), checks `expiresAt = timestamp + 3600`, and checks the secret is absent from the output. Any other signed parameter used (such as `allowed_formats`) is first verified against the Cloudinary upload reference. | `feat(media): add cloudinary upload signing helper` |
+| L6S2-T03 | Add the signing route, test first | `apps/api/src/routes/media.ts`, `apps/api/src/routes/media.test.ts`, `apps/api/src/app.ts` | `POST /api/v2/media/sign` per 9.5: 401 before validation, 400 for each invalid input, 200 shape; the response body never contains the API secret. | `feat(media): add authenticated cloudinary signing route` |
+| L6S2-T04 | Add the post routes, test first | `apps/api/src/routes/posts.ts`, `apps/api/src/routes/posts.test.ts`, `apps/api/src/app.ts` | `POST` 401, 400, 201; `authorUid` and `username` come from the token even when the body sends them; `GET` returns at most 20 newest first. No `req.body` spread. | `feat(posts): add create and list post routes` |
+| L6S2-T05 | Start the server with realtime and shutdown | `apps/api/src/server.ts`, `apps/api/src/app.ts` | Connects MongoDB, starts the posts Change Stream publisher, mounts routes, closes stream, HTTP server and database on `SIGINT` and `SIGTERM`. Typecheck passes. Live behaviour unverified. | `feat(server): start api with change stream and graceful shutdown` |
+| L6S2-T06 | Add the XHR direct upload helper, test first | `apps/web/src/lib/cloudinaryUpload.ts`, `apps/web/src/lib/cloudinaryUpload.test.ts` | Fake `XMLHttpRequest`. Sends the file and every signed field in a `FormData`; reports progress as 0 to 1; abort rejects with `AbortError`; a non-2xx status rejects; the `Content-Type` header is never set; returns the `secure_url` it validates as a string. | `feat(upload): add xhr direct upload helper with progress` |
+| L6S2-T07 | Add the media API client, test first | `apps/web/src/lib/mediaApi.ts`, `apps/web/src/lib/mediaApi.test.ts` | `requestSignature` and `createPost` send the Bearer token, check `ok`, parse the response with Zod, accept an `AbortSignal`. | `feat(upload): add signature and post api client` |
+| L6S2-T08 | Add the image upload component, test first | `apps/web/src/components/ImageUpload.tsx`, `apps/web/src/components/ImageUpload.module.css`, `apps/web/src/components/ImageUpload.test.tsx` | Labelled file input (`useId`), `accept` list, client check of 5MB and MIME before any request, a `<progress>` with an accessible label, abort on unmount, errors in `role="alert"`. | `feat(upload): add image upload with progress bar` |
+| L6S2-T09 | Integrate the signed upload into the feed | `apps/web/src/components/EvidenceUploadForm.tsx`, `apps/web/src/components/FeedPage.tsx` | Sign, upload, create post in order; each step failing shows an alert and stops; the created post is merged by `_id`; signed-out users see an explanation, not a request. | `feat(sprint2): integrate signed direct upload into evidence form` |
+| L6S2-T10 | Style the upload UI | `apps/web/src/components/ImageUpload.module.css`, `apps/web/src/components/EvidenceUploadForm.module.css`, `apps/web/src/styles/tokens.css` | Tokens only; `<progress>` styled; 44px targets; reduced motion. | `style(upload): style progress bar and upload form` |
+| L6S2-T11 | Sprint 2 verification gate | No file changes | Standard checks pass. Search of `apps/web/dist` for `api_secret` and `CLOUDINARY_API_SECRET` finds nothing. The author verifies: 401 without a token, 400 for a 6MB file and a bad MIME, a real upload, a post visible in MongoDB. | No commit |
+
+#### 9.7.8 Exercise 2.1: custom MCP server v2
+
+| ID | Task | Files | Acceptance criteria | Commit message |
+| --- | --- | --- | --- | --- |
+| L6E21-T01 | Scaffold the audit server package | `packages/mcp-audit-server/package.json`, `packages/mcp-audit-server/tsconfig.json`, `packages/mcp-audit-server/src/index.ts` | ESM package, `bin` entry, dependencies from 9.3 only, no `@modelcontextprotocol/sdk`. Typecheck passes. | `chore(mcp): scaffold audit server package` |
+| L6E21-T02 | Add the secret leak scanner, test first | `packages/mcp-audit-server/src/lib/scanEnvLeaks.ts`, `packages/mcp-audit-server/src/lib/scanEnvLeaks.test.ts` | Pure `scanText(path, text)` finds key-like assignments, AWS-style keys, PEM private key headers, `cloudinary://` URLs and `herokuapp.com`; `findUnignoredEnvFiles(files, gitignoreText)` reports `.env*` not covered by ignore rules (not `.env.example`). Findings are masked. Test inputs are assembled at run time so no secret literal sits in the test source. | `feat(mcp): add secret leak scanner` |
+| L6E21-T03 | Add the audit server with `check_env_leaks` | `packages/mcp-audit-server/src/lib/resolveInsideRoot.ts`, `packages/mcp-audit-server/src/lib/resolveInsideRoot.test.ts`, `packages/mcp-audit-server/src/server.ts`, `packages/mcp-audit-server/src/server.test.ts` | Path guard test first (inside, `..`, absolute outside). `createAuditServer({ rootDir })` registers `check_env_leaks` with `inputSchema`, `outputSchema`, `readOnlyHint: true`. In-memory client test: the tool list shows the schema; a planted leak (temporary directory) returns `isError: true` with `structuredContent` (D12); a clean directory returns clean structured output; an outside path returns `isError` text. | `feat(mcp): add audit server with env leak tool` |
+| L6E21-T04 | Add the stdio entry | `packages/mcp-audit-server/src/stdio.ts`, `packages/mcp-audit-server/src/stdio.test.ts` | Uses `serveStdio`. The test spawns the real process, sends `initialize`, and checks every stdout line is valid JSON-RPC and that the readiness banner is on stderr. No `console.log`. | `feat(mcp): add stdio entry with stderr-only logging` |
+| L6E21-T05 | Add the loopback HTTP entry | `packages/mcp-audit-server/src/http.ts`, `packages/mcp-audit-server/src/http.test.ts` | `createMcpExpressApp` plus `toNodeHandler(createMcpHandler(...))` on `127.0.0.1`. Tests on an ephemeral port: `Origin: https://evil.example` gives 403; a foreign `Host` gives 403; no `Origin` reaches the protocol handler. | `feat(mcp): add loopback http entry with origin guard` |
+| L6E21-T06 | Prove the recoverable error frames | `packages/mcp-audit-server/src/server.test.ts` | Missing directory and unreadable file return `{ isError: true, content: [{ type: 'text', text }] }`; the next call on the same connection still succeeds. Contains no stack trace. | `test(mcp): cover recoverable tool error frames` |
+| L6E21-T07 | Add package run instructions | `packages/mcp-audit-server/README.md` | How to start stdio and HTTP, the tool schemas as in 9.5, the transport guards. No unverified claim. | `docs(mcp): document audit server usage` |
+| L6E21-T08 | Exercise 2.1 verification gate | No file changes | Standard checks pass. `console.log` and `process.stdout.write` absent from the package. The author connects the Inspector or a host and lists the tool. | No commit |
+
+#### 9.7.9 Exercise 2.2: ToolLoopAgent, Playwright MCP and DevTools MCP
+
+| ID | Task | Files | Acceptance criteria | Commit message |
+| --- | --- | --- | --- | --- |
+| L6E22-T01 | Add the bounded QA agent factory, test first | `packages/mcp-audit-server/agent/qaAgent.ts`, `packages/mcp-audit-server/agent/qaAgent.test.ts` | `createQaAgent` as in 9.5. With a mock language model that always calls a read-only tool, the loop ends after 15 steps. With a model that calls `applyPatch`, the tool does not execute before approval. The mock helper name is checked in the installed `ai` package. | `feat(agent): add bounded qa agent factory` |
+| L6E22-T02 | Add the safe patch applier, test first | `packages/mcp-audit-server/agent/applyEdits.ts`, `packages/mcp-audit-server/agent/applyEdits.test.ts` | `applyEditsToText(text, { find, replace })` needs exactly one match; the path guard refuses paths outside the root, `.env*` and `node_modules`; the tool wrapper `applyPatchTool` has a Zod `inputSchema`. | `feat(agent): add safe single-match patch tool` |
+| L6E22-T03 | Add the human approval runner, test first | `packages/mcp-audit-server/agent/runQaAgent.ts`, `packages/mcp-audit-server/agent/runQaAgent.test.ts` | Implements the loop in 9.5. Tests: approve runs the tool once; deny leaves files untouched; `askUser` throwing counts as a denial; the number of approval rounds is bounded. | `feat(agent): add human approval loop runner` |
+| L6E22-T04 | Add the MCP client wiring, test first | `packages/mcp-audit-server/agent/mcpClients.ts`, `packages/mcp-audit-server/agent/mcpClients.test.ts` | Allowlisted server specs: Playwright MCP (`npx @playwright/mcp@0.0.87`), Chrome DevTools MCP (`npx chrome-devtools-mcp@1.16.0`), and the local audit server. The `@ai-sdk/mcp` API names are verified from the installed package first. Fake client factory test: only allowlisted servers start; all clients close when the run ends or fails. | `feat(agent): add allowlisted mcp client wiring` |
+| L6E22-T05 | Add the CLI entry | `packages/mcp-audit-server/agent/cli.ts` | Reads `QA_AGENT_MODEL` and the Gemini key from the environment, refuses to start when missing, builds the model with `@ai-sdk/google`, uses the terminal for approvals. Typecheck passes. Live behaviour unverified. | `feat(agent): add qa agent cli` |
+| L6E22-T06 | Conditional: add the Gemini remote MCP demo | `packages/mcp-audit-server/agent/geminiMcpDemo.ts` | Only after the user approves `@google/genai` and its v1 peer in a `docs(spec)` row (O5). Connects to the loopback HTTP server. If not approved, this row is skipped and no commit is made. | `feat(agent): add gemini remote mcp demo` |
+| L6E22-T07 | Exercise 2.2 verification gate | No file changes | Standard checks pass. The author runs a live session and supplies: the `browser_snapshot` output for the feed, the LCP and INP values from DevTools MCP, one proposed patch that was approved and one that was denied. | No commit |
+
+#### 9.7.10 Exercise 3.1: AGENTS.md and CI gates
+
+| ID | Task | Files | Acceptance criteria | Commit message |
+| --- | --- | --- | --- | --- |
+| L6E31-T01 | Add the repository rulebook | `AGENTS.md` | Stack, the pipeline commands (typecheck, lint, test, test:e2e), forbidden patterns (slide 27 list plus `server.tool`, `maxSteps`, `: any`, `<div`), PR rules, and a note that nested `AGENTS.md` files in a package win over the root one. Every command named exists in the root `package.json`. | `docs(agents): add repository agent rulebook` |
+| L6E31-T02 | Add the text and secret checks, test first | `scripts/check-text.ts`, `scripts/check-text.test.ts`, `package.json` | Implements checks C1-C8 of 9.8 over `git ls-files` plus untracked files; exits 1 and prints file, line and rule with masked values; also verifies every `npm run` command written in `AGENTS.md` exists. `npm run check:text` passes on the repository. | `feat(scripts): add text and secret check script` |
+| L6E31-T03 | Add the CI workflow | `.github/workflows/ci.yml` | Steps and order as in 22.4. `permissions: contents: read`, Node 22, npm cache. The action versions are the current majors, verified before writing. No secret, no `pull_request_target`. Unverified until the author pushes and CI runs. | `chore(ci): add github actions quality pipeline` |
+
+#### 9.7.11 Sprint 3: audit and QA agent
+
+| ID | Task | Files | Acceptance criteria | Commit message |
+| --- | --- | --- | --- | --- |
+| L6S3-T01 | Add the WCAG button scanner, test first | `packages/mcp-audit-server/src/lib/scanWcagButtons.ts`, `packages/mcp-audit-server/src/lib/scanWcagButtons.test.ts` | Uses the TypeScript compiler API to read JSX. Flags `div`, `span`, `li`, `a` without `href` with `onClick` and no button role (`clickable-non-button`), `<button>` with no text and no `aria-label` or `aria-labelledby` (`button-without-name`), and `<button>` without `type` (`button-without-type`). Reports file, line, rule. Never runs the code. | `feat(mcp): add wcag button scanner` |
+| L6S3-T02 | Add the `audit_wcag_buttons` tool | `packages/mcp-audit-server/src/server.ts`, `packages/mcp-audit-server/src/server.test.ts` | Registered with schemas as in 9.5. In-memory client tests: planted unlabelled button (temporary directory) gives `isError: true` with `violationCount >= 1` in `structuredContent`; a clean directory gives 0 and no `isError`; an outside path gives `isError` text. | `feat(mcp): add audit_wcag_buttons tool` |
+| L6S3-T03 | Prove defect detection end to end | `packages/mcp-audit-server/src/e2e.test.ts` | One temporary project with a planted fake secret and an unlabelled button; both tools report them through a real stdio connection. The planted values exist only in the temporary directory. | `test(mcp): detect planted secret and unlabelled button over stdio` |
+| L6S3-T04 | Add the feed accessibility snapshot spec | `tests/e2e/feed.a11y.spec.ts`, `tests/e2e/playwright.config.ts` | API routes are mocked with `page.route`. The spec checks the `main` landmark through `toMatchAriaSnapshot`, that every Like, Verify and Share button has an accessible name and `aria-pressed`, and that no `div` has `role="button"`. Realtime stays off (no Pusher key). | `test(e2e): add feed accessibility snapshot spec` |
+| L6S3-T05 | Add the local verify script | `package.json` | `npm run verify` runs typecheck, lint, check:text and test in order and stops at the first failure. | `chore(scripts): add local verify script` |
+| L6S3-T06 | Sprint 3 verification gate | No file changes | `npm run verify` and `npm run test:e2e` pass. The author runs a Playwright MCP snapshot audit against the live feed and supplies the output. | No commit |
+
+#### 9.7.12 Exercise 3.2: 2026 hiring skills
+
+| ID | Task | Files | Acceptance criteria | Commit message |
+| --- | --- | --- | --- | --- |
+| L6E32-T01 | Map hiring skills to repository evidence | `README.md` | A table of the six differentiators on slide 16, each linked to the files that show it. Figures are quoted only as "from the Lab 6 slides" and are not extended. No market claim is added. | `docs(readme): map 2026 hiring skills to repository evidence` |
+
+#### 9.7.13 Defense, audit and archive
+
+| ID | Task | Files | Acceptance criteria | Commit message |
+| --- | --- | --- | --- | --- |
+| L6D-T01 | Record real AI defects (repeat per batch, conditional) | `AI_FAILURE_AUDIT.md` | Only defects that happened, in the format of 21.11. Skip the row when nothing happened. | `docs(audit): record <topic> ai failure` |
+| L6D-T02 | Archive in-class evidence and prompt log | `docs/evidence/Ex_Lab6/*.png`, `docs/prompt_logs/Ex_Lab6.txt` | Author-supplied files only; secret scan clean; no token visible in a screenshot. | `docs(evidence): archive lab6 exercise screenshots and prompt log` |
+| L6D-T03 | In-class final audit | No file changes | Build, `npm run verify`, `npm run test:e2e`, the secret scan and `git status` are clean. `git log --oneline` matches this table. The author rehearses the four challenges on slide 28 (A: Multer, B: delta dedup, C: MCP contract, D: 90-second review) and the three defense phases. | No commit |
+
+### 9.8 Verification gate and text checks
+
+Run before every commit, from the repository root. If an item fails, do not commit; report it.
+
+1. `npm run typecheck`
+2. `npm run lint`
+3. `npm test` (once test files exist)
+4. The text checks below. Until L6E31-T02 exists, run them with `git grep`; after that `npm run check:text` runs all eight. Each must print nothing.
+5. `git show --stat HEAD` after the commit. It lists only the files the row names.
+
+`git grep` forms (they work in PowerShell and Git Bash; `--untracked` includes new files):
+
+```sh
+# C1 no div in components
+git grep -nE '<div' --untracked -- 'apps/web/src/*.tsx'
+# C2 no insecure URL (localhost and 127.0.0.1 are allowed)
+git grep -nE 'http://' --untracked -- 'apps/*/src/*' 'packages/*/src/*' 'tests/*' '.github/*' | grep -vE 'http://(localhost|127\.0\.0\.1)'
+# C3 legacy and forbidden APIs
+git grep -nE "ReactDOM\.render|gridfs|multer-gridfs|from 'form-data'|herokuapp\.com|server\.tool\(|SSEServerTransport|maxSteps|accessibility\.snapshot|isLoopFinished|window\.(alert|confirm|prompt)|\balert\(|dangerouslySetInnerHTML|innerHTML|React\.FC|import \* as React|@modelcontextprotocol/sdk|firebase/compat|useNewUrlParser|useUnifiedTopology" --untracked -- 'apps/*/src/*' 'packages/*/src/*' 'packages/*/agent/*'
+# C4 no any and no ts-ignore
+git grep -nE ': any\b|as any\b|<any>|@ts-ignore' --untracked -- '*.ts' '*.tsx'
+# C5 no hard-coded colour outside tokens.css
+git grep -nE '#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(' --untracked -- 'apps/web/src/*.css' ':!apps/web/src/styles/tokens.css'
+# C6 no console.log or stdout writes in committed source (tests may print)
+git grep -nE 'console\.log|process\.stdout\.write' --untracked -- 'apps/*/src/*.ts' 'apps/*/src/*.tsx' 'packages/*/src/*.ts' ':!*.test.ts' ':!*.test.tsx'
+# C7 secrets: key shapes, private keys, tracked env files
+git ls-files | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example$'
+git ls-files | grep -iE 'service-account.*\.json$|\.pem$'
+git grep -nE 'AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|cloudinary://[^ ]+:[^ ]+@|AIza[0-9A-Za-z_-]{35}|sk_live_[0-9a-zA-Z]{16,}'
+# C8 index keys
+git grep -nE 'key=\{(i|idx|index)\}' --untracked -- 'apps/web/src/*.tsx'
+```
+
+`scripts/check-text.ts` (L6E31-T02) is the single implementation of these rules and replaces the commands above. If a command changes, this block is updated in a `docs(spec)` row first.
+
+**Author's browser and service checks.** The AI never reports a result for these:
+
+- Serve through Vite (5173) or `vite preview` (4173); never `file://`.
+- DevTools: the Network panel shows one WebSocket for the feed and no request while typing in the auth dialog; the Console has no warning; the Elements panel shows that the only `div` is `#root`; the Accessibility tree names every button.
+- React DevTools Profiler: one new post re-renders one new card.
+- Firebase sign-in and registration with email and password (the provider must be enabled in the Firebase console), MongoDB Change Streams on a replica set, Pusher delivery, a real Cloudinary upload, Gemini calls, Playwright MCP and Chrome DevTools MCP sessions, Sentry, deployment, Lighthouse and GitHub Actions results.
+
+### 9.9 Open items for the user
+
+| ID | Question | Default if the user does not answer |
+| --- | --- | --- |
+| O1 | Approve the package list in 9.3 (all rows except the conditional one)? | No install until approved (L6-T02). |
+| O2 | ESLint (slide 15) or oxlint (Lab 5)? Pin `typescript ~6.0.3`? | ESLint with TypeScript 6.0.3. |
+| O3 | Two MCP packages (`mcp-audit-server` for Sprint 3, `mcp-dev-agent` for HW2) or one package with five tools? | Two packages (D8). |
+| O4 | Email and password sign-in needs the provider enabled in the Firebase console. Is it enabled, or should Google sign-in be used as in Lab 5? | Email and password per Exercise 0.1 (credential and registration payloads). |
+| O5 | Add `@google/genai` and the v1 `@modelcontextprotocol/sdk` peer for the Exercise 2.2 Gemini demo? | No (row L6E22-T06 skipped). |
+| O6 | Include the four Bonus homeworks and the capstone (slides 36-44)? | Out of scope. |
+| O7 | Gemini model id for `QA_AGENT_MODEL`, and the exact env var name your Google key uses. | Read from the environment; no default id. |
+| O8 | Deployment hosts for the web app and the API, and the Sentry DSN. | Author-run, unverified until supplied. |
+
+### 9.10 Rubric self-check (slide 33)
+
+| Block (25 points each) | Where it is satisfied |
+| --- | --- |
+| Media social architecture and type safety | L6-T06, L6E01-*, L6E02-*, L6S1-*, 21.4, 21.7 |
+| Signed media upload and backend security | L6E12-*, L6S2-*, 21.5, 21.6 |
+| Custom AI agent for web developers | L6E21-*, L6E22-*, L6S3-*, Part 11, 21.9 |
+| Career readiness, CI/CD and audit (the audit is 15% of the lab grade) | L6E31-*, Part 12, L6D-*, 21.11 |
+| Minus 20 points for a committed secret, a Heroku URL, a GridFS import or an unguarded mutating agent tool | Text checks C3 and C7, 21.9, 21.10 |
+
+## Part 10. Lab 6 Homework 1: #JusticeForHimassTanVuu Media Social Platform
+
+### 10.1 Scope and continuity
+
+This Part covers Homework 1 in `Lab 6 Web.pdf` (slide 19, code contract on slide 30, 20% weight). It extends the Sprint 1 feed and the Sprint 2 signed upload. It adds no package. Rules: sections 21 and 22.1, 22.2. Slide 30 shows `cloudinarySign.ts` at `POST /sign-cloudinary` and `EvidencePostCard.tsx`; here they are `POST /api/v2/media/sign` (9.5) and `apps/web/src/components/EvidencePostCard.tsx`.
+
+### 10.2 Contracts
+
+- Feed actions (`apps/web/src/types/feedActions.ts`, types only): `LOADED { posts }`, `DELTA { post }`, `OPTIMISTIC_ADD { pending }`, `CONFIRM { pendingId, post }`, `ROLLBACK { pendingId }`. `FeedState` is `{ posts: ReadonlyArray<FeedPost> }` where `FeedPost` is `Post` or `Post & { pending: true }`.
+- `feedReducer(state, action)` is pure and immutable. `LOADED` replaces the list. `DELTA` prepends unless the `_id` exists. `OPTIMISTIC_ADD` prepends the pending post. `CONFIRM` removes the pending post and inserts `post` when its `_id` is absent. `ROLLBACK` removes the pending post. An unknown action is a compile error (exhaustive `never` check).
+- `submitEvidencePost({ file, caption, token, dispatch, deps, signal })` orchestrates: dispatch `OPTIMISTIC_ADD` with `pending-<uuid>`; request a signature; upload with progress callbacks; create the post; dispatch `CONFIRM`. Any failure or abort after the optimistic add dispatches `ROLLBACK` and rethrows (abort is not an error for the UI). `deps` injects the three network functions.
+- `StoriesCarousel({ stories })`: `<section aria-roledescription="carousel" aria-labelledby>`; the list has an `id`; previous and next buttons carry `aria-controls` and scroll the list by one story; Left and Right arrow keys on the list do the same; CSS `scroll-snap-type: x mandatory`.
+
+### 10.3 Invariants
+
+1. `_id` keys; no duplicate `_id` in the list after any sequence of `DELTA` and `CONFIRM`, in either arrival order.
+2. A failed or aborted upload leaves no pending post in the list.
+3. No unauthenticated call creates data; the submit control explains why it is unavailable instead of failing silently.
+4. No `<div` in any component, no `any`, no GridFS, no `*.herokuapp.com`, no committed secret.
+5. The progress value is the real `XMLHttpRequest` upload progress, not a timer.
+
+### 10.4 Work breakdown structure
+
+| ID | Task | Files | Acceptance criteria | Commit message |
+| --- | --- | --- | --- | --- |
+| L6H1-T01 | Add the feed action contract | `apps/web/src/types/feedActions.ts` | Types exactly as in 10.2. No logic. | `docs(hw1): add feed action contract` |
+| L6H1-T02 | Add the optimistic feed reducer, test first | `apps/web/src/lib/feedReducer.ts`, `apps/web/src/lib/feedReducer.test.ts` | Tests: every action; `DELTA` before `CONFIRM` and `CONFIRM` before `DELTA` both give one copy; `ROLLBACK`; immutability; same state reference when nothing changes. | `feat(feed): add optimistic feed reducer` |
+| L6H1-T03 | Drive the feed hook with the reducer | `apps/web/src/hooks/useSocialFeed.ts`, `apps/web/src/hooks/usePusherDelta.ts`, `apps/web/src/hooks/useSocialFeed.test.tsx`, `apps/web/src/hooks/usePusherDelta.test.tsx` | `useSocialFeed` uses `useReducer(feedReducer)` and exposes `dispatch`; `usePusherDelta` takes an `onInsert(post)` callback instead of owning the list. All earlier tests still pass. | `feat(feed): drive social feed hook with the feed reducer` |
+| L6H1-T04 | Add the accessible stories carousel, test first | `apps/web/src/components/StoriesCarousel.tsx`, `apps/web/src/components/StoriesCarousel.module.css`, `apps/web/src/components/StoriesCarousel.test.tsx` | As in 10.2; keyboard arrows and buttons scroll one story (fake `scrollBy`); no `<div`. | `feat(feed): add accessible stories carousel` |
+| L6H1-T05 | Add optimistic post submission, test first | `apps/web/src/lib/submitEvidencePost.ts`, `apps/web/src/lib/submitEvidencePost.test.ts` | Tests with fake deps: success dispatches `OPTIMISTIC_ADD` then `CONFIRM`; a signing failure, an upload failure and an API 401 each dispatch `ROLLBACK`; abort dispatches `ROLLBACK` and does not throw to the UI; progress callbacks forwarded. | `feat(upload): add optimistic evidence post submission` |
+| L6H1-T06 | Integrate the carousel and optimistic posting | `apps/web/src/components/FeedPage.tsx`, `apps/web/src/components/EvidenceUploadForm.tsx` | Carousel replaces the plain strip in the page; the form calls `submitEvidencePost`; the pending card shows `aria-busy="true"` and the `<progress>`; the submit control uses `aria-disabled` and a handler guard during an upload. | `feat(hw1): integrate carousel and optimistic evidence posting` |
+| L6H1-T07 | Add backend acceptance tests for HW1 | `apps/api/src/hw1.acceptance.test.ts` | With fake dependencies: every mutating route (`media/sign`, `posts`, `users/me/avatar`) returns 401 with no token and does no work; oversize and bad-MIME sign requests return 400; the signing response contains no secret; the posts index and timestamps exist. | `test(api): add homework 1 acceptance tests` |
+| L6H1-T08 | Add the HW1 end-to-end flows | `tests/e2e/hw1.spec.ts` | Network mocked with `page.route`. Checks: the feed renders sample posts; Like toggles `aria-pressed`; the carousel buttons move focus-safe; an upload shows the pending card, the progress element, then a confirmed card; a failed upload removes the pending card and shows an alert. | `test(e2e): add homework 1 flows` |
+| L6H1-T09 | Style the HW1 additions | `apps/web/src/components/StoriesCarousel.module.css`, `apps/web/src/components/EvidencePostCard.module.css`, `apps/web/src/components/ImageUpload.module.css`, `apps/web/src/styles/tokens.css` | Tokens only; snap scrolling; 44px targets; reduced motion; no horizontal scroll at 375px and 320px. | `style(hw1): style carousel, pending card and progress` |
+| L6H1-T10 | Document HW1 | `README.md` | Feature list, architecture, the sign and upload and persist sequence, reducer rules, sample-data label, known limits (direct upload bytes are not inspected by the API), the unverified live checks. | `docs(readme): document homework 1 media social platform` |
+| L6H1-T11 | Record real HW1 AI defects (conditional) | `AI_FAILURE_AUDIT.md` | Only defects that happened. Skip the row if none. | `docs(audit): record homework 1 ai failures` |
+| L6H1-T12 | Archive HW1 evidence and prompt log | `docs/evidence/L6HW1_MediaSocial/*.png`, `docs/prompt_logs/L6HW1_MediaSocial.txt` | Author-supplied files only; secret scan clean; no token in any screenshot. | `docs(evidence): archive lab6 homework 1 screenshots and prompt log` |
+| L6H1-T13 | HW1 verification gate | No file changes | `npm run verify` and `npm run test:e2e` pass. Text checks clean. The author verifies the live upload, one WebSocket, the Profiler, Lighthouse accessibility and 375px. | No commit |
+
+### 10.5 Verification gate
+
+Run `npm run verify` and `npm run test:e2e`, then the secret scan (C7). The author verifies in the browser: carousel keyboard use, the 401 on a request without a token (Network panel), a 6MB file refused before any request, real progress during a real upload, no console warning, one WebSocket. These stay unverified until the author supplies them.
+
+## Part 11. Lab 6 Homework 2: Custom Web-Dev MCP Server and QA Agent
+
+### 11.1 Scope and continuity
+
+This Part covers Homework 2 (slide 20, code contract on slide 31, 20% weight). It builds `packages/mcp-dev-agent` (decision D8) and reuses the Exercise 2.2 agent and the Exercise 2.1 scanner. It adds the packages `playwright` and `diff` (9.3). Rules: sections 21.9 and 22.1, 22.3. The slide 31 snippet uses `page.accessibility.snapshot()`, which no longer exists (D3), and `ToolLoopAgent` is built as in Exercise 2.2.
+
+### 11.2 Contracts
+
+- `scan_env_secrets` (`readOnlyHint: true`). Input `{ dir: string, includeEnvFiles?: boolean }`. Output `{ findingCount: number, findings: Array<{ file, line, rule, maskedValue }>, unignoredEnvFiles: string[] }`. Detection: regular expressions as in L6E21-T02 plus an AST layer (TypeScript compiler API) that flags string literals assigned to identifiers or properties whose name matches `key`, `secret`, `token` or `password` (case-insensitive) when the value is at least 16 characters and not a placeholder (`your-`, `example`, `changeme`, `<...>`).
+- `audit_wcag_route` (`readOnlyHint: true`). Input `{ url: string, timeoutMs?: integer 1000-30000, default 10000 }`. Output `{ url, violationCount, violations: Array<{ rule, role, name?, message }> }`. Rules: `button-without-name`, `link-without-name`, `image-without-name`, `heading-level-skip`, `multiple-h1`. URL policy: `http://127.0.0.1:<port>/...`, `http://localhost:<port>/...`, or an `https:` origin listed in `AUDIT_ALLOWED_ORIGINS`; anything else is `isError`.
+- `propose_a11y_patch` (`readOnlyHint: false`, `destructiveHint: false`). Input `{ path: string, find: string, replace: string, reason: string 1-200 }`. Output `{ applied: boolean, path: string, diff: string }`. Behaviour in 22.3: build the unified diff, ask the human through elicitation, write only on accept, refuse paths outside the root, `.env*` and `node_modules`, and fail closed when the client cannot elicit.
+- The D12 result convention applies to the two read-only tools.
+- Agent: `createDevAgent({ model, tools })` returns a `ToolLoopAgent` with `stopWhen: isStepCount(15)` and `toolApproval: { propose_a11y_patch: 'user-approval' }`, run by the same approval loop as `runQaAgent`.
+
+### 11.3 Invariants
+
+1. No file changes without a human decision, enforced at the agent and at the server.
+2. The browser is always closed, also on error and timeout.
+3. stdout carries only JSON-RPC; HTTP binds `127.0.0.1` and rejects foreign origins with 403.
+4. No full secret appears in any result, log or test snapshot. No planted secret is committed.
+5. The tool schemas in `tools/list` equal the contracts in 11.2.
+
+### 11.4 Work breakdown structure
+
+| ID | Task | Files | Acceptance criteria | Commit message |
+| --- | --- | --- | --- | --- |
+| L6H2-T01 | Scaffold the dev agent package | `packages/mcp-dev-agent/package.json`, `packages/mcp-dev-agent/tsconfig.json`, `packages/mcp-dev-agent/src/index.ts` | ESM, dependencies from 9.3 only, depends on `mcp-audit-server` for the shared scanner and agent runner. Typecheck passes. | `chore(mcp): scaffold dev agent package` |
+| L6H2-T02 | Add the tool schemas, test first | `packages/mcp-dev-agent/src/schemas.ts`, `packages/mcp-dev-agent/src/schemas.test.ts` | Zod input and output schemas exactly as in 11.2; tests for valid input, bounds (`timeoutMs`, `reason`), extra keys. | `feat(mcp): add dev agent tool schemas` |
+| L6H2-T03 | Add the AST secret scanner, test first | `packages/mcp-dev-agent/src/lib/scanEnvSecrets.ts`, `packages/mcp-dev-agent/src/lib/scanEnvSecrets.test.ts` | Reuses `scanText`; adds the AST rule; ignores placeholders; masks values; planted values built at run time. | `feat(mcp): add ast and regex secret scanner` |
+| L6H2-T04 | Add the ARIA snapshot parser, test first | `packages/mcp-dev-agent/src/lib/parseAriaSnapshot.ts`, `packages/mcp-dev-agent/src/lib/parseAriaSnapshot.test.ts` | Parses the YAML text of `ariaSnapshot()` into nodes with role, name and heading level; produces the five rules in 11.2. The sample strings in the tests come from one real snapshot printed with the installed Playwright. | `feat(mcp): add aria snapshot violation parser` |
+| L6H2-T05 | Add the audit URL policy, test first | `packages/mcp-dev-agent/src/lib/auditUrlPolicy.ts`, `packages/mcp-dev-agent/src/lib/auditUrlPolicy.test.ts` | Allows loopback `http`, rejects other `http`, rejects `file:`, `javascript:`, credentials in the URL, and unlisted `https` origins; the allowlist comes from an injected string. | `feat(mcp): add audit url allowlist policy` |
+| L6H2-T06 | Add the unified diff builder, test first | `packages/mcp-dev-agent/src/lib/buildUnifiedDiff.ts`, `packages/mcp-dev-agent/src/lib/buildUnifiedDiff.test.ts` | Builds a diff for a single exact match; zero or several matches throw; line endings preserved. | `feat(mcp): add unified diff builder` |
+| L6H2-T07 | Add the dev agent server with the two read-only tools | `packages/mcp-dev-agent/src/server.ts`, `packages/mcp-dev-agent/src/server.test.ts` | `scan_env_secrets` and `audit_wcag_route` registered with schemas and `readOnlyHint: true`. `audit_wcag_route` takes an injected `launchBrowser` and closes it in `finally`; fake-browser tests cover violation, clean, disallowed URL, navigation timeout. | `feat(mcp): add scan_env_secrets and audit_wcag_route tools` |
+| L6H2-T08 | Add the mutating patch tool with elicitation | `packages/mcp-dev-agent/src/server.ts`, `packages/mcp-dev-agent/src/server.test.ts` | `propose_a11y_patch` per 22.3. The elicitation API shape is verified from the installed `@modelcontextprotocol/server` types first. In-memory client tests: decline writes nothing; a client without elicitation gets `isError` and no write; accept writes once; path escapes and `.env` are refused. | `feat(mcp): add propose_a11y_patch with elicitation guard` |
+| L6H2-T09 | Add the stdio and loopback HTTP entries | `packages/mcp-dev-agent/src/stdio.ts`, `packages/mcp-dev-agent/src/http.ts`, `packages/mcp-dev-agent/src/transports.test.ts` | Same guarantees and tests as L6E21-T04 and T05 (stdout JSON-RPC only; 403 for a foreign origin and host). | `feat(mcp): add stdio and loopback http entries for dev agent` |
+| L6H2-T10 | Add the bounded dev agent | `packages/mcp-dev-agent/agent/devAgent.ts`, `packages/mcp-dev-agent/agent/devAgent.test.ts`, `packages/mcp-dev-agent/agent/cli.ts` | `createDevAgent` per 11.2; with a mock model the loop stops at 15 steps and `propose_a11y_patch` does not run before approval; the CLI refuses to start without the model id and key. | `feat(agent): add bounded dev agent with approval gate` |
+| L6H2-T11 | Add the real-browser route audit | `tests/e2e/audit-route.spec.ts` | Starts a tiny local HTTP fixture page with an unlabelled button and a skipped heading level, calls the real tool through an in-memory client, expects violations, then expects zero on a clean page. | `test(e2e): audit a local route with real playwright` |
+| L6H2-T12 | Update the repository rulebook | `AGENTS.md` | Lists the five tools, their permissions, the approval rule and the forbidden patterns; `check-text` still passes. | `docs(agents): document dev agent tools and permissions` |
+| L6H2-T13 | Document HW2 | `packages/mcp-dev-agent/README.md`, `README.md` | Tool table with permissions, the consent flow, transport guards, how to run, the unverified live checks. | `docs(readme): document homework 2 dev agent` |
+| L6H2-T14 | Record real HW2 AI defects (conditional) | `AI_FAILURE_AUDIT.md` | Only defects that happened. | `docs(audit): record homework 2 ai failures` |
+| L6H2-T15 | Archive HW2 evidence and prompt log | `docs/evidence/L6HW2_DevMcpAgent/*.png`, `docs/prompt_logs/L6HW2_DevMcpAgent.txt` | Author-supplied files only; secret scan clean. | `docs(evidence): archive lab6 homework 2 screenshots and prompt log` |
+| L6H2-T16 | HW2 verification gate | No file changes | `npm run verify` and `npm run test:e2e` pass; `console.log` absent from MCP packages. The author supplies a live agent session with one approved and one denied patch. | No commit |
+
+### 11.5 Verification gate
+
+Run `npm run verify`, `npm run test:e2e` and the secret scan. The author verifies in a live session: the five tools appear in a host, a read call works, a patch request shows the exact diff and does nothing when denied, the HTTP entry answers 403 to a foreign `Origin`, and the loop stops at the step limit. These stay unverified until supplied.
+
+## Part 12. Lab 6 Homework 3: Man Dan FC Streak Tracker, CI/CD and Observability
+
+### 12.1 Scope and continuity
+
+This Part covers Homework 3 (slide 21, code contract on slide 32, 20% weight). It adds a streak dashboard view, a matches API, Sentry, and the portfolio documents. The CI file already exists (L6E31-T03). It adds no package beyond 9.3. Rules: sections 21 and 22.1, 22.4. All Man Dan FC data is synthetic and labelled (21.10). Slide 32 uses an invented API domain in `tracePropagationTargets`; here it is the configured API origin (D18).
+
+### 12.2 Contracts
+
+- `MatchResult` (Zod, web and api each define it): `{ _id: string, matchday: integer >= 1, opponent: string 1-60, result: 'W' | 'D' | 'L', goalsFor: integer >= 0, goalsAgainst: integer >= 0, playedAt: ISO datetime }`, refined so that `W` means `goalsFor > goalsAgainst`, `D` means equal and `L` means fewer. `StandingRow` is `{ team: string, played: integer, points: integer, position: integer >= 1 }`. `StandingsSnapshot` is `{ matchday: integer, rows: StandingRow[] }` with unique positions.
+- `computeLosingStreak(matches)`: sorts a copy by `matchday` descending and counts consecutive `L` from the first element; `W` or `D` stops the count; an empty array gives 0. Input is never mutated.
+- `getBottomStatus(snapshot, team)`: `{ position, fromBottom, isSecondFromBottom }` where `fromBottom = rows.length - position + 1`. Unknown team throws.
+- `positionDelta(previous, current, team)`: `previousPosition - currentPosition` (positive means the team moved up); a team missing from either snapshot throws.
+- API: `Match` model fields as `MatchResult` without `_id`, `timestamps: true`, index `{ matchday: -1 }`, unique `matchday`. `GET /api/v2/matches`, `POST /api/v2/matches` as in 9.5. The Change Stream publishes inserts on channel `matchday`, event `result-recorded`.
+- Observability: `shouldInitSentry(env)` is true only for a valid `https:` DSN. `initObservability({ env, sentry, apiOrigin })` calls `sentry.init` with `dsn`, `integrations: [sentry.browserTracingIntegration()]`, `tracesSampleRate` from `VITE_SENTRY_TRACES_SAMPLE_RATE` (default `0.1`) and `tracePropagationTargets: [apiOrigin]`. `trackCoreWebVitals({ name, value })` forwards to `sentry.setMeasurement`. Sentry API names and behaviour are verified from the installed `@sentry/react` types first.
+
+### 12.3 Invariants
+
+1. Streak edge cases are tested: empty list, one loss, a draw that ends the streak, a win that ends it, a streak equal to the whole season, unsorted input.
+2. The counter is announced politely (`aria-live="polite"`) and never by colour alone; "second from bottom" is a text badge.
+3. Without a DSN nothing is sent and nothing throws.
+4. No token, DSN auth token or secret in Git. The DSN is public configuration.
+5. The CI file passes the secret scan and uses no secret.
+
+### 12.4 Work breakdown structure
+
+| ID | Task | Files | Acceptance criteria | Commit message |
+| --- | --- | --- | --- | --- |
+| L6H3-T01 | Add the streak contracts, test first | `apps/web/src/types/streak.ts`, `apps/web/src/types/streak.test.ts` | Zod schemas and inferred types as in 12.2; tests include the result and score refinement and duplicate positions. | `feat(streak): add match and standings schemas` |
+| L6H3-T02 | Add the losing streak counter, test first | `apps/web/src/lib/losingStreak.ts`, `apps/web/src/lib/losingStreak.test.ts` | Semantics and edge cases in 12.2 and 12.3. | `feat(streak): add losing streak counter` |
+| L6H3-T03 | Add the standings helpers, test first | `apps/web/src/lib/standings.ts`, `apps/web/src/lib/standings.test.ts` | `getBottomStatus` and `positionDelta` as in 12.2; ties on points keep the given positions; unknown team throws. | `feat(streak): add bottom status and position delta` |
+| L6H3-T04 | Add the labelled sample season, test first | `apps/web/src/data/sampleSeason.ts`, `apps/web/src/data/sampleSeason.test.ts` | Frozen synthetic matches, two standings snapshots and fan reactions with generic opponent names; the label "Sample data, not real match results." is exported; every record passes its schema. | `feat(data): add labelled sample season for streak tracker` |
+| L6H3-T05 | Add the Match model and routes, test first | `apps/api/src/models/Match.ts`, `apps/api/src/routes/matches.ts`, `apps/api/src/routes/matches.test.ts`, `apps/api/src/app.ts` | Per 12.2: 401, 400, 201 on `POST`; `GET` newest matchday first; duplicate matchday gives 400 or 409 as tested; no `req.body` spread. | `feat(matches): add match model and routes` |
+| L6H3-T06 | Generalise the Change Stream publisher | `apps/api/src/realtime/collectionChangeStream.ts`, `apps/api/src/realtime/collectionChangeStream.test.ts`, `apps/api/src/realtime/postsChangeStream.ts`, `apps/api/src/server.ts` | One publisher takes collection, channel and event; posts keep their behaviour; matches publish `matchday` / `result-recorded`; earlier tests pass. | `feat(realtime): generalise change stream publisher for matches` |
+| L6H3-T07 | Generalise the Pusher delta hook | `apps/web/src/hooks/usePusherDelta.ts`, `apps/web/src/hooks/usePusherDelta.test.tsx` | The hook takes channel, event and a Zod schema; teardown unchanged; the posts feed still passes its tests. | `feat(realtime): generalise pusher delta hook over channel and schema` |
+| L6H3-T08 | Add the matchday data hook | `apps/web/src/hooks/useMatchday.ts`, `apps/web/src/hooks/useMatchday.test.tsx` | Loads matches with an `AbortController` through the typed fetch helper, merges `result-recorded` deltas without duplicates, falls back to the sample season with a visible notice. | `feat(streak): add matchday data hook` |
+| L6H3-T09 | Add the streak components | `apps/web/src/components/StreakCounter.tsx`, `apps/web/src/components/StandingsDelta.tsx`, `apps/web/src/components/StreakCounter.test.tsx`, `apps/web/src/components/StandingsDelta.test.tsx` | `<output aria-live="polite">` for the counter; a `<table>` with `<caption>` and a text badge for second from bottom; fan reactions reuse `StoriesStrip`; no `<div`. | `feat(streak): add streak counter and standings components` |
+| L6H3-T10 | Integrate the streak view | `apps/web/src/App.tsx`, `apps/web/src/shell/resolveView.ts`, `apps/web/src/shell/resolveView.test.ts`, `apps/web/src/components/StreakPage.tsx` | `#streak` view; header link; labelled sample notice; `resolveView` tests updated. | `feat(hw3): integrate man dan fc streak dashboard` |
+| L6H3-T11 | Style the streak dashboard | `apps/web/src/components/StreakCounter.module.css`, `apps/web/src/components/StandingsDelta.module.css`, `apps/web/src/styles/tokens.css` | Tokens only; 44px targets; reduced motion; no horizontal scroll at 375px and 320px; contrast reported by the author. | `style(hw3): style streak counter and standings` |
+| L6H3-T12 | Add Sentry and Core Web Vitals reporting, test first | `apps/web/src/lib/observability.ts`, `apps/web/src/lib/observability.test.ts`, `apps/web/src/lib/env.ts`, `apps/web/src/lib/env.test.ts`, `apps/web/src/main.tsx`, `.env.example` | Per 12.2 with a fake Sentry object: no DSN means no `init`; a valid DSN calls `init` once with the integration and the API origin target; `trackCoreWebVitals` maps name and value. `VITE_SENTRY_TRACES_SAMPLE_RATE` added as an optional name. | `feat(observability): add sentry tracing and web vitals reporting` |
+| L6H3-T13 | Add the streak edge end-to-end spec | `tests/e2e/streak.spec.ts` | Mocked matches API. Streak 0, 1, 3 and a draw-broken streak give the expected counter text; the second-from-bottom badge appears and disappears with the data; an ARIA snapshot of the main landmark is stable. | `test(e2e): add streak edge case flows` |
+| L6H3-T14 | Write the portfolio README | `README.md`, `.env.example` | Architecture diagram in text, setup, environment names with placeholders, deployment steps without a platform name, the verification checklist, known limits. The live URL, Lighthouse score and CI badge are added only after the author supplies them. | `docs(readme): add portfolio architecture and deployment guide` |
+| L6H3-T15 | Complete the AI failure audit | `AI_FAILURE_AUDIT.md` | The Lab 6 section holds every real defect from the lab and the homeworks in the format of 21.11. If fewer than three real defects exist, stop and report what testing is missing. | `docs(audit): complete lab6 ai failure audit` |
+| L6H3-T16 | Archive HW3 evidence and prompt log | `docs/evidence/L6HW3_ManDanStreak/*.png`, `docs/prompt_logs/L6HW3_ManDanStreak.txt` | Author-supplied files only; secret scan clean; no token or DSN auth value visible. | `docs(evidence): archive lab6 homework 3 screenshots and prompt log` |
+| L6H3-T17 | HW3 verification and deploy gate | No file changes | `npm run verify`, `npm run test:e2e` and the secret scan pass. The author supplies: the live URL, Lighthouse Accessibility of at least 95, a Sentry event with a web vital, and the first green CI run. | No commit |
+
+### 12.5 Verification gate
+
+Run `npm run verify`, `npm run test:e2e` and the secret scan (C7). The author deploys and verifies: the deployed URLs, sign-in on the deployed domain, one WebSocket, Lighthouse Accessibility at or above 95, Sentry receiving an error and a web vital, the CI run on a pull request, and a 401 for a request with no token. None of these is reported by the AI unless the author supplies the result.
