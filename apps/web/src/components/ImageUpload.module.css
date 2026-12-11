@@ -1,0 +1,18 @@
+.field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.progress {
+  inline-size: 100%;
+}
+
+.done {
+  color: var(--color-text-muted);
+}
+
+.error {
+  color: var(--color-error);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
