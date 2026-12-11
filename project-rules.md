@@ -258,6 +258,7 @@ This section applies to Part 9 of `TASK_DECOMPOSITION.md` (Exercises 0.1 to 3.2 
 - `typescript` is pinned to `~6.0.3` because `typescript-eslint` 8.75 declares `typescript <6.1.0`. Do not upgrade to TypeScript 7 until the lint stack supports it.
 - `mongoose` stays on the 8.x line (the PDF and rubric say Mongoose 8; 9.x exists). `multer` is `^2.5.0` (21.5). `ai` is `^7` (21.9).
 - Versions in 9.3 were verified on 2026-12-11 against the npm registry and official documentation. A later session re-checks a version or API name against the installed package's types or docs before relying on a slide or on memory.
+- A change to `package-lock.json` is staged in the same commit as the `package.json` that causes it, even when the WBS row lists only the `package.json`. Each workspace installs all of its approved packages in the row that scaffolds it, so later rows never edit its `package.json`.
 - `npx` calls in committed scripts or configuration pin an exact version (`@playwright/mcp@0.0.87`, `chrome-devtools-mcp@1.16.0`). Never `@latest`.
 
 ### 21.4 TypeScript and Zod
