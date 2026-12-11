@@ -300,8 +300,8 @@ This section applies to Part 9 of `TASK_DECOMPOSITION.md` (Exercises 0.1 to 3.2 
 
 ### 21.8 Commands and checks
 
-- Root scripts (created in L6-T04 and later rows): `npm run typecheck` (`tsc --noEmit` in every workspace), `npm run lint` (ESLint), `npm test` (Vitest), `npm run test:e2e` (Playwright), `npm run build`, `npm run check:text` (the text checks in 9.8, from L6E31-T02) and `npm run verify` (typecheck, lint, check:text, test).
-- `npm run dev` starts web (http://localhost:5173) and api (http://localhost:3001) when the rows that create them exist. Never open pages through `file://`.
+- Root scripts (created in L6-T04 and later rows): `npm run dev:web`, `npm run dev:api`, `npm run typecheck` (`tsc --noEmit` in every workspace), `npm run lint` (ESLint), `npm test` (Vitest), `npm run test:e2e` (Playwright), `npm run build`, `npm run check:text` (the text checks in 9.8, from L6E31-T02) and `npm run verify` (typecheck, lint, check:text, test).
+- `npm run dev:web` (http://localhost:5173) and `npm run dev:api` (http://localhost:3001) start the two servers, each in its own terminal, once the rows that create them exist. Never open pages through `file://`.
 - Pure logic is test-first: write the Vitest file, see it fail for the stated reason, implement, then commit tests and implementation together once they pass. No failing-test commit stays on the branch.
 - A fix for a defect includes a test that fails before the fix and passes after it (Exercise 3.1 gate 3). The commit says which test reproduces the defect.
 - Tests never use the real network, a real Firebase, MongoDB, Pusher, Cloudinary or an LLM. These are injected or faked. A test that mocks `fetch` mocks the status and `ok` (a stub that only returns `{ json }` is a known AI defect).
