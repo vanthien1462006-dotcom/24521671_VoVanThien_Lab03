@@ -22,3 +22,16 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Lab 6: runtime configuration and credentials
+.env
+.env.*
+!.env.example
+*-service-account*.json
+service-account*.json
+
+# Lab 6: test and tooling output
+coverage
+playwright-report
+test-results
+*.tsbuildinfo
