@@ -1,26 +1,35 @@
 .dialog {
-  max-inline-size: min(28rem, calc(100vw - 2rem));
-  inline-size: 100%;
-  padding: 1.25rem;
+  inline-size: calc(100% - 2 * var(--space-4));
+  max-inline-size: 28rem;
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-2);
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.dialog::backdrop {
+  background: var(--color-backdrop);
 }
 
 .form {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .field {
   display: grid;
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 
 .error {
-  margin: 0;
+  color: var(--color-error);
   font-size: 0.875rem;
+  font-weight: 600;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
