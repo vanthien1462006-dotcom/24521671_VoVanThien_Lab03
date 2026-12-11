@@ -3,13 +3,14 @@
   margin-block-end: var(--space-2);
 }
 
+/* Stories wrap instead of scrolling sideways, so no scroll region needs keyboard handling. */
 .list {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
-  overflow-x: auto;
 }
 
 .item {
@@ -21,15 +22,18 @@
   justify-items: center;
   gap: var(--space-1);
   margin: 0;
+  inline-size: 6rem;
 }
 
 .image {
   inline-size: 6rem;
   block-size: 6rem;
+  border: 2px solid var(--color-primary);
   border-radius: 50%;
   object-fit: cover;
 }
 
 .caption {
   font-size: 0.875rem;
+  text-align: center;
 }

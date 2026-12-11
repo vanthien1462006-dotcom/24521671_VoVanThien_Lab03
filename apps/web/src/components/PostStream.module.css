@@ -11,6 +11,13 @@
   list-style: none;
 }
 
+@media (min-width: 48rem) {
+  .list {
+    grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+    align-items: start;
+  }
+}
+
 .empty {
   display: block;
   color: var(--color-text-muted);
