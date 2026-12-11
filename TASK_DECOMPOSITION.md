@@ -1041,7 +1041,9 @@ Rules: `project-rules.md` sections 1-21 (and 22 for the homeworks). Where this P
 
 ### 9.3 Verified facts and approved-dependency candidates
 
-Verified on 2026-12-11 from the npm registry, the GitHub Advisory Database, the AI SDK reference (`ai-sdk.dev`), the MCP TypeScript SDK v2 documentation (`ts.sdk.modelcontextprotocol.io/v2`) and the Playwright 1.66 type definitions. Re-verify before relying on a version later. Row L6-T02 records which of these the user approves.
+Verified on 2026-12-11 from the npm registry, the GitHub Advisory Database, the AI SDK reference (`ai-sdk.dev`), the MCP TypeScript SDK v2 documentation (`ts.sdk.modelcontextprotocol.io/v2`) and the Playwright 1.66 type definitions. Re-verify before relying on a version later.
+
+**Approval record (L6-T02, 2026-12-11).** The user approved every row of the table below except the conditional `@google/genai` row, which is not approved. The user chose ESLint (D14 confirmed) and two MCP packages (D8 confirmed). Packages outside this table still need a new approval row (21.3).
 
 | Area | Package and version range | Verified note |
 | --- | --- | --- |
@@ -1055,7 +1057,7 @@ Verified on 2026-12-11 from the npm registry, the GitHub Advisory Database, the 
 | Agent | `ai ^7.1.4`, `@ai-sdk/google ^4.0.138`, `@ai-sdk/mcp ^2.0.114` | `ai` 7 needs Node 22 or newer. `@ai-sdk/mcp` API shape is re-verified in L6E22-T04. |
 | HW2 only | `diff` (for the unified diff builder) | Version is checked at approval time. |
 | Run through `npx`, pinned, not installed | `@playwright/mcp@0.0.87`, `chrome-devtools-mcp@1.16.0` | `chrome-devtools-mcp` needs Node `^20.19 \|\| ^22.12 \|\| >=23`. |
-| Conditional (O5, D6) | `@google/genai ^3.9.0` with peer `@modelcontextprotocol/sdk ^1.25.2` | Only if the user approves the v1 client as a peer dependency. Not installed by default. |
+| Not approved (O5, D6) | `@google/genai ^3.9.0` with peer `@modelcontextprotocol/sdk ^1.25.2` | The user declined it on 2026-12-11. Never install it. Row L6E22-T06 is skipped. |
 
 Multer advisories (GitHub Advisory Database): `GHSA-qvfw-j98x-7q72` is "file size limit bypass via async fileFilter race condition", severity low, CVE-2026-77063, fixed in 2.3.0. Later high-severity denial-of-service advisories were fixed in 2.3.0, 2.4.0 and 2.5.0 (for example `GHSA-q7qp-rjg7-q26m`, "pending asynchronous fileFilter after request teardown", fixed in 2.5.0). The PDF's "multer >= 2.3.0" is therefore a minimum; the project pins `^2.5.0` (D4).
 
@@ -1072,15 +1074,15 @@ MCP SDK v2 documentation facts: `registerTool(name, { description, inputSchema, 
 | D3 | Slide 31: `page.accessibility.snapshot()` | Removed from Playwright; absent in 1.66 types. | Use `page.ariaSnapshot()` and parse the YAML text. Print one real snapshot before writing the parser. |
 | D4 | Exercise 1.2: Multer `>= 2.3.0`, `fileFilter` magic bytes (slide 28 A) | `fileFilter` runs before the body arrives, so it cannot read bytes. Async `fileFilter` is the vulnerability. Later advisories need 2.5.0. | `multer ^2.5.0`, synchronous MIME `fileFilter`, magic bytes checked on `req.file.buffer` in the handler. Multer is used only for the avatar route. |
 | D5 | Slide 25 and 12: R2 or S3 presigned PUT; slide 30: Cloudinary | The user chose Cloudinary. | Cloudinary signed `POST` upload with `FormData` through `XMLHttpRequest`. No S3 SDK, no `@aws-sdk/*`. Slide 24's PUT flow and `fetch` are adapted (`fetch` has no upload progress). |
-| D6 | Exercise 2.2: "Leverage `@google/genai`" | Its MCP helper needs the v1 `@modelcontextprotocol/sdk` as a peer; the PDF also bans v1 for servers. | Main agent is `ai` 7 plus `@ai-sdk/google`. The `@google/genai` demo is the conditional row L6E22-T06, only with explicit approval (O5). |
+| D6 | Exercise 2.2: "Leverage `@google/genai`" | Its MCP helper needs the v1 `@modelcontextprotocol/sdk` as a peer; the PDF also bans v1 for servers. | Main agent is `ai` 7 plus `@ai-sdk/google`. The user declined `@google/genai` (O5), so row L6E22-T06 is skipped and the v1 package is never installed. |
 | D7 | Slide 26: `new StdioServerTransport()` and `server.connect` | v2 docs show `serveStdio(factory)`. | Use `serveStdio`. If the installed 2.5.0 types differ, the installed types win and the difference is logged. |
-| D8 | Slide 34 lists one `mcp-audit-server`; slide 31 uses `mcp-dev-agent/`; Sprint 3 and HW2 name different tools | Two tool sets. | Two packages: `packages/mcp-audit-server` (Sprint 3, Exercises 2.1 and 2.2) and `packages/mcp-dev-agent` (HW2). Needs the user's confirmation (O3). |
+| D8 | Slide 34 lists one `mcp-audit-server`; slide 31 uses `mcp-dev-agent/`; Sprint 3 and HW2 name different tools | Two tool sets. | Two packages: `packages/mcp-audit-server` (Sprint 3, Exercises 2.1 and 2.2) and `packages/mcp-dev-agent` (HW2). Confirmed by the user (O3). |
 | D9 | Exercise 2.2: `isStepCount(20)`; Sprint 3, HW2, rubric: `isStepCount(15)` | 20 is the SDK default. | Use 15 everywhere. |
 | D10 | Sprint 1: hook `usePusherDelta`; slide 23: file `useSocialFeed.ts` | Two names for one idea. | `usePusherDelta` (channel subscription and merge) and `useSocialFeed` (initial load plus delta). Both exist. |
 | D11 | HW3: "consecutive losing streak" | Draw handling is not stated. | A draw ends the streak. Documented in the README and tested. |
 | D12 | Sprint 3: "return structured JSON-RPC errors with `isError: true`" when a planted defect is detected | Ambiguous: findings versus failures. | A scan that finds defects returns `isError: true`, a text summary and `structuredContent` with the findings. A scan that cannot run (bad path, unreadable file) returns `isError: true` and a text message. A clean scan returns `isError` absent and `structuredContent.violationCount: 0`. |
 | D13 | Slide 3 and 34 mention Tailwind | Rubric does not require it; the repository uses CSS Modules and tokens. | CSS Modules and `tokens.css`. No Tailwind. |
-| D14 | Slide 15 says ESLint; Lab 5 used oxlint | | ESLint flat config (L6-T05). |
+| D14 | Slide 15 says ESLint; Lab 5 used oxlint | | ESLint flat config (L6-T05). Confirmed by the user (O2). |
 | D15 | Slides 30-32 call the contracts "Homework 4, 5, 6" | They are the contracts of HW1, HW2 and HW3. | Part 10, 11 and 12 reference them as such. |
 | D16 | Slide 24 uses `alert`, `<div>`, `React.FC`, PUT upload; slide 26 uses `catch (err: any)` | Violates sections 2, 3 and 21.4. | Rewritten per 21.10. |
 | D17 | Slide 33 and 44: Lighthouse 95, live URL, Sentry | Author-run. | Reported only when supplied. |
@@ -1329,11 +1331,11 @@ git grep -nE 'key=\{(i|idx|index)\}' --untracked -- 'apps/web/src/*.tsx'
 
 | ID | Question | Default if the user does not answer |
 | --- | --- | --- |
-| O1 | Approve the package list in 9.3 (all rows except the conditional one)? | No install until approved (L6-T02). |
-| O2 | ESLint (slide 15) or oxlint (Lab 5)? Pin `typescript ~6.0.3`? | ESLint with TypeScript 6.0.3. |
-| O3 | Two MCP packages (`mcp-audit-server` for Sprint 3, `mcp-dev-agent` for HW2) or one package with five tools? | Two packages (D8). |
+| O1 | Approve the package list in 9.3 (all rows except the conditional one)? | Answered 2026-12-11: approved (L6-T02). |
+| O2 | ESLint (slide 15) or oxlint (Lab 5)? Pin `typescript ~6.0.3`? | Answered 2026-12-11: ESLint with typescript-eslint, TypeScript `~6.0.3`. |
+| O3 | Two MCP packages (`mcp-audit-server` for Sprint 3, `mcp-dev-agent` for HW2) or one package with five tools? | Answered 2026-12-11: two packages (D8). |
 | O4 | Email and password sign-in needs the provider enabled in the Firebase console. Is it enabled, or should Google sign-in be used as in Lab 5? | Email and password per Exercise 0.1 (credential and registration payloads). |
-| O5 | Add `@google/genai` and the v1 `@modelcontextprotocol/sdk` peer for the Exercise 2.2 Gemini demo? | No (row L6E22-T06 skipped). |
+| O5 | Add `@google/genai` and the v1 `@modelcontextprotocol/sdk` peer for the Exercise 2.2 Gemini demo? | Answered 2026-12-11: no (row L6E22-T06 skipped). |
 | O6 | Include the four Bonus homeworks and the capstone (slides 36-44)? | Out of scope. |
 | O7 | Gemini model id for `QA_AGENT_MODEL`, and the exact env var name your Google key uses. | Read from the environment; no default id. |
 | O8 | Deployment hosts for the web app and the API, and the Sentry DSN. | Author-run, unverified until supplied. |
