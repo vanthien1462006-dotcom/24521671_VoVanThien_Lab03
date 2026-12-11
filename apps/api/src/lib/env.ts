@@ -1,0 +1,92 @@
+import * as z from 'zod/v4'
+
+const DEFAULT_PORT = 3001
+const DEFAULT_UPLOAD_FOLDER = 'evidence-feed'
+
+const required = z.string().min(1)
+const emptyToUndefined = (value: unknown): unknown => (value === '' ? undefined : value)
+const optional = z.preprocess(emptyToUndefined, z.string().min(1).optional())
+
+const ApiEnvSchema = z
+  .object({
+    PORT: optional,
+    CLIENT_ORIGIN: z.string().regex(/^https?:\/\/[^\s/]+$/, 'must be an origin without a path or trailing slash'),
+    TRUST_PROXY: optional,
+    MONGODB_URI: required,
+    PUSHER_APP_ID: optional,
+    PUSHER_KEY: optional,
+    PUSHER_SECRET: optional,
+    PUSHER_CLUSTER: optional,
+    CLOUDINARY_CLOUD_NAME: required,
+    CLOUDINARY_API_KEY: required,
+    CLOUDINARY_API_SECRET: required,
+    CLOUDINARY_UPLOAD_FOLDER: optional,
+  })
+  .superRefine((env, ctx) => {
+    const names = ['PUSHER_APP_ID', 'PUSHER_KEY', 'PUSHER_SECRET', 'PUSHER_CLUSTER'] as const
+    const set = names.filter((name) => env[name] !== undefined)
+    if (set.length > 0 && set.length < names.length) {
+      for (const name of names) {
+        if (env[name] === undefined) {
+          ctx.addIssue({ code: 'custom', path: [name], message: 'is required when another PUSHER_* name is set' })
+        }
+      }
+    }
+  })
+
+export interface ApiConfig {
+  port: number
+  clientOrigin: string
+  /** Number of reverse proxies in front of the API; undefined when not configured. */
+  trustProxy: number | undefined
+  mongodbUri: string
+  pusher: { appId: string; key: string; secret: string; cluster: string } | undefined
+  cloudinary: { cloudName: string; apiKey: string; apiSecret: string; uploadFolder: string }
+}
+
+function parsePort(value: string | undefined): number {
+  if (value === undefined || !/^\d+$/.test(value)) {
+    return DEFAULT_PORT
+  }
+  const port = Number.parseInt(value, 10)
+  return port > 0 && port < 65536 ? port : DEFAULT_PORT
+}
+
+function parseTrustProxy(value: string | undefined): number | undefined {
+  return value !== undefined && /^\d+$/.test(value) ? Number.parseInt(value, 10) : undefined
+}
+
+/**
+ * Parses the server environment. The error lists variable names only, never values.
+ */
+export function parseApiEnv(record: Record<string, string | undefined>): ApiConfig {
+  const result = ApiEnvSchema.safeParse(record)
+  if (!result.success) {
+    const names = [...new Set(result.error.issues.map((issue) => String(issue.path[0] ?? 'environment')))]
+    throw new Error(`Invalid API environment. Check these names: ${names.join(', ')}`)
+  }
+  const env = result.data
+  const { PUSHER_APP_ID: appId, PUSHER_KEY: key, PUSHER_SECRET: secret, PUSHER_CLUSTER: cluster } = env
+
+  return {
+    port: parsePort(env.PORT),
+    clientOrigin: env.CLIENT_ORIGIN,
+    trustProxy: parseTrustProxy(env.TRUST_PROXY),
+    mongodbUri: env.MONGODB_URI,
+    pusher:
+      appId !== undefined && key !== undefined && secret !== undefined && cluster !== undefined
+        ? { appId, key, secret, cluster }
+        : undefined,
+    cloudinary: {
+      cloudName: env.CLOUDINARY_CLOUD_NAME,
+      apiKey: env.CLOUDINARY_API_KEY,
+      apiSecret: env.CLOUDINARY_API_SECRET,
+      uploadFolder: env.CLOUDINARY_UPLOAD_FOLDER ?? DEFAULT_UPLOAD_FOLDER,
+    },
+  }
+}
+
+/** The only place that reads `process.env`. */
+export function readApiEnv(): ApiConfig {
+  return parseApiEnv(process.env)
+}
