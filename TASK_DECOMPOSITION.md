@@ -1302,6 +1302,7 @@ One row is one task, one prompt and one atomic commit (rows marked "No commit" a
 | L6D-T01 | Record real AI defects (repeat per batch, conditional) | `AI_FAILURE_AUDIT.md` | Only defects that happened, in the format of 21.11. Skip the row when nothing happened. | `docs(audit): record <topic> ai failure` |
 | L6D-T02 | Archive in-class evidence and prompt log | `docs/evidence/Ex_Lab6/*.png`, `docs/prompt_logs/Ex_Lab6.txt` | Author-supplied files only; secret scan clean; no token visible in a screenshot. | `docs(evidence): archive lab6 exercise screenshots and prompt log` |
 | L6D-T03 | In-class final audit | No file changes | Build, `npm run verify`, `npm run test:e2e`, the secret scan and `git status` are clean. `git log --oneline` matches this table. The author rehearses the four challenges on slide 28 (A: Multer, B: delta dedup, C: MCP contract, D: 90-second review) and the three defense phases. | No commit |
+| L6D-T04 | Update the README after the author's live checks | `README.md` | The evidence line names the Lab 6 material. Known limits and the skills table state what the author checked by hand, as the `Ex_Lab6` screenshots show, and what is still not done. No result that no screenshot shows. | `docs(readme): record the lab6 live checks` |
 
 ### 9.8 Verification gate and text checks
 
