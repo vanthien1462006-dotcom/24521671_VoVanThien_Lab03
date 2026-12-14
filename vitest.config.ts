@@ -31,6 +31,15 @@ export default defineConfig({
           include: ['*/src/**/*.test.ts', '*/agent/**/*.test.ts'],
         },
       },
+      {
+        extends: false,
+        test: {
+          name: 'scripts',
+          root: './scripts',
+          environment: 'node',
+          include: ['*.test.ts'],
+        },
+      },
     ],
   },
 })
