@@ -50,6 +50,8 @@ export async function signInWithEmail(input: CredentialInput): Promise<void> {
 export async function registerWithEmail(input: RegistrationInput): Promise<void> {
   const credential = await createUserWithEmailAndPassword(getFirebaseAuth(), input.email, input.password)
   await updateProfile(credential.user, { displayName: input.username })
+  // The token issued at sign-up predates the username, and the API reads it from the `name` claim.
+  await credential.user.getIdToken(true)
 }
 
 /** The current user's ID token, or undefined when nobody is signed in. Firebase refreshes it when it is close to expiry. */
