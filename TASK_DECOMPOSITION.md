@@ -1031,7 +1031,7 @@ Rules: `project-rules.md` sections 1-21 (and 22 for the homeworks). Where this P
 | 13 | Exercise 2.1: custom MCP server v2 | L6E21-T01..T08 |
 | 14 | Exercise 2.2: ToolLoopAgent, Playwright MCP, DevTools MCP | L6E22-T01..T07 |
 | 15, 27 | Exercise 3.1: AGENTS.md and CI gates | L6E31-T01..T03 |
-| 16 | Exercise 3.2: 2026 hiring skills (knowledge, no code) | L6E32-T01..T02 |
+| 16 | Exercise 3.2: 2026 hiring skills (knowledge, no code) | L6E32-T01..T03 |
 | 17, 26 | Sprint 3: audit MCP server, AGENTS.md, Playwright snapshot | L6S3-T01..T07 |
 | 18, 28, 29 | Live defense, challenge bank, `AI_FAILURE_AUDIT.md` (15%) | L6D-T01..T03 |
 | 19, 30 | Homework 1 | Part 10 |
@@ -1292,6 +1292,7 @@ One row is one task, one prompt and one atomic commit (rows marked "No commit" a
 | --- | --- | --- | --- | --- |
 | L6E32-T01 | Map hiring skills to repository evidence | `README.md` | A table of the six differentiators on slide 16, each linked to the files that show it. Figures are quoted only as "from the Lab 6 slides" and are not extended. No market claim is added. | `docs(readme): map 2026 hiring skills to repository evidence` |
 | L6E32-T02 | Bring the README up to date | `README.md` | Written after the Sprint 3 rows. Status, layout, commands (including `check:text` and `verify`), API routes, the signature window of D21 and known limits match the tree; nothing unbuilt is described as built; no result that was not run. | `docs(readme): update lab6 status, routes and commands` |
+| L6E32-T03 | Refresh the skills table after the Lab 6 audit entries | `README.md` | The AI verification row links `AI_FAILURE_AUDIT.md` and no longer says it has no Lab 6 entry. Found after the L6D-T01 entries were committed. No other row of the table changes. | `docs(readme): link the lab6 ai failure audit` |
 
 #### 9.7.13 Defense, audit and archive
 
