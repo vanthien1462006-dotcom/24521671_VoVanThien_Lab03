@@ -116,3 +116,26 @@ env: {
 **Verification:** the new spec failed on the unchanged config: expected no outside connection, received `wss://ws-ap1.pusher.com/app/<key>?protocol=7&client=js&...`.
 
 **Engineering Fix (Commit 37fc262):** the config sets `VITE_API_BASE_URL`, `VITE_PUSHER_KEY`, `VITE_PUSHER_CLUSTER` and `VITE_SENTRY_DSN` to empty strings. Covered by `tests/e2e/feed.a11y.spec.ts` ("no div acts as a button, and nothing leaves the machine").
+
+## Failure #07: a newly registered account could not post
+
+Date: written 2026-12-11, found and fixed 2026-12-14. Work items: L6E01-T03 (code), L6E01-T09 (fixed).
+
+**Prompt:** "Bạn commit luôn nhé và bắt đầu làm lần lượt chính xác các bài Ex nhé, sau khi làm xong mỗi bài EX thì báo tôi, cần gì thì cứ hỏi tôi nhé. Không cần làm các bài HW trong phiên này nhé" (Commit as you go and do the exercises one by one, report after each, ask when needed; no homework in this session.)
+
+**AI Code:** `apps/web/src/lib/firebase.ts` (commit ed15e64):
+
+```ts
+export async function registerWithEmail(input: RegistrationInput): Promise<void> {
+  const credential = await createUserWithEmailAndPassword(getFirebaseAuth(), input.email, input.password)
+  await updateProfile(credential.user, { displayName: input.username })
+}
+```
+
+**Bug:** the author registered a new account, uploaded an image and pressed "Post evidence": `POST /api/v2/posts` answered 400. After signing out and in again, the same action succeeded. The API takes the username from the token's `name` claim and answers 400 when the claim is missing.
+
+**Root cause:** the model assumed that setting `displayName` also changes the ID token in use. The token had been issued when the account was created, before the username existed, and the client kept using it. The model later noted that the API depends on the `name` claim and relied on the same assumption. The row carried no test and said live behaviour was unverified, and every automated test replaced Firebase with a fake that had no token cache.
+
+**Verification:** the author's live run above. `apps/web/src/lib/firebase.test.ts`, with a fake that caches the token, failed before the change (`expected { uid: 'uid-1' } to deeply equal { uid: 'uid-1', name: 'new_viewer' }`).
+
+**Engineering Fix (Commit 7004691):** `registerWithEmail` calls `getIdToken(true)` after `updateProfile`. Covered by `apps/web/src/lib/firebase.test.ts` ("leaves an ID token that carries the username, which the API needs to accept a post").
