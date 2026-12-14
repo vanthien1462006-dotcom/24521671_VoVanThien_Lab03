@@ -1024,14 +1024,14 @@ Rules: `project-rules.md` sections 1-21 (and 22 for the homeworks). Where this P
 | --- | --- | --- |
 | 7 | Exercise 0.1: createRoot, TS strict, Zod, auth hygiene | L6-T06, L6E01-T01..T08 |
 | 8 | Exercise 0.2: FormData, stable keys, delta sync, teardown | L6E02-T01..T08 |
-| 9, 23 | Sprint 1: social evidence feed, `usePusherDelta` | L6S1-T01..T08 |
+| 9, 23 | Sprint 1: social evidence feed, `usePusherDelta` | L6S1-T01..T10 |
 | 10 | Exercise 1.1: replace GridFS with signed direct upload (architecture) | L6E11-T01 |
-| 11 | Exercise 1.2: Express 5, Mongoose (9.x, see D20), Multer 2.x security | L6E12-T01..T08 |
-| 12, 24, 25 | Sprint 2: signed direct media upload pipeline | L6S2-T01..T11 |
+| 11 | Exercise 1.2: Express 5, Mongoose (9.x, see D20), Multer 2.x security | L6E12-T01..T09 |
+| 12, 24, 25 | Sprint 2: signed direct media upload pipeline | L6S2-T01..T12 |
 | 13 | Exercise 2.1: custom MCP server v2 | L6E21-T01..T08 |
 | 14 | Exercise 2.2: ToolLoopAgent, Playwright MCP, DevTools MCP | L6E22-T01..T07 |
 | 15, 27 | Exercise 3.1: AGENTS.md and CI gates | L6E31-T01..T03 |
-| 16 | Exercise 3.2: 2026 hiring skills (knowledge, no code) | L6E32-T01 |
+| 16 | Exercise 3.2: 2026 hiring skills (knowledge, no code) | L6E32-T01..T02 |
 | 17, 26 | Sprint 3: audit MCP server, AGENTS.md, Playwright snapshot | L6S3-T01..T06 |
 | 18, 28, 29 | Live defense, challenge bank, `AI_FAILURE_AUDIT.md` (15%) | L6D-T01..T03 |
 | 19, 30 | Homework 1 | Part 10 |
@@ -1089,6 +1089,7 @@ MCP SDK v2 documentation facts: `registerTool(name, { description, inputSchema, 
 | D18 | Slide 32 `tracePropagationTargets` uses an invented domain | Dead URL risk. | Use the real API origin from configuration. |
 | D19 | Slide 30 `ttl: 3600` in the Cloudinary response | Not a Cloudinary parameter. | Return `expiresAt = timestamp + 3600` (Cloudinary's fixed one-hour window). |
 | D20 | The PDF and rubric say Mongoose 8 | `npm audit --omit=dev` (2026-12-11) reports a critical advisory in the `mongodb` driver 6.20.0 that Mongoose 8.24.13 pins (`GHSA-qmhq-mh7j-xr7c`, SRV validation, patched only from driver 7.8.0; also `GHSA-77w5-j825-v4qm` and `GHSA-c5cf-gf4q-92vj`). No 6.x release fixes the critical one. Mongoose 9.13.4 depends on driver `~7.9`. | Use `mongoose ^9.13.4`. Approved by the user on 2026-12-11. The code uses only `Schema`, `model`, `connect` and `disconnect`. The rubric text "Mongoose 8" is read as "a current Mongoose with async/await and no deprecated flags". |
+| D21 | Slide 11: bind `ContentType` and expire upload URLs within 300 s; slide 30: `ttl: 3600` | Cloudinary has no TTL parameter and accepts a signature for one hour after `timestamp`. A Cloudinary community forum reply (not official documentation) suggests backdating `timestamp` to shorten that. The signature covers only `folder` and `timestamp`, so it binds neither the MIME type nor the size. | Expiry: sign `timestamp = now - 3300` (L6S2-T12), following slide 11; confirmed only by a live upload. Chosen by the user. Type and size stay the residual risk of 21.6. |
 
 ### 9.5 Architecture and contracts
 
@@ -1159,6 +1160,7 @@ One row is one task, one prompt and one atomic commit (rows marked "No commit" a
 | L6-T12 | Fix the `git grep` flag order in the text checks | `TASK_DECOMPOSITION.md` | In 9.8 every `git grep` form puts `--untracked` before the pattern. The seven commands were run against a planted `<div` (hit) and against the tree (clean). Found after L6-T06: the original order made git read `--untracked` as a revision and fail, so the checks had silently not run. | `docs(spec): fix untracked flag order in text checks` |
 | L6-T15 | Scope the insecure URL check C2 | `TASK_DECOMPOSITION.md` | In 9.8 check C2 flags only a literal host after `http://`, allows `www.w3.org/` (the SVG XML namespace in `sampleFeed.ts`, never fetched), and excludes `*.test.ts` and `*.test.tsx` (tests pass `http://` URLs on purpose to prove they are rejected, and an in-process client never dials its fake host). A template such as `http://${host}` has no literal host and is not flagged. Found while writing L6E31-T02: the original command reported six legitimate lines. No code change. Committed before L6E31-T02. | `docs(spec): scope insecure url check to literal hosts outside tests` |
 | L6-T16 | Name the Vitest config in the text check row | `TASK_DECOMPOSITION.md` | Row L6E31-T02 lists `vitest.config.ts`, because `npm test` runs only the projects named there, so the script tests would never run. Found while writing L6E31-T02. No code change. Committed before L6E31-T02. | `docs(spec): add vitest config to the text check row` |
+| L6-T17 | Add rows for the gaps found in review | `TASK_DECOMPOSITION.md`, `project-rules.md` | Rows L6E12-T09, L6S1-T10, L6S2-T12 and L6E32-T02, decision D21 and the expiry rule in 21.6 exist before their work. No committed row changes. No code change. | `docs(spec): add rows for lab6 review gaps` |
 | L6-T09 | Replace the Lab 3 README | `README.md` | English README: Lab 6 purpose, layout, commands and ports, environment names, sample-data label, known limits. No score, URL or result that was not produced in the session. | `docs(readme): replace lab3 readme with lab6 overview` |
 
 #### 9.7.2 Exercise 0.1: React 19 createRoot, TypeScript strict and auth hygiene
@@ -1199,6 +1201,7 @@ One row is one task, one prompt and one atomic commit (rows marked "No commit" a
 | L6S1-T06 | Integrate the feed view | `apps/web/src/App.tsx`, `apps/web/src/shell/resolveView.ts`, `apps/web/src/shell/resolveView.test.ts`, `apps/web/src/components/FeedPage.tsx` | `#feed` view built from header, stories, form and stream; falls back to sample data when the API is unreachable and says so; unknown hash shows the feed. `resolveView` is tested. | `feat(sprint1): integrate social evidence feed shell` |
 | L6S1-T07 | Style the feed | `apps/web/src/components/*.module.css`, `apps/web/src/styles/tokens.css` | Tokens only; no horizontal scroll at 375px and 320px; 44px targets; reduced motion; contrast at least 4.5:1 as reported by the author. | `style(feed): add feed layout and responsive styles` |
 | L6S1-T09 | Stub the posts API in the smoke spec | `tests/e2e/smoke.spec.ts` | The feed calls `GET /api/v2/posts`. With no API running, `vite preview` proxies it to a closed port and the browser logs a 502 as a console error, which fails the smoke check even though the page falls back to sample data correctly. The spec answers that one route with `[]` through `page.route`, so it tests the page and not whether a server is running. Found by the Sprint 1 style probe. | `test(e2e): stub posts api in smoke spec` |
+| L6S1-T10 | Add the moderator verification badge, test first | `apps/web/src/components/EvidencePostCard.tsx`, `apps/web/src/components/EvidencePostCard.module.css`, `apps/web/src/components/EvidencePostCard.test.tsx`, `apps/web/src/components/PostStream.tsx`, `apps/web/src/components/FeedPage.tsx`, `apps/web/src/data/sampleFeed.ts`, `apps/web/src/data/sampleFeed.test.ts` | Slide 9. `PostProps` gains an optional `moderatorVerified`; when true the card shows the text "Moderator verified (sample)", separate from the Verify toggle and not by colour alone. `sampleFeed.ts` exports the ids of the verified sample posts and `FeedPage` passes them only while sample data is shown, so a real post never has the badge. `PostSchema` and the API do not change, because no moderator role exists. Tokens only, no `<div`. | `feat(feed): add moderator verification badge` |
 | L6S1-T08 | Sprint 1 verification gate | No file changes | Standard checks pass. The author verifies: zero console warnings, no missing-key warning, toggle buttons announced with their state. | No commit |
 
 #### 9.7.5 Exercise 1.1: direct upload architecture
@@ -1218,6 +1221,7 @@ One row is one task, one prompt and one atomic commit (rows marked "No commit" a
 | L6E12-T05 | Add the error pipeline | `apps/api/src/middleware/errorHandler.ts`, `apps/api/src/middleware/errorHandler.test.ts`, `apps/api/src/app.ts` | Rejected async handlers reach one error middleware. `ZodError` and `MulterError` give 400; anything else gives 500 `{ error: 'Internal error' }` with no stack. CORS allows only `CLIENT_ORIGIN`. `express.json` has a small limit. | `feat(api): add async error pipeline and cors origin guard` |
 | L6E12-T06 | Add the image signature checker, test first | `apps/api/src/lib/imageSignature.ts`, `apps/api/src/lib/imageSignature.test.ts` | `detectImageType(buffer)` returns the MIME type for JPEG, PNG and WebP signatures and `null` otherwise, including short buffers and an `MZ` header. | `feat(media): add image magic byte detection` |
 | L6E12-T07 | Add the avatar route with Multer, test first | `apps/api/src/routes/avatar.ts`, `apps/api/src/routes/avatar.test.ts`, `apps/api/src/app.ts` | As in 21.5. Tests with a real multipart request: 401 first; 400 for oversize, wrong MIME, spoofed bytes, extra file; the injected uploader is never called on a 400; 200 returns `{ avatarUrl }`. The `fileFilter` is a plain function. | `feat(media): add avatar upload route with multer 2.5 guards` |
+| L6E12-T09 | Add the Cloudinary avatar uploader and mount the route, test first | `apps/api/src/lib/cloudinaryAvatar.ts`, `apps/api/src/lib/cloudinaryAvatar.test.ts`, `apps/api/src/server.ts` | A factory returns the `UploadAvatar` of `routes/avatar.ts`: it uploads the checked buffer to `<CLOUDINARY_UPLOAD_FOLDER>/avatars` with `public_id` = uid and `overwrite: true`, and resolves to an `https:` `res.cloudinary.com` URL of this cloud; a failed or foreign response rejects. The SDK upload call is injected, so tests use no network, and the API secret is not in the result. `server.ts` mounts `createAvatarRouter`. No new package, environment name or web UI. The L6E12-T08 checks pass again. A live upload is unverified until the author runs it. | `feat(media): mount avatar upload with cloudinary uploader` |
 | L6E12-T08 | Exercise 1.2 verification gate | No file changes | Standard checks pass. `npm audit --omit=dev` prints no Multer advisory. No `useNewUrlParser`, `useUnifiedTopology`, `gridfs`. | No commit |
 
 #### 9.7.7 Sprint 2: signed direct media upload
@@ -1234,6 +1238,7 @@ One row is one task, one prompt and one atomic commit (rows marked "No commit" a
 | L6S2-T08 | Add the image upload component, test first | `apps/web/src/components/ImageUpload.tsx`, `apps/web/src/components/ImageUpload.module.css`, `apps/web/src/components/ImageUpload.test.tsx` | Labelled file input (`useId`), `accept` list, client check of 5MB and MIME before any request, a `<progress>` with an accessible label, abort on unmount, errors in `role="alert"`. | `feat(upload): add image upload with progress bar` |
 | L6S2-T09 | Integrate the signed upload into the feed | `apps/web/src/components/EvidenceUploadForm.tsx`, `apps/web/src/components/FeedPage.tsx` | Sign, upload, create post in order; each step failing shows an alert and stops; the created post is merged by `_id`; signed-out users see an explanation, not a request. | `feat(sprint2): integrate signed direct upload into evidence form` |
 | L6S2-T10 | Style the upload UI | `apps/web/src/components/ImageUpload.module.css`, `apps/web/src/components/EvidenceUploadForm.module.css`, `apps/web/src/styles/tokens.css` | Tokens only; `<progress>` styled; 44px targets; reduced motion. | `style(upload): style progress bar and upload form` |
+| L6S2-T12 | Expire upload signatures after 300 seconds, test first | `apps/api/src/lib/cloudinarySign.ts`, `apps/api/src/lib/cloudinarySign.test.ts` | Decision D21. `signUpload(config, now)` signs `timestamp = now - 3300` and returns `expiresAt = now + 300`; the test recomputes the hash with `node:crypto` and fails before the change. The source comment no longer says the window cannot be shortened. Known limit: a server clock more than 5 minutes slow makes every signature stale. The author verifies that a real upload succeeds and that a signature older than 300 seconds is refused. | `fix(media): expire upload signatures after 300 seconds` |
 | L6S2-T11 | Sprint 2 verification gate | No file changes | Standard checks pass. Search of `apps/web/dist` for `api_secret` and `CLOUDINARY_API_SECRET` finds nothing. The author verifies: 401 without a token, 400 for a 6MB file and a bad MIME, a real upload, a post visible in MongoDB. | No commit |
 
 #### 9.7.8 Exercise 2.1: custom MCP server v2
@@ -1285,6 +1290,7 @@ One row is one task, one prompt and one atomic commit (rows marked "No commit" a
 | ID | Task | Files | Acceptance criteria | Commit message |
 | --- | --- | --- | --- | --- |
 | L6E32-T01 | Map hiring skills to repository evidence | `README.md` | A table of the six differentiators on slide 16, each linked to the files that show it. Figures are quoted only as "from the Lab 6 slides" and are not extended. No market claim is added. | `docs(readme): map 2026 hiring skills to repository evidence` |
+| L6E32-T02 | Bring the README up to date | `README.md` | Written after the Sprint 3 rows. Status, layout, commands (including `check:text` and `verify`), API routes, the signature window of D21 and known limits match the tree; nothing unbuilt is described as built; no result that was not run. | `docs(readme): update lab6 status, routes and commands` |
 
 #### 9.7.13 Defense, audit and archive
 
