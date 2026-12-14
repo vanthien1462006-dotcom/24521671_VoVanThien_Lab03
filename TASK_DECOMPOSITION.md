@@ -1022,7 +1022,7 @@ Rules: `project-rules.md` sections 1-21 (and 22 for the homeworks). Where this P
 
 | Slide | PDF item | Rows |
 | --- | --- | --- |
-| 7 | Exercise 0.1: createRoot, TS strict, Zod, auth hygiene | L6-T06, L6E01-T01..T08 |
+| 7 | Exercise 0.1: createRoot, TS strict, Zod, auth hygiene | L6-T06, L6E01-T01..T09 |
 | 8 | Exercise 0.2: FormData, stable keys, delta sync, teardown | L6E02-T01..T08 |
 | 9, 23 | Sprint 1: social evidence feed, `usePusherDelta` | L6S1-T01..T10 |
 | 10 | Exercise 1.1: replace GridFS with signed direct upload (architecture) | L6E11-T01 |
@@ -1175,6 +1175,7 @@ One row is one task, one prompt and one atomic commit (rows marked "No commit" a
 | L6E01-T06 | Integrate auth into the shell | `apps/web/src/App.tsx`, `apps/web/src/components/SiteHeader.tsx` | Header shows Sign in or the user name and Sign out as `<button type="button">`. One `<main>`, one `<h1>`. Sign-in handlers call Firebase only through `lib/firebase.ts`. | `feat(auth): integrate auth dialog into app shell` |
 | L6E01-T07 | Add tokens, reset and layout styles | `apps/web/src/styles/tokens.css`, `apps/web/src/styles/reset.css`, `apps/web/src/styles/layout.css`, `apps/web/src/main.tsx`, `apps/web/src/components/AuthDialog.module.css` | Tokens only, no colour literal elsewhere. Mobile first, no horizontal scroll at 375px and 320px, focus rings, 44px targets, reduced motion. `main.tsx` gains import lines only. | `style(auth): add design tokens, reset and dialog styling` |
 | L6E01-T08 | Exercise 0.1 verification gate | No file changes | Standard checks pass. Text checks show no `ReactDOM.render`, `<center>`, `firebase/compat`, `alert(` or hard-coded key. The author verifies in the browser: typing in the dialog does not create network traffic or new Firebase subscriptions; the Profiler is quiet. | No commit |
+| L6E01-T09 | Refresh the ID token after registration, test first | `apps/web/src/lib/firebase.ts`, `apps/web/src/lib/firebase.test.ts` | `registerWithEmail` forces a token refresh after it sets the display name, so the next `getIdToken()` carries the `name` claim the API requires. The test fakes `firebase/auth` with a cached token and fails before the change. Found by the author's live run: the first post of a new account got 400 until they signed in again. | `fix(auth): refresh the id token after setting the username` |
 
 #### 9.7.3 Exercise 0.2: native FormData, stable keys and delta feed sync
 
