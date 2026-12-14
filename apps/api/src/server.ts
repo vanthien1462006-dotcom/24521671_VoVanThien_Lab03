@@ -1,6 +1,7 @@
 import { applicationDefault, initializeApp } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 import { createApp } from './app.ts'
+import { createAvatarUploader } from './lib/cloudinaryAvatar.ts'
 import { connectDb } from './lib/db.ts'
 import { readApiEnv } from './lib/env.ts'
 import { createVerifyFirebaseToken } from './middleware/verifyFirebaseToken.ts'
@@ -8,6 +9,7 @@ import { PostModel } from './models/Post.ts'
 import { startPostsChangeStream } from './realtime/postsChangeStream.ts'
 import type { PostsChangeStreamHandle } from './realtime/postsChangeStream.ts'
 import { createPusherPublisher } from './realtime/pusher.ts'
+import { createAvatarRouter } from './routes/avatar.ts'
 import { createMediaRouter } from './routes/media.ts'
 import { createMongoPostsRepository, createPostsRouter } from './routes/posts.ts'
 
@@ -49,6 +51,7 @@ async function main(): Promise<void> {
     ...(config.trustProxy !== undefined ? { trustProxy: config.trustProxy } : {}),
     registerRoutes: (instance) => {
       instance.use(createMediaRouter({ verifyToken, signing: config.cloudinary }))
+      instance.use(createAvatarRouter({ verifyToken, uploadAvatar: createAvatarUploader(config.cloudinary) }))
       instance.use(
         createPostsRouter({
           verifyToken,
