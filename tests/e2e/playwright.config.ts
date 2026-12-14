@@ -27,6 +27,11 @@ export default defineConfig({
       VITE_FIREBASE_AUTH_DOMAIN: 'e2e.invalid',
       VITE_FIREBASE_PROJECT_ID: 'e2e-placeholder',
       VITE_FIREBASE_APP_ID: 'e2e-placeholder',
+      // Empty values override a local .env: same-origin API paths, no realtime, no error reporting.
+      VITE_API_BASE_URL: '',
+      VITE_PUSHER_KEY: '',
+      VITE_PUSHER_CLUSTER: '',
+      VITE_SENTRY_DSN: '',
     },
   },
 })
