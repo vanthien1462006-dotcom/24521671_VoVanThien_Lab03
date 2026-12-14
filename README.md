@@ -85,6 +85,19 @@ Cloudinary accepts a signature for one hour after its `timestamp`. The server ca
 
 The API cannot read the bytes of a direct upload. What limits abuse is the signed parameters, the client-side 5 MB and MIME check, Cloudinary's own validation, the Firebase-guarded signing route, and the URL rule in step 3. A signed-in user could still upload a file of another type that Cloudinary accepts. The small avatar route (Exercise 1.2) is the one exception that receives bytes, and it checks them itself.
 
+## Hiring skills and where this repository shows them (Exercise 3.2)
+
+The six skill names come from slide 16 of the Lab 6 slides. The table says which files show each one and what is not covered. A linked file shows that the code exists, not that it has run against a real service.
+
+| Skill (slide 16) | Files in this repository | Not covered here |
+| --- | --- | --- |
+| Strict typing and runtime schemas | [`tsconfig.base.json`](tsconfig.base.json) (strict mode), [`types/post.ts`](apps/web/src/types/post.ts), [`lib/env.ts`](apps/web/src/lib/env.ts), [`lib/mediaSchemas.ts`](apps/api/src/lib/mediaSchemas.ts) (Zod at the boundaries) | `npm run typecheck` does not include `scripts/` or `tests/` |
+| Modern component architectures | [`main.tsx`](apps/web/src/main.tsx) (React 19 `createRoot` in `StrictMode`), [`App.tsx`](apps/web/src/App.tsx), [`EvidencePostCard.tsx`](apps/web/src/components/EvidencePostCard.tsx), [`vite.config.ts`](apps/web/vite.config.ts) | No Next.js and no server components: the app renders in the browser. Forms use `onSubmit` with `FormData`, not React 19 Actions |
+| Robust backend and security | [`verifyFirebaseToken.ts`](apps/api/src/middleware/verifyFirebaseToken.ts) (Bearer token, not a cookie), [`app.ts`](apps/api/src/app.ts) (one allowed origin, body size limit), [`errorHandler.ts`](apps/api/src/middleware/errorHandler.ts), [`imageSignature.ts`](apps/api/src/lib/imageSignature.ts), [`cloudinarySign.ts`](apps/api/src/lib/cloudinarySign.ts) | MongoDB, not PostgreSQL. Sign-in is Firebase Authentication; there is no OAuth 2.1 server, rate limit or security header middleware |
+| Automated CI/CD and observability | [`ci.yml`](.github/workflows/ci.yml), [`vitest.config.ts`](vitest.config.ts), [`feed.a11y.spec.ts`](tests/e2e/feed.a11y.spec.ts) | No deployment step. No Sentry or OpenTelemetry tracing is set up |
+| AI verification discipline | [`AGENTS.md`](AGENTS.md), [`check-text.ts`](scripts/check-text.ts) (banned patterns and secrets), [`TASK_DECOMPOSITION.md`](TASK_DECOMPOSITION.md) (one task, one commit), [`runQaAgent.ts`](packages/mcp-audit-server/agent/runQaAgent.ts) (a person approves each file change) | `AI_FAILURE_AUDIT.md` has no Lab 6 entry yet |
+| MCP tooling and accessibility | [`server.ts`](packages/mcp-audit-server/src/server.ts) (two read-only tools), [`qaAgent.ts`](packages/mcp-audit-server/agent/qaAgent.ts), [`scanWcagButtons.ts`](packages/mcp-audit-server/src/lib/scanWcagButtons.ts), [`feed.a11y.spec.ts`](tests/e2e/feed.a11y.spec.ts) | WCAG 2.2 AA conformance is not claimed: the checks cover buttons and feed structure only. The agent has not been run with a real model |
+
 ## Sample data
 
 Any person, club or post that appears in this project is synthetic sample data and is labelled as such in the interface.
