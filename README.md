@@ -25,7 +25,7 @@ The automated tests replace every external service with a fake. What has and has
 | `tests/e2e` | Playwright smoke and accessibility specs |
 | `scripts` | Text and secret checks run by `npm run check:text` |
 | `.github/workflows` | CI workflow |
-| `docs/evidence`, `docs/prompt_logs` | Written by the author; they hold Lab 3 material so far |
+| `docs/evidence`, `docs/prompt_logs` | Written by the author: screenshots and AI prompt logs for Lab 3, and in `Ex_Lab6` for the Lab 6 exercises |
 
 ## Requirements
 
@@ -126,7 +126,7 @@ The six skill names come from slide 16 of the Lab 6 slides. The table says which
 | Robust backend and security | [`verifyFirebaseToken.ts`](apps/api/src/middleware/verifyFirebaseToken.ts) (Bearer token, not a cookie), [`app.ts`](apps/api/src/app.ts) (one allowed origin, body size limit), [`errorHandler.ts`](apps/api/src/middleware/errorHandler.ts), [`imageSignature.ts`](apps/api/src/lib/imageSignature.ts), [`cloudinarySign.ts`](apps/api/src/lib/cloudinarySign.ts) | MongoDB, not PostgreSQL. Sign-in is Firebase Authentication; there is no OAuth 2.1 server, rate limit or security header middleware |
 | Automated CI/CD and observability | [`ci.yml`](.github/workflows/ci.yml), [`vitest.config.ts`](vitest.config.ts), [`feed.a11y.spec.ts`](tests/e2e/feed.a11y.spec.ts) | No deployment step. No Sentry or OpenTelemetry tracing is set up |
 | AI verification discipline | [`AGENTS.md`](AGENTS.md), [`check-text.ts`](scripts/check-text.ts) (banned patterns and secrets), [`TASK_DECOMPOSITION.md`](TASK_DECOMPOSITION.md) (one task, one commit), [`runQaAgent.ts`](packages/mcp-audit-server/agent/runQaAgent.ts) (a person approves each file change), [`AI_FAILURE_AUDIT.md`](AI_FAILURE_AUDIT.md) (real AI defects and their fixes) | AI output is not benchmarked |
-| MCP tooling and accessibility | [`server.ts`](packages/mcp-audit-server/src/server.ts) (two read-only tools), [`qaAgent.ts`](packages/mcp-audit-server/agent/qaAgent.ts), [`scanWcagButtons.ts`](packages/mcp-audit-server/src/lib/scanWcagButtons.ts), [`feed.a11y.spec.ts`](tests/e2e/feed.a11y.spec.ts) | WCAG 2.2 AA conformance is not claimed: the checks cover buttons and feed structure only. The agent has not been run with a real model |
+| MCP tooling and accessibility | [`server.ts`](packages/mcp-audit-server/src/server.ts) (two read-only tools), [`qaAgent.ts`](packages/mcp-audit-server/agent/qaAgent.ts), [`scanWcagButtons.ts`](packages/mcp-audit-server/src/lib/scanWcagButtons.ts), [`feed.a11y.spec.ts`](tests/e2e/feed.a11y.spec.ts) | WCAG 2.2 AA conformance is not claimed: the checks cover buttons and feed structure only. The agent's run with a real model was checked by hand, not by an automated test |
 
 ## Sample data
 
@@ -134,7 +134,8 @@ Any person, club or post that appears in this project is synthetic sample data a
 
 ## Known limits
 
-- Not yet checked against real services: Firebase sign-in, MongoDB Change Streams, Pusher, the upload flow in the browser, the avatar upload and the agent with Gemini.
-- Not yet done: a session with the MCP Inspector or another MCP host, a Playwright MCP or DevTools MCP audit, and a Lighthouse run.
+- Checked by hand against real services on a local machine, with screenshots in [`docs/evidence/Ex_Lab6`](docs/evidence/Ex_Lab6): Firebase sign-up and sign-in, posts stored in MongoDB, realtime inserts through Pusher, the signed upload and the refusal of an expired signature, 401 and 400 refusals, the avatar route, and the agent with Gemini (one change approved, one denied).
+- Also checked there: Claude Code as an MCP host lists the audit server's two tools, a Playwright MCP snapshot of the feed, LCP and INP through DevTools MCP on the development server, and a Lighthouse run on the local production build (Accessibility 100, Best Practices 100).
+- Not yet done: a session with the MCP Inspector. The checks above were made once, by hand; the automated tests still replace every external service with a fake.
 - The API has no rate limit and no security header middleware.
 - Nothing is deployed, and no error tracing is set up.
