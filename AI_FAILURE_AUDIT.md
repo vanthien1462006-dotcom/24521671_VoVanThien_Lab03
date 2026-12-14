@@ -43,3 +43,76 @@ Logged 2026-11-12 20:21, task H2-T17 (WBS row H2-T17).
 **DevTools Proof:** Console screenshot `docs/evidence/HW2_GrandPiano88/hw2-10b-unikey-ecode.png` (added in H2-T25): rows with an empty `code` for the keys UniKey rewrote and `code: KeyX` for the others. Detected by running a `keydown` listener in the Console with UniKey Telex on, pressing A W S E D F T G Y H U J K in order, then pressing W alone on the piano page and listening.
 
 **Engineering Fix (Commit 810c886):** `e.code` is kept, because the task requires it and project-rules section 17 forbids reading letters from `e.key`. The limit and the workaround (switch UniKey to English mode, or use the pointer or Enter and Space on a focused key) are documented under Known limits in the README (H2-T21). No code change.
+
+## Lab 6
+
+Prompts are quoted as typed, in Vietnamese, from the author's session transcript, with an English translation. Verification is command or test output; no screenshot belongs to these three entries.
+
+## Failure #04: the text and secret checks in the spec could not run
+
+Date: written and found 2026-12-11. Work items: L6-T01 (written), L6-T06 (found), L6-T12 (fixed).
+
+**Prompt:** "Các phần như PJ rule hay các bước làm Decomposition phải tuân thủ chặt chẽ như các lab trước đó nhé" and "từ đó áp dụng thêm những cái cần thiết cho lab 6 này nhé". (Follow the project rules and the decomposition steps strictly, as in the earlier labs, then add what Lab 6 needs.)
+
+**AI Code:** the commands of section 9.8 as first committed (commit 2e12788):
+
+```sh
+git grep -nE '<div' --untracked -- 'apps/web/src/*.tsx'
+```
+
+**Bug:** every form put `--untracked` after the pattern. Git reads it there as a revision, stops with exit code 128 and prints no match, so none of the checks had inspected any file. The C2 form also pipes into `grep`, which leaves an empty result that is easy to read as clean.
+
+**Root cause:** the model wrote the commands into the spec from its knowledge of the flags and committed them without running one. It did not treat a check as code that must be seen to fail on a planted defect.
+
+**Verification:** the original command, run again on 2026-12-14, prints `fatal: unable to resolve revision: --untracked` and exits 128.
+
+**Engineering Fix (Commit fd6b25f):** the flag moved before the pattern, and the commands were tried against a planted `<div`. Commit d8be4cc later replaced them with `scripts/check-text.ts`, covered by `scripts/check-text.test.ts` ("flags a div in an apps/web tsx file with its line number", "scans tracked and untracked files but not ignored ones").
+
+## Failure #05: upload signatures lived one hour instead of at most 300 seconds
+
+Date: written 2026-12-11, fixed 2026-12-14. Work items: L6-T01 (rule), L6S2-T02 (code), L6S2-T12 (fixed).
+
+**Prompt:** "Tiếp tục luôn nhé" (Keep going), with WBS row L6S2-T02 and rule 21.6 as the context. Rule 21.6, written by the model in commit 2e12788, said: "Cloudinary accepts a signature for one hour after `timestamp`; the server cannot make it shorter."
+
+**AI Code:** `apps/api/src/lib/cloudinarySign.ts` (commit dcdceb6), and a test that expected the same value:
+
+```ts
+/** Cloudinary accepts a signature for one hour after its timestamp. The server cannot shorten that. */
+export const SIGNATURE_WINDOW_SECONDS = 3600
+// ...
+expiresAt: timestamp + SIGNATURE_WINDOW_SECONDS,
+```
+
+**Bug:** the Lab 6 slides ask for `expiresIn` of at most 300 seconds (slide 11). A signature from `POST /api/v2/media/sign` stayed usable for one hour.
+
+**Root cause:** the model had noted the 300-second requirement while researching the slides, then treated "Cloudinary has no TTL parameter" as "the lifetime cannot be shortened". It did not consider that the hour is counted from a `timestamp` the server chooses, and it stated the claim as fact without testing it. The test was written from the same rule, so it passed and protected the wrong behaviour.
+
+**Verification:** the rewritten tests failed before the change (`expected 1765440000 to be 1765436700`). A check against a real Cloudinary account on 2026-12-14 accepted a signature issued 240 seconds earlier and refused one issued 420 seconds earlier with "Stale request". One issued 301 seconds earlier was still accepted, because the local clock ran about 6 seconds ahead.
+
+**Engineering Fix (Commit f7ab84b):** the server signs `timestamp = now - 3300` (decision D21). Covered by `apps/api/src/lib/cloudinarySign.test.ts` ("leaves the signature 300 seconds to live").
+
+## Failure #06: local end-to-end tests connected to the real Pusher service
+
+Date: written 2026-12-11, found and fixed 2026-12-14. Work items: L6-T08 (config), L6E02-T04 (hook), L6S3-T04 (found and fixed).
+
+**Prompt:** "Bạn commit luôn nhé và bắt đầu làm lần lượt chính xác các bài Ex nhé, sau khi làm xong mỗi bài EX thì báo tôi, cần gì thì cứ hỏi tôi nhé. Không cần làm các bài HW trong phiên này nhé" (Commit as you go and do the exercises one by one, report after each, ask when needed; no homework in this session.)
+
+**AI Code:** the build environment in `tests/e2e/playwright.config.ts` (commit cf6adb2):
+
+```ts
+env: {
+  // Non-secret placeholders so the bundle builds without a real project.
+  VITE_FIREBASE_API_KEY: 'e2e-placeholder',
+  VITE_FIREBASE_AUTH_DOMAIN: 'e2e.invalid',
+  VITE_FIREBASE_PROJECT_ID: 'e2e-placeholder',
+  VITE_FIREBASE_APP_ID: 'e2e-placeholder',
+},
+```
+
+**Bug:** Vite also reads the root `.env`. Once the feed used Pusher (commit 675db59), a local `npm run test:e2e` built the real Pusher key into the bundle and opened a WebSocket to Pusher, although rule 21.8 says tests never use the real network. The tests still passed, and CI has no `.env`, so nothing showed it.
+
+**Root cause:** the model listed only the variables the build needed and assumed the others would be empty. A variable that the config does not set is still read from `.env`. The config was not revisited when realtime was added.
+
+**Verification:** the new spec failed on the unchanged config: expected no outside connection, received `wss://ws-ap1.pusher.com/app/<key>?protocol=7&client=js&...`.
+
+**Engineering Fix (Commit 37fc262):** the config sets `VITE_API_BASE_URL`, `VITE_PUSHER_KEY`, `VITE_PUSHER_CLUSTER` and `VITE_SENTRY_DSN` to empty strings. Covered by `tests/e2e/feed.a11y.spec.ts` ("no div acts as a button, and nothing leaves the machine").
