@@ -18,7 +18,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test -c tests/e2e/playwright.config.ts",
     "build": "npm run build --workspaces --if-present",
-    "check:text": "node scripts/check-text.ts"
+    "check:text": "node scripts/check-text.ts",
+    "verify": "npm run typecheck && npm run lint && npm run check:text && npm test"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
