@@ -6,7 +6,14 @@ Project rules are in `Agent.md` and `project-rules.md`. `TASK_DECOMPOSITION.md` 
 
 ## Status
 
-Foundation only. The workspace root, the web and API scaffolds, linting, and the test setup exist. The exercises, sprints and homeworks are built row by row from `TASK_DECOMPOSITION.md`, so this README lists only what is in the tree. Nothing here has been checked against Firebase, MongoDB, Pusher, Cloudinary, Gemini, Sentry or a deployment.
+The code for the in-class work is in the tree: Exercises 0.1 to 2.2, 3.1 and 3.2, and Sprints 1 to 3. The three homeworks are not built.
+
+- **Web app:** email sign-up and sign-in with Firebase, an evidence feed with Like, Verify and Share toggles, a stories strip, a signed image upload with progress, and realtime inserts through Pusher when it is configured. If the API cannot be reached, the feed shows labelled sample posts, one of them with a moderator badge.
+- **API:** the routes listed below, a Firebase ID token guard on every route that writes, and a MongoDB Change Stream that publishes new posts.
+- **Agent tooling:** an MCP server with two read-only audit tools, and a QA agent that asks a person before it changes a file.
+- **Quality gate:** text and secret checks, unit and integration tests, Playwright specs and a GitHub Actions workflow.
+
+The automated tests replace every external service with a fake. What has and has not been checked against real services is listed under Known limits.
 
 ## Layout
 
@@ -14,14 +21,17 @@ Foundation only. The workspace root, the web and API scaffolds, linting, and the
 | --- | --- |
 | `apps/web` | Vite, React 19 and strict TypeScript browser app |
 | `apps/api` | Express 5 API, run with Node's native TypeScript support |
-| `packages/*` | Shared and MCP packages, added by later rows |
-| `tests/e2e` | Playwright smoke and end-to-end specs |
-| `docs/evidence` | Evidence written by the author |
+| `packages/mcp-audit-server` | MCP server (`src/`) and QA agent (`agent/`); see its [README](packages/mcp-audit-server/README.md) |
+| `tests/e2e` | Playwright smoke and accessibility specs |
+| `scripts` | Text and secret checks run by `npm run check:text` |
+| `.github/workflows` | CI workflow |
+| `docs/evidence`, `docs/prompt_logs` | Written by the author; they hold Lab 3 material so far |
 
 ## Requirements
 
-- Node.js 22.18 or newer (the API runs `.ts` files without a build step).
+- Node.js 22.18 or newer (the API and the MCP server run `.ts` files without a build step).
 - npm 10 or newer.
+- To run the API: MongoDB as a replica set (Change Streams need one), a Firebase project and a Cloudinary account. Pusher is optional.
 
 ## Commands
 
@@ -34,13 +44,17 @@ Run them from the repository root.
 | `npm run dev:api` | Start the API at http://localhost:3001 (restarts on change) |
 | `npm run typecheck` | Run `tsc --noEmit` in every workspace |
 | `npm run lint` | Run ESLint on the whole repository |
-| `npm test` | Run the Vitest projects (web in jsdom, api in node) |
-| `npm run test:e2e` | Build the web app, serve it with `vite preview`, and run the Playwright specs |
+| `npm run check:text` | Fail on banned patterns and secret-looking text |
+| `npm test` | Run the Vitest projects (web, api, packages and scripts) |
+| `npm run verify` | `typecheck`, `lint`, `check:text` and `test`, stopping at the first failure |
+| `npm run test:e2e` | Build the web app with placeholder settings, serve it and run the Playwright specs |
 | `npm run build` | Build every workspace that has a build script |
+| `npm run start:stdio -w @uits3t/mcp-audit-server` | Start the MCP server over stdio (`start:http` for HTTP) |
+| `node --env-file=.env packages/mcp-audit-server/agent/cli.ts "what to check"` | Run the QA agent; needs `GOOGLE_GENERATIVE_AI_API_KEY` and `QA_AGENT_MODEL` |
 
 Start `dev:web` and `dev:api` in two terminals. The web dev server proxies `/api` to `http://localhost:3001`; set `VITE_DEV_API_TARGET` to change that.
 
-The first `npm run test:e2e` needs a browser. Install it once with `npx playwright install chromium`.
+The first `npm run test:e2e` needs a browser. Install it once with `npx playwright install chromium`. It overwrites `apps/web/dist` with a build made from placeholders, so run `npm run build` again before using that folder.
 
 ## Environment
 
@@ -48,17 +62,29 @@ Copy `.env.example` to `.env`. The `.env` file is ignored by Git. `.env.example`
 
 - `VITE_*` values are public: they are bundled into the browser build. Never put a secret in one.
 - Everything else is server-side only: MongoDB, Pusher, Firebase Admin, Cloudinary and the Gemini key.
-- A service-account JSON file stays outside Git. Point `GOOGLE_APPLICATION_CREDENTIALS` at it.
+- The API does not start without `CLIENT_ORIGIN` (locally `http://localhost:5173`), `MONGODB_URI` and the three `CLOUDINARY_*` credentials.
+- Realtime needs all four `PUSHER_*` values for the API and `VITE_PUSHER_KEY` with `VITE_PUSHER_CLUSTER` for the web app. Leave them all empty to turn it off.
+- A service-account JSON file stays outside Git. Point `GOOGLE_APPLICATION_CREDENTIALS` at it with an absolute path: `dev:api` runs inside `apps/api`.
 
-## API routes in the tree
+## API routes
 
-| Route | Result |
-| --- | --- |
-| `GET /api/health` | `200 { "status": "ok" }`, needs no database |
+Errors have the body `{ "error": "<generic text>" }`. "Bearer" means a Firebase ID token in the `Authorization` header.
+
+| Route | Auth | Request | Success |
+| --- | --- | --- | --- |
+| `GET /api/health` | none | none | `200 { "status": "ok" }` |
+| `GET /api/v2/posts` | none | none | `200`, at most 20 posts, newest first |
+| `POST /api/v2/posts` | Bearer | `{ caption, mediaUrl }` | `201`, the stored post |
+| `POST /api/v2/media/sign` | Bearer | `{ mimeType, size }` | `200`, the signed upload parameters |
+| `POST /api/v2/users/me/avatar` | Bearer | multipart field `avatar`: JPEG, PNG or WebP up to 5 MB | `200 { "avatarUrl" }` |
+
+The avatar route checks the file's first bytes against its declared type. The web app has no avatar form yet.
+
+With Pusher configured, each inserted post is published on channel `posts` as event `inserted`.
 
 ## Direct media upload architecture
 
-Media is stored in Cloudinary, not in MongoDB. Posts keep only the CDN URL. This section describes the design; the routes it names are built in the Sprint 2 rows and are not in the tree yet.
+Media is stored in Cloudinary, not in MongoDB. Posts keep only the CDN URL.
 
 ### Why GridFS is not used
 
@@ -75,11 +101,15 @@ Media is stored in Cloudinary, not in MongoDB. Posts keep only the CDN URL. This
 
 ### What the signature binds
 
-The signature covers the parameters the API signed (`folder` and `timestamp`, plus any other signed field the client sends). It is a hash of those parameters and the API secret, so the browser cannot choose another folder or change the timestamp without the signature failing. The API secret never leaves the server: it is not in the response, the logs or the client bundle.
+The signature covers `folder` and `timestamp`. It is a hash of those parameters and the API secret, so the browser cannot choose another folder or change the timestamp without the signature failing. The API secret never leaves the server: it is not in the response, the logs or the client bundle.
 
-### The one-hour window
+### The 300-second lifetime
 
-Cloudinary accepts a signature for one hour after its `timestamp`. The server cannot make that shorter, so `expiresAt` is simply `timestamp + 3600`. There is no `ttl` upload parameter.
+Cloudinary accepts a signature for one hour after its `timestamp` and has no TTL parameter. The server therefore signs a `timestamp` 3300 seconds in the past, which leaves 300 seconds, and returns `expiresAt` as `timestamp + 3600`.
+
+A check against a real Cloudinary account on 2026-12-14 accepted a signature issued 240 seconds earlier and refused one issued 420 seconds earlier. It sent the same fields as the web app, from a script rather than from the browser.
+
+The lifetime depends on the server clock. A clock more than 5 minutes slow makes every signature stale, and a fast clock lengthens the lifetime by the same amount.
 
 ### Residual risk
 
@@ -104,5 +134,7 @@ Any person, club or post that appears in this project is synthetic sample data a
 
 ## Known limits
 
-- Realtime, upload, authentication and agent features are not built yet.
-- `npm run test:e2e` has been run only against the placeholder page.
+- Not yet checked against real services: Firebase sign-in, MongoDB Change Streams, Pusher, the upload flow in the browser, the avatar upload and the agent with Gemini.
+- Not yet done: a session with the MCP Inspector or another MCP host, a Playwright MCP or DevTools MCP audit, and a Lighthouse run.
+- The API has no rate limit and no security header middleware.
+- Nothing is deployed, and no error tracing is set up.
