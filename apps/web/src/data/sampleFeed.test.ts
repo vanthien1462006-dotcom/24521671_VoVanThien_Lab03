@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PostSchema } from '../types/post.ts'
-import { SAMPLE_DATA_LABEL, SAMPLE_POSTS, SAMPLE_STORIES } from './sampleFeed.ts'
+import { SAMPLE_DATA_LABEL, SAMPLE_POSTS, SAMPLE_STORIES, SAMPLE_VERIFIED_POST_IDS } from './sampleFeed.ts'
 
 describe('sample feed data', () => {
   it('exports the exact label', () => {
@@ -31,6 +31,15 @@ describe('sample feed data', () => {
   it('makes every post pass PostSchema', () => {
     for (const post of SAMPLE_POSTS) {
       expect(PostSchema.safeParse(post).success, post._id).toBe(true)
+    }
+  })
+
+  it('marks some, but not all, sample posts as moderator verified', () => {
+    const postIds = new Set(SAMPLE_POSTS.map((post) => post._id))
+    expect(SAMPLE_VERIFIED_POST_IDS.size).toBeGreaterThan(0)
+    expect(SAMPLE_VERIFIED_POST_IDS.size).toBeLessThan(postIds.size)
+    for (const id of SAMPLE_VERIFIED_POST_IDS) {
+      expect(postIds.has(id), id).toBe(true)
     }
   })
 

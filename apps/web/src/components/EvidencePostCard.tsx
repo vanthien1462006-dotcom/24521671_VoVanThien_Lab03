@@ -4,6 +4,8 @@ import styles from './EvidencePostCard.module.css'
 
 export interface PostProps {
   post: Post
+  /** Shows the moderator badge. There is no moderator role yet, so only sample posts set it. */
+  moderatorVerified?: boolean
 }
 
 interface ToggleButtonProps {
@@ -33,7 +35,7 @@ function ToggleButton({ label, username }: ToggleButtonProps) {
   )
 }
 
-export function EvidencePostCard({ post }: PostProps) {
+export function EvidencePostCard({ post, moderatorVerified = false }: PostProps) {
   const headingId = useId()
 
   return (
@@ -46,6 +48,7 @@ export function EvidencePostCard({ post }: PostProps) {
           {dateFormat.format(new Date(post.createdAt))} UTC
         </time>
       </header>
+      {moderatorVerified ? <p className={styles.badge}>Moderator verified (sample)</p> : null}
       <img
         className={styles.image}
         src={post.mediaUrl}

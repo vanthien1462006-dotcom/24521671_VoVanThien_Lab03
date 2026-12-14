@@ -1,5 +1,5 @@
 import Pusher from 'pusher-js'
-import { SAMPLE_DATA_LABEL, SAMPLE_POSTS, SAMPLE_STORIES } from '../data/sampleFeed.ts'
+import { SAMPLE_DATA_LABEL, SAMPLE_POSTS, SAMPLE_STORIES, SAMPLE_VERIFIED_POST_IDS } from '../data/sampleFeed.ts'
 import { useSocialFeed } from '../hooks/useSocialFeed.ts'
 import type { PusherConfig, PusherFactory } from '../hooks/usePusherDelta.ts'
 import { fetchPosts } from '../lib/api.ts'
@@ -75,7 +75,9 @@ export function FeedPage({ signedIn, apiBaseUrl, pusherConfig }: FeedPageProps) 
           The API could not be reached, so these posts are sample data. {SAMPLE_DATA_LABEL}
         </output>
       ) : null}
-      {status === 'loading' ? null : <PostStream posts={visiblePosts} />}
+      {status === 'loading' ? null : (
+        <PostStream posts={visiblePosts} verifiedIds={usingSamples ? SAMPLE_VERIFIED_POST_IDS : undefined} />
+      )}
     </section>
   )
 }

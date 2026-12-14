@@ -5,9 +5,11 @@ import styles from './PostStream.module.css'
 
 export interface PostStreamProps {
   posts: readonly Post[]
+  /** Ids of the posts that carry the moderator badge. */
+  verifiedIds?: ReadonlySet<string>
 }
 
-export function PostStream({ posts }: PostStreamProps) {
+export function PostStream({ posts, verifiedIds }: PostStreamProps) {
   const headingId = useId()
 
   return (
@@ -21,7 +23,7 @@ export function PostStream({ posts }: PostStreamProps) {
         <ul className={styles.list}>
           {posts.map((post) => (
             <li key={post._id}>
-              <EvidencePostCard post={post} />
+              <EvidencePostCard post={post} moderatorVerified={verifiedIds?.has(post._id) ?? false} />
             </li>
           ))}
         </ul>

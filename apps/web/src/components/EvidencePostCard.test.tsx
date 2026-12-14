@@ -77,3 +77,24 @@ describe('EvidencePostCard', () => {
     expect(screen.getByRole('article').querySelector('div')).toBeNull()
   })
 })
+
+describe('moderator verification badge', () => {
+  const badgeText = 'Moderator verified (sample)'
+
+  it('shows the badge as text, outside any button, when the post is marked verified', () => {
+    render(<EvidencePostCard post={post} moderatorVerified />)
+    const badge = within(screen.getByRole('article')).getByText(badgeText)
+    expect(badge.closest('button')).toBeNull()
+  })
+
+  it('shows no badge by default', () => {
+    render(<EvidencePostCard post={post} />)
+    expect(screen.queryByText(badgeText)).toBeNull()
+  })
+
+  it('does not come from the Verify toggle', () => {
+    render(<EvidencePostCard post={post} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Verify post/ }))
+    expect(screen.queryByText(badgeText)).toBeNull()
+  })
+})

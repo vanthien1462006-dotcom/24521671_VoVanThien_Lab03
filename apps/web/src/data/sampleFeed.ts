@@ -45,6 +45,9 @@ export const SAMPLE_POSTS: readonly Readonly<Post>[] = Object.freeze([
   post(1, 20, 'Sample log entry 1: a placeholder for a community note. #JusticeForHimassTanVuu', '2026-12-08T12:00:00.000Z'),
 ])
 
+/** Sample posts shown with the moderator badge. Never applied to posts from the API. */
+export const SAMPLE_VERIFIED_POST_IDS: ReadonlySet<string> = new Set(['sample-post-2'])
+
 export const SAMPLE_STORIES: readonly Readonly<Story>[] = Object.freeze([
   story(1, 280, 'Sample story 1'),
   story(2, 330, 'Sample story 2'),
