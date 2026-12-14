@@ -2,7 +2,7 @@
 
 A Model Context Protocol (MCP) server that audits a project directory. It uses `@modelcontextprotocol/server` v2 and Zod. It is read-only: it reads text and never runs or imports the code it scans.
 
-Today it exposes one tool, `check_env_leaks`. `audit_wcag_buttons` is planned for Sprint 3 and is not in the code yet.
+It exposes two tools, `check_env_leaks` and `audit_wcag_buttons`.
 
 ## Requirements
 
@@ -52,6 +52,40 @@ Results:
 - **Clean:** no `isError`, and `structuredContent.clean` is `true`.
 - **The scan cannot run** (missing directory, a path that is a file, a path outside the root, an unreadable file, more than 5000 files): `isError: true` and one plain text block. No stack trace, no absolute path. The connection stays usable for the next call.
 
+## Tool: `audit_wcag_buttons`
+
+Finds button accessibility defects in the JSX of `.tsx`, `.jsx`, `.js`, `.mjs` and `.cjs` files. It parses them with the TypeScript compiler API. It skips the same folders and files as `check_env_leaks`. Annotation: `readOnlyHint: true`.
+
+Input:
+
+```json
+{ "dir": "apps/web/src" }
+```
+
+Output (`structuredContent`):
+
+```json
+{
+  "violationCount": 1,
+  "violations": [
+    {
+      "file": "apps/web/src/components/Example.tsx",
+      "line": 12,
+      "rule": "button-without-name",
+      "message": "This button has no accessible name. Add text, aria-label or aria-labelledby."
+    }
+  ]
+}
+```
+
+Rules:
+
+- `clickable-non-button`: a `div`, `span`, `li`, or `a` without `href` that has `onClick` and no `role="button"`.
+- `button-without-name`: a `<button>` with no text that is not hidden, and no `aria-label` or `aria-labelledby`. A `title` does not count.
+- `button-without-type`: a `<button>` without `type`.
+
+Violations give `isError: true` with the structured detail; a clean directory gives no `isError`. A scan that cannot run behaves as for `check_env_leaks`.
+
 ## Transport guards
 
 - **stdio:** only the SDK writes to stdout. The test starts the real process, sends `initialize`, and checks that every stdout line is JSON-RPC and that the banner is on stderr.
@@ -59,9 +93,10 @@ Results:
 
 ## Tests
 
-`npm test` from the repository root runs this package's tests with Vitest: the leak scanner, the path guard, the tool through an in-process MCP client, the recoverable error results, the real stdio process, and the HTTP guards.
+`npm test` from the repository root runs this package's tests with Vitest: the leak and button scanners, the path guard, both tools through an in-process MCP client, the recoverable error results, the real stdio process, and the HTTP guards.
 
 ## Limits
 
 - The scanner is pattern-based and approximate. It misses secrets it has no rule for and can flag harmless text. The `.gitignore` check is a text approximation of Git's rules, not Git itself.
+- The button audit judges DOM elements only. What a custom component renders is unknown, and a `{...spread}` is assumed to supply a missing `type` or name. It does not replace a check in the browser.
 - Connecting a real MCP host or the Inspector is not covered by an automated test.

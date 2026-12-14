@@ -5,10 +5,12 @@ import * as z from 'zod/v4'
 import { SERVER_INFO } from './index.ts'
 import { PathOutsideRootError, resolveInsideRoot } from './lib/resolveInsideRoot.ts'
 import { findUnignoredEnvFiles, scanText } from './lib/scanEnvLeaks.ts'
+import { scanWcagButtons } from './lib/scanWcagButtons.ts'
 
 const SKIPPED_DIRECTORIES = new Set(['node_modules', '.git', 'dist', 'coverage'])
 const MAX_FILES = 5000
 const MAX_FILE_BYTES = 1024 * 1024
+const JSX_FILE = /\.(tsx|[cm]?jsx?)$/
 
 export interface AuditServerOptions {
   /** Every path a tool receives is resolved inside this directory. */
@@ -32,6 +34,22 @@ const CheckEnvLeaksOutput = z.object({
   clean: z.boolean(),
   filesScanned: z.number().int(),
   findings: z.array(FindingSchema),
+})
+
+const ViolationSchema = z.object({
+  file: z.string().describe('Path relative to the server root, with forward slashes'),
+  line: z.number().int().describe('1-based line of the opening tag'),
+  rule: z.enum(['clickable-non-button', 'button-without-name', 'button-without-type']),
+  message: z.string().describe('What is wrong and how to fix it'),
+})
+
+const AuditWcagInput = z.object({
+  dir: z.string().describe('Directory to audit, relative to the server root (use "." for the root itself)'),
+})
+
+const AuditWcagOutput = z.object({
+  violationCount: z.number().int(),
+  violations: z.array(ViolationSchema),
 })
 
 /** A failure the model can understand and act on. It becomes an `isError` result, never a crash. */
@@ -79,11 +97,8 @@ async function readGitignore(rootDir: string): Promise<string> {
   }
 }
 
-async function scanDirectory(
-  rootDir: string,
-  requested: string,
-  readFileImpl: (path: string) => Promise<Buffer>,
-) {
+/** Lists the files under `requested`, refusing anything outside the root. */
+async function listFiles(rootDir: string, requested: string): Promise<string[]> {
   let directory: string
   try {
     directory = resolveInsideRoot(rootDir, requested)
@@ -104,34 +119,51 @@ async function scanDirectory(
     throw new ToolFailure('The path is not a directory')
   }
 
-  let files: string[]
   try {
-    files = await collectFiles(directory)
+    return await collectFiles(directory)
   } catch (error) {
     if (error instanceof ToolFailure) {
       throw error
     }
     throw new ToolFailure('The directory could not be read')
   }
+}
+
+/** The file's text, or `undefined` when it is too large or binary to scan. */
+async function readText(
+  file: string,
+  shown: string,
+  readFileImpl: (path: string) => Promise<Buffer>,
+): Promise<string | undefined> {
+  let buffer: Buffer
+  try {
+    if ((await stat(file)).size > MAX_FILE_BYTES) {
+      return undefined
+    }
+    buffer = await readFileImpl(file)
+  } catch {
+    throw new ToolFailure(`A file could not be read: ${shown}`)
+  }
+  return buffer.includes(0) ? undefined : buffer.toString('utf8')
+}
+
+async function scanDirectory(
+  rootDir: string,
+  requested: string,
+  readFileImpl: (path: string) => Promise<Buffer>,
+) {
+  const files = await listFiles(rootDir, requested)
 
   const findings: Array<z.infer<typeof FindingSchema>> = []
   let filesScanned = 0
   for (const file of files) {
     const shown = toPosix(relative(rootDir, file))
-    let buffer: Buffer
-    try {
-      if ((await stat(file)).size > MAX_FILE_BYTES) {
-        continue
-      }
-      buffer = await readFileImpl(file)
-    } catch {
-      throw new ToolFailure(`A file could not be read: ${shown}`)
-    }
-    if (buffer.includes(0)) {
-      continue // binary
+    const text = await readText(file, shown, readFileImpl)
+    if (text === undefined) {
+      continue
     }
     filesScanned += 1
-    findings.push(...scanText(shown, buffer.toString('utf8')))
+    findings.push(...scanText(shown, text))
   }
 
   const relativeFiles = files.map((file) => toPosix(relative(rootDir, file)))
@@ -148,6 +180,44 @@ function summarise(result: { filesScanned: number; findings: Array<z.infer<typeo
   }
   const lines = result.findings.map((item) => `${item.file}:${item.line} ${item.rule} ${item.maskedValue}`)
   return [`Found ${result.findings.length} potential leaks in ${result.filesScanned} files scanned:`, ...lines].join('\n')
+}
+
+async function auditDirectory(
+  rootDir: string,
+  requested: string,
+  readFileImpl: (path: string) => Promise<Buffer>,
+) {
+  const violations: Array<z.infer<typeof ViolationSchema>> = []
+  let filesScanned = 0
+  for (const file of await listFiles(rootDir, requested)) {
+    if (!JSX_FILE.test(file)) {
+      continue
+    }
+    const shown = toPosix(relative(rootDir, file))
+    const text = await readText(file, shown, readFileImpl)
+    if (text === undefined) {
+      continue
+    }
+    filesScanned += 1
+    violations.push(...scanWcagButtons(shown, text))
+  }
+  return { filesScanned, result: { violationCount: violations.length, violations } }
+}
+
+function summariseViolations(filesScanned: number, violations: Array<z.infer<typeof ViolationSchema>>): string {
+  if (violations.length === 0) {
+    return `No button accessibility violations found in ${filesScanned} files.`
+  }
+  const lines = violations.map((item) => `${item.file}:${item.line} ${item.rule} ${item.message}`)
+  return [`Found ${violations.length} button accessibility violations in ${filesScanned} files scanned:`, ...lines].join('\n')
+}
+
+/** Turns a failure the model can act on into an `isError` result; anything else is a bug and propagates. */
+function failureResult(error: unknown) {
+  if (error instanceof ToolFailure) {
+    return { isError: true, content: [{ type: 'text' as const, text: error.message }] }
+  }
+  throw error
 }
 
 export function createAuditServer(options: AuditServerOptions): McpServer {
@@ -173,10 +243,31 @@ export function createAuditServer(options: AuditServerOptions): McpServer {
           ? { content: [{ type: 'text' as const, text }], structuredContent: result }
           : { isError: true, content: [{ type: 'text' as const, text }], structuredContent: result }
       } catch (error) {
-        if (error instanceof ToolFailure) {
-          return { isError: true, content: [{ type: 'text' as const, text: error.message }] }
-        }
-        throw error
+        return failureResult(error)
+      }
+    },
+  )
+
+  server.registerTool(
+    'audit_wcag_buttons',
+    {
+      title: 'Audit buttons for accessibility',
+      description:
+        'Scan the JSX files of a directory for clickable elements that are not buttons, buttons without an accessible name and buttons without a type. Parses the source and never runs it.',
+      inputSchema: AuditWcagInput,
+      outputSchema: AuditWcagOutput,
+      annotations: { readOnlyHint: true },
+    },
+    async ({ dir }) => {
+      try {
+        const { filesScanned, result } = await auditDirectory(rootDir, dir, readFileImpl)
+        const content = [{ type: 'text' as const, text: summariseViolations(filesScanned, result.violations) }]
+        // Violations are reported as isError (decision D12) with the structured detail attached.
+        return result.violationCount === 0
+          ? { content, structuredContent: result }
+          : { isError: true, content, structuredContent: result }
+      } catch (error) {
+        return failureResult(error)
       }
     },
   )

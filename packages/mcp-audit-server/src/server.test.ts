@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { createMcpHandler } from '@modelcontextprotocol/server'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -13,8 +13,8 @@ let root: string
 let client: Client
 let handler: ReturnType<typeof createMcpHandler>
 
-async function connect(rootDir: string): Promise<Client> {
-  handler = createMcpHandler(() => createAuditServer({ rootDir }))
+async function connect(rootDir: string, readFileImpl?: (path: string) => Promise<Buffer>): Promise<Client> {
+  handler = createMcpHandler(() => createAuditServer({ rootDir, ...(readFileImpl ? { readFileImpl } : {}) }))
   const transport = new StreamableHTTPClientTransport(new URL('http://test.local/mcp'), {
     fetch: (url, init) => handler.fetch(new Request(url, init)),
   })
@@ -168,5 +168,96 @@ describe('recoverable error frames', () => {
       expect(text).not.toMatch(/\bat\s+\S+\s+\(|\.ts:\d+|node:internal|ENOENT|EACCES/)
       expect(text).not.toContain(root)
     }
+  })
+})
+
+/** Replaces the client with one whose server reads files through `readFileImpl`. */
+async function reconnect(readFileImpl: (path: string) => Promise<Buffer>): Promise<void> {
+  await client.close()
+  await handler.close()
+  client = await connect(root, readFileImpl)
+}
+
+const audit = (dir: unknown) => client.callTool({ name: 'audit_wcag_buttons', arguments: { dir } })
+
+// The defects exist only in the temporary directory.
+const unlabelledButton = 'export const Bad = () => (\n  <button type="button"><svg /></button>\n)\n'
+const labelledButton = 'export const Good = () => <button type="button">Save</button>\n'
+
+describe('audit_wcag_buttons', () => {
+  it('is advertised with its schemas and a read-only hint', async () => {
+    const { tools } = await client.listTools()
+    const tool = tools.find((candidate) => candidate.name === 'audit_wcag_buttons')
+    expect(tool).toBeDefined()
+    expect(tool?.annotations?.readOnlyHint).toBe(true)
+    expect(tool?.inputSchema.properties).toHaveProperty('dir')
+    expect(tool?.outputSchema?.properties).toHaveProperty('violationCount')
+    expect(tool?.outputSchema?.properties).toHaveProperty('violations')
+  })
+
+  it('returns zero violations and no isError for a clean directory', async () => {
+    await writeFile(join(root, 'Good.tsx'), labelledButton)
+    const result = await audit('.')
+    expect(result.isError).toBeFalsy()
+    expect(result.structuredContent).toEqual({ violationCount: 0, violations: [] })
+    expect(textOf(result)).toBe('No button accessibility violations found in 1 files.')
+  })
+
+  it('reports a planted unlabelled button with isError true and structured detail', async () => {
+    await mkdir(join(root, 'src'))
+    await writeFile(join(root, 'src', 'Bad.tsx'), unlabelledButton)
+    await writeFile(join(root, 'src', 'Good.tsx'), labelledButton)
+
+    const result = await audit('.')
+
+    expect(result.isError).toBe(true)
+    expect(result.structuredContent).toMatchObject({
+      violationCount: 1,
+      violations: [{ file: 'src/Bad.tsx', line: 2, rule: 'button-without-name' }],
+    })
+    expect(textOf(result)).toContain('src/Bad.tsx:2 button-without-name')
+  })
+
+  it('reads only files that can hold JSX and skips dependencies', async () => {
+    await mkdir(join(root, 'node_modules', 'pkg'), { recursive: true })
+    await writeFile(join(root, 'node_modules', 'pkg', 'index.jsx'), unlabelledButton)
+    for (const name of ['a.ts', 'b.tsx', 'c.js', 'notes.md']) {
+      await writeFile(join(root, name), 'export {}\n')
+    }
+    const opened: string[] = []
+    await reconnect((path) => {
+      opened.push(basename(path))
+      return readFile(path)
+    })
+
+    const result = await audit('.')
+
+    expect(result.structuredContent).toEqual({ violationCount: 0, violations: [] })
+    expect(opened.sort()).toEqual(['b.tsx', 'c.js'])
+  })
+
+  it('refuses a path outside the root with an isError text result', async () => {
+    for (const dir of ['..', process.platform === 'win32' ? 'C:\\Windows' : '/etc']) {
+      const result = await audit(dir)
+      expect(result.isError, dir).toBe(true)
+      expect(textOf(result)).toMatch(/outside the allowed root/)
+      expect(textOf(result)).not.toContain(root)
+      expect(result.structuredContent).toBeUndefined()
+    }
+  })
+
+  it('answers a missing directory and a bad argument with isError', async () => {
+    const missing = await audit('does-not-exist')
+    expect(missing.isError).toBe(true)
+    expect(missing.content).toEqual([{ type: 'text', text: 'The directory was not found' }])
+    expect((await audit(42)).isError).toBe(true)
+  })
+
+  it('answers an unreadable file with isError naming the file', async () => {
+    await writeFile(join(root, 'Locked.tsx'), labelledButton)
+    await reconnect(() => Promise.reject(Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' })))
+    const result = await audit('.')
+    expect(result.isError).toBe(true)
+    expect(result.content).toEqual([{ type: 'text', text: 'A file could not be read: Locked.tsx' }])
   })
 })

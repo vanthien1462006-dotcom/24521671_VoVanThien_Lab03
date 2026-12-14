@@ -127,7 +127,7 @@ describe('withMcpClients', () => {
 })
 
 describe('withMcpClients with the real local audit server', () => {
-  it('starts it over stdio, exposes check_env_leaks to the agent, and runs it', async () => {
+  it('starts it over stdio, exposes both audit tools to the agent, and runs one', async () => {
     const root = await mkdtemp(join(tmpdir(), 'mcp-clients-real-'))
     try {
       await writeFile(join(root, 'a.ts'), 'export const a = 1\n')
@@ -140,7 +140,7 @@ describe('withMcpClients with the real local audit server', () => {
         const result = await execute({ dir: '.' }, { toolCallId: 't', messages: [] } as never)
         return { names: Object.keys(tools), result }
       })
-      expect(outcome.names).toEqual(['check_env_leaks'])
+      expect(outcome.names.sort()).toEqual(['audit_wcag_buttons', 'check_env_leaks'])
       expect(JSON.stringify(outcome.result)).toContain('"clean":true')
     } finally {
       await rm(root, { recursive: true, force: true })
