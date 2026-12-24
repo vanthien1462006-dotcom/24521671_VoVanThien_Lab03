@@ -5,9 +5,11 @@ import { createAvatarUploader } from './lib/cloudinaryAvatar.ts'
 import { connectDb } from './lib/db.ts'
 import { readApiEnv } from './lib/env.ts'
 import { createVerifyFirebaseToken } from './middleware/verifyFirebaseToken.ts'
+import { MatchModel } from './models/Match.ts'
 import { PostModel } from './models/Post.ts'
+import { MATCHDAY_CHANNEL, RESULT_RECORDED_EVENT, startCollectionChangeStream, toMatchPayload } from './realtime/collectionChangeStream.ts'
+import type { ChangeStreamHandle } from './realtime/collectionChangeStream.ts'
 import { startPostsChangeStream } from './realtime/postsChangeStream.ts'
-import type { PostsChangeStreamHandle } from './realtime/postsChangeStream.ts'
 import { createPusherPublisher } from './realtime/pusher.ts'
 import { createAvatarRouter } from './routes/avatar.ts'
 import { createMatchesRouter, createMongoMatchesRepository } from './routes/matches.ts'
@@ -31,18 +33,26 @@ async function main(): Promise<void> {
       })
     : undefined
 
-  let stream: PostsChangeStreamHandle | undefined
+  const streams: ChangeStreamHandle[] = []
   if (publisher) {
-    stream = startPostsChangeStream({
-      collection: { watch: (pipeline) => PostModel.watch(pipeline) },
-      publisher,
-      onError: (error) => {
-        console.error('Change stream stopped:', error instanceof Error ? error.name : typeof error)
-      },
-      onPublishError: (error) => {
-        console.error('Realtime publish failed:', error instanceof Error ? error.name : typeof error)
-      },
-    })
+    const onError = (error: unknown) => {
+      console.error('Change stream stopped:', error instanceof Error ? error.name : typeof error)
+    }
+    const onPublishError = (error: unknown) => {
+      console.error('Realtime publish failed:', error instanceof Error ? error.name : typeof error)
+    }
+    streams.push(
+      startPostsChangeStream({ collection: { watch: (pipeline) => PostModel.watch(pipeline) }, publisher, onError, onPublishError }),
+      startCollectionChangeStream({
+        collection: { watch: (pipeline) => MatchModel.watch(pipeline) },
+        channel: MATCHDAY_CHANNEL,
+        event: RESULT_RECORDED_EVENT,
+        toPayload: toMatchPayload,
+        publisher,
+        onError,
+        onPublishError,
+      }),
+    )
   } else {
     console.error('Realtime is off: no Pusher configuration.')
   }
@@ -75,7 +85,7 @@ async function main(): Promise<void> {
     }
     shuttingDown = true
     try {
-      await stream?.stop()
+      await Promise.all(streams.map((stream) => stream.stop()))
       await new Promise<void>((resolve, reject) => {
         server.close((error) => (error ? reject(error) : resolve()))
       })
