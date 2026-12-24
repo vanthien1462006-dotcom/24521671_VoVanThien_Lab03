@@ -14,6 +14,7 @@ Repository rulebook for any coding agent that works in this repository. It is sh
 - Language: TypeScript in strict mode (`erasableSyntaxOnly`, so no enums and no constructor parameter properties). Validation with Zod 4, imported as `import * as z from 'zod/v4'`.
 - Web (`apps/web`): React 19, Vite 8, CSS Modules with design tokens in `apps/web/src/styles/tokens.css`, Firebase modular client SDK, Pusher for realtime.
 - API (`apps/api`): Express 5, Mongoose 9, Multer 2.5 or newer, Firebase Admin for token verification, signed direct upload to Cloudinary.
+- Relational data and limits (`apps/api`, Bonus 2): PostgreSQL through Prisma 7 (`prisma-client` generator, `@prisma/adapter-pg`, URL in `prisma.config.ts`), Redis through `redis` (node-redis) for rate-limit counters. Audit rows are written only with a parameterized tagged template (`$executeRaw`), never `$executeRawUnsafe`.
 - Agents (`packages/*`): `@modelcontextprotocol/server` v2 for MCP servers, `ai` 7 with `@ai-sdk/google` for the agent. The model id and the API key come from environment variables.
 - Tests: Vitest for unit and integration tests, Playwright for the end-to-end smoke test.
 - Node 22 or newer. A package that is not listed in `TASK_DECOMPOSITION.md` section 9.3 needs an approval row before it is installed.

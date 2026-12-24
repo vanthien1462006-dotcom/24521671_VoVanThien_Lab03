@@ -6,7 +6,7 @@ Project rules are in `Agent.md` and `project-rules.md`. `TASK_DECOMPOSITION.md` 
 
 ## Status
 
-The code for the in-class work is in the tree: Exercises 0.1 to 2.2, 3.1 and 3.2, and Sprints 1 to 3. Homeworks 1, 2 and 3 and Bonus 1 are built and described below. Bonus 2 to 4 are not built yet.
+The code for the in-class work is in the tree: Exercises 0.1 to 2.2, 3.1 and 3.2, and Sprints 1 to 3. Homeworks 1, 2 and 3 and Bonuses 1 and 2 are built and described below. Bonus 3 and 4 are not built yet.
 
 - **Web app:** email sign-up and sign-in with Firebase, an evidence feed with Like, Verify and Share toggles, a stories strip, a signed image upload with progress, and realtime inserts through Pusher when it is configured. If the API cannot be reached, the feed shows labelled sample posts, one of them with a moderator badge. A second view (`#streak`) tracks the losing streak of the sample club Man Dan FC. Sentry error and performance reporting starts only when a DSN is configured.
 - **API:** the routes listed below, a Firebase ID token guard on every route that writes, and MongoDB Change Streams that publish new posts and new match results.
@@ -33,6 +33,7 @@ The automated tests replace every external service with a fake. What has and has
 - Node.js 22.18 or newer (the API and the MCP server run `.ts` files without a build step).
 - npm 10 or newer.
 - To run the API: MongoDB as a replica set (Change Streams need one), a Firebase project and a Cloudinary account. Pusher is optional.
+- For moderation and shared rate limits (Bonus 2): Docker, to run PostgreSQL and Redis from `compose.yaml`. Both are optional; see Bonus 2.
 
 ## Commands
 
@@ -51,6 +52,9 @@ Run them from the repository root.
 | `npm run test:e2e` | Build the web app with placeholder settings, serve it and run the Playwright specs |
 | `npm run build` | Build every workspace that has a build script |
 | `npm run start:stdio -w @uits3t/mcp-audit-server` | Start the MCP server over stdio (`start:http` for HTTP) |
+| `docker compose up -d` | Start PostgreSQL and Redis on 127.0.0.1 (needs the `POSTGRES_*` values in `.env`) |
+| `npm run db:deploy -w @uits3t/api` | Apply the Prisma migrations to `DATABASE_URL` (`db:migrate` makes a new one in development) |
+| `npm run grant-role -w @uits3t/api -- <firebaseUid> moderator` | Grant a role; the grant and its audit row are written in one transaction |
 | `node --env-file=.env packages/mcp-audit-server/agent/cli.ts "what to check"` | Run the QA agent; needs `GOOGLE_GENERATIVE_AI_API_KEY` and `QA_AGENT_MODEL` |
 
 Start `dev:web` and `dev:api` in two terminals. The web dev server proxies `/api` to `http://localhost:3001`; set `VITE_DEV_API_TARGET` to change that.
@@ -66,6 +70,7 @@ Copy `.env.example` to `.env`. The `.env` file is ignored by Git. `.env.example`
 - The API does not start without `CLIENT_ORIGIN` (locally `http://localhost:5173`), `MONGODB_URI` and the three `CLOUDINARY_*` credentials.
 - Realtime needs all four `PUSHER_*` values for the API and `VITE_PUSHER_KEY` with `VITE_PUSHER_CLUSTER` for the web app. Leave them all empty to turn it off.
 - `VITE_SENTRY_DSN` turns Sentry on; it must be an `https:` DSN. `VITE_SENTRY_TRACES_SAMPLE_RATE` (0 to 1, default 0.1) sets the share of page loads that send a trace. Never commit a Sentry auth token.
+- `DATABASE_URL` (`postgresql://…`) turns on moderation; without it the moderation routes answer `503`. `REDIS_URL` (`redis://…`) keeps the sign rate-limit counters in Redis; without it they are kept in memory. `SIGN_RATE_LIMIT_PER_MINUTE` (1 to 1000, default 10) sets the limit. `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` are read by `compose.yaml` only.
 - A service-account JSON file stays outside Git. Point `GOOGLE_APPLICATION_CREDENTIALS` at it with an absolute path: `dev:api` runs inside `apps/api`.
 
 ## API routes
@@ -77,14 +82,17 @@ Errors have the body `{ "error": "<generic text>" }`. "Bearer" means a Firebase 
 | `GET /api/health` | none | none | `200 { "status": "ok" }` |
 | `GET /api/v2/posts` | none | none | `200`, at most 20 posts, newest first |
 | `POST /api/v2/posts` | Bearer | `{ caption, mediaUrl, clientRequestId? }` | `201`, the stored post; `200`, the same post for a repeated `clientRequestId`; `409` if another user used it |
-| `POST /api/v2/media/sign` | Bearer | `{ mimeType, size }` | `200`, the signed upload parameters |
+| `POST /api/v2/media/sign` | Bearer | `{ mimeType, size }` | `200`, the signed upload parameters; `429` with `Retry-After` past the per-minute limit |
+| `POST /api/v2/posts/:id/verify` | Bearer, moderator | `{ reason? }` | `200 { _id, moderatorVerified: true }`; `403` without the role; `404` for an unknown post; `503` without PostgreSQL |
+| `DELETE /api/v2/posts/:id/verify` | Bearer, moderator | `{ reason? }` | `200 { _id, moderatorVerified: false }`; same errors |
+| `GET /api/v2/users/me` | Bearer | none | `200 { roles }`; `503` without PostgreSQL |
 | `POST /api/v2/users/me/avatar` | Bearer | multipart field `avatar`: JPEG, PNG or WebP up to 5 MB | `200 { "avatarUrl" }` |
 | `GET /api/v2/matches` | none | none | `200`, at most 100 matches, newest matchday first |
 | `POST /api/v2/matches` | Bearer | `{ matchday, opponent, result, goalsFor, goalsAgainst, playedAt, clientRequestId? }` | `201`, the stored match; `200` for a repeated `clientRequestId`; `409` for a matchday that exists or an id another user used |
 
 The avatar route checks the file's first bytes against its declared type. The web app has no avatar form yet.
 
-With Pusher configured, each inserted post is published on channel `posts` as event `inserted`, and each inserted match on channel `matchday` as event `result-recorded`. Both payloads carry the `clientRequestId` when the document has one.
+With Pusher configured, each inserted post is published on channel `posts` as event `inserted`, and each inserted match on channel `matchday` as event `result-recorded`. Both payloads carry the `clientRequestId` when the document has one. A change to a post's moderator verification is published on `posts` as event `updated`.
 
 ## Direct media upload architecture
 
@@ -253,6 +261,48 @@ Slide 36. One user intent (one submit) creates at most one post, however many cl
 - The queue belongs to one browser profile. Another device or browser does not see it. Private windows may drop IndexedDB when they close, or not offer it at all; the queue then lasts only as long as the page.
 - HTTP status is read from the error text of the network helpers ("… failed with status 409"), because they do not expose a status field.
 - Checked by Vitest and by Playwright ([`bonus1.spec.ts`](tests/e2e/bonus1.spec.ts)) with the network mocked and the browser's real IndexedDB. Airplane mode against real MongoDB, Pusher and Cloudinary has not been run.
+
+## Bonus 2: polyglot data layer
+
+Each kind of data lives in the store that fits it.
+
+| Data | Store | Why |
+| --- | --- | --- |
+| Posts, matches, likes | MongoDB | Flexible documents, read as a feed; Change Streams drive realtime |
+| Users, roles, user roles | PostgreSQL | Relations with foreign keys and a composite primary key; a role check is a join |
+| Moderation audit log | PostgreSQL | Append only: a trigger rejects `UPDATE`, `DELETE` and `TRUNCATE`, and a `CHECK` limits the action names |
+| Sign rate-limit counters | Redis | Short-lived counters with `EXPIRE`, shared by every API instance |
+
+### Schema and migration
+
+- [`schema.prisma`](apps/api/prisma/schema.prisma): `users` (uuid id, unique `firebase_uid`), `roles` (`member`, `moderator`, seeded by the migration), `user_roles` (primary key `user_id, role_id`) and `moderation_audit_log` (identity id, actor, target, action, reason, timestamp; index on target and time).
+- The migration in [`prisma/migrations`](apps/api/prisma/migrations) is the Prisma diff plus hand-written SQL for the check constraint, the append-only trigger and the role seed.
+- [`moderationAudit.ts`](apps/api/src/lib/moderationAudit.ts) writes rows with a tagged-template `$executeRaw`, so every value is a bound parameter.
+
+### Docker steps
+
+1. Fill `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `DATABASE_URL` and `REDIS_URL` in `.env`.
+2. `docker compose up -d`. PostgreSQL 18.7 and Redis 8.12.2 listen on 127.0.0.1 only. Redis keeps nothing on disk.
+3. `npm run db:deploy -w @uits3t/api` applies the migration. `npm install` already ran `prisma generate`; the client is written to `apps/api/src/generated` and ignored by Git.
+4. `npm run grant-role -w @uits3t/api -- <firebaseUid> moderator`.
+5. Start the API. Its log says which parts are off when a URL is missing; it never prints a URL.
+
+### Moderation flow
+
+- `requireRole` ([`requireRole.ts`](apps/api/src/middleware/requireRole.ts)) answers `401` without a token, `503` without PostgreSQL and `403` without the role. The user row is created or refreshed on the first request.
+- [`moderation.ts`](apps/api/src/routes/moderation.ts) writes the audit row first, then changes `moderatorVerified` in MongoDB. If MongoDB fails, it appends a `post_verify_reverted` row and answers `500`, so the log never claims a change that did not happen without saying so.
+- The change stream publishes the updated post; every open feed swaps the card and shows the "Moderator verified" badge. A moderator sees one button per card that verifies the post or removes the verification; other users do not.
+
+### Rate limit
+
+[`rateLimit.ts`](apps/api/src/lib/rateLimit.ts) is a sliding-window counter per uid: the current minute's count plus the previous minute's count weighted by how much of it still overlaps the window. Over the limit the sign route answers `429` with `Retry-After`. If Redis fails, the request is allowed and the error name is logged (fail open), so a Redis outage does not stop uploads.
+
+### Bonus 2 limits
+
+- Without Redis each API instance counts on its own, so the real limit is the setting times the number of instances.
+- The CLI has no signed-in actor; its audit row names the granted user as actor and says in `reason` that the command granted the role.
+- A MongoDB write and a PostgreSQL write cannot share a transaction; the revert row is the compensation.
+- Checked by Vitest with fakes for Prisma, Redis and MongoDB. The migration, the trigger and a live grant have not been run against PostgreSQL in this session (Docker was not running).
 
 ## Hiring skills and where this repository shows them (Exercise 3.2)
 
