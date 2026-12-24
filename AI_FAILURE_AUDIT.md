@@ -46,7 +46,7 @@ Logged 2026-11-12 20:21, task H2-T17 (WBS row H2-T17).
 
 ## Lab 6
 
-Prompts are quoted as typed, in Vietnamese, from the author's session transcript, with an English translation. Verification is command or test output; no screenshot belongs to these entries. The section holds every real defect found in the Lab 6 exercises, homeworks and bonus homeworks: Failures #04 to #15.
+Prompts are quoted as typed, in Vietnamese, from the author's session transcript, with an English translation. Verification is command or test output; no screenshot belongs to these entries. The section holds every real defect found in the Lab 6 exercises, homeworks and bonus homeworks: Failures #04 to #16.
 
 ## Failure #04: the text and secret checks in the spec could not run
 
@@ -311,3 +311,19 @@ git add -- TASK_DECOMPOSITION.md && git commit -q -m "docs(spec): flush the offl
 **Verification:** the model saw the missing gate output right after the commit. It moved the untracked spec out of the tree and ran the gate on the committed tree: 75 test files and 687 tests passed, 20 end-to-end tests passed, "GATE OK".
 
 **Engineering Fix (no code change):** the commit was left as it is (no amend). Every later commit, documentation included, goes through the gate script again.
+
+## Failure #16: the audit writer was written without a failing test first
+
+Date: 2026-12-24. Work item: L6B2-T05 (commit 06ba235).
+
+**Prompt:** "sau khi xong từng HW hoặc Bonus thì cứ tiếp tục làm tiếp cho xong các HW hoặc bonus tiếp theo nhé" (After each homework or bonus, carry on with the next one.)
+
+**AI Code:** `apps/api/src/lib/moderationAudit.ts` and `apps/api/src/lib/moderationAudit.test.ts` were written in one step and run together for the first time, already passing.
+
+**Bug:** AGENTS.md says to write the test first for pure logic. The tests of the audit writer were never seen failing, so nothing showed that they could catch the defect they exist for: a value placed inside the SQL text instead of passed as a parameter.
+
+**Root cause:** the model wrote the writer and its test as one unit to save a step, and did not run the test against a missing or wrong implementation first.
+
+**Verification:** after the fact, the model replaced the tagged template with a mutant that puts `targetId` inside the SQL text between quotes, and ran `npx vitest run --project api apps/api/src/lib/moderationAudit.test.ts`: 2 tests failed and 3 passed ("inserts one row with every value as a parameter, never inside the SQL text" and "passes a missing reason as null"). The file was then restored from a copy; `git status` showed no change.
+
+**Engineering Fix (no code change):** the tests catch the defect, so the commit stays as it is. Later pure-logic rows write and run the test before the implementation.
