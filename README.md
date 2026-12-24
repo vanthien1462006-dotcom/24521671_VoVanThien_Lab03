@@ -6,7 +6,7 @@ Project rules are in `Agent.md` and `project-rules.md`. `TASK_DECOMPOSITION.md` 
 
 ## Status
 
-The code for the in-class work is in the tree: Exercises 0.1 to 2.2, 3.1 and 3.2, and Sprints 1 to 3. The three homeworks are not built.
+The code for the in-class work is in the tree: Exercises 0.1 to 2.2, 3.1 and 3.2, and Sprints 1 to 3. Homework 1 is built and described below. Homeworks 2 and 3 and the bonus homeworks are not built yet.
 
 - **Web app:** email sign-up and sign-in with Firebase, an evidence feed with Like, Verify and Share toggles, a stories strip, a signed image upload with progress, and realtime inserts through Pusher when it is configured. If the API cannot be reached, the feed shows labelled sample posts, one of them with a moderator badge.
 - **API:** the routes listed below, a Firebase ID token guard on every route that writes, and a MongoDB Change Stream that publishes new posts.
@@ -114,6 +114,44 @@ The lifetime depends on the server clock. A clock more than 5 minutes slow makes
 ### Residual risk
 
 The API cannot read the bytes of a direct upload. What limits abuse is the signed parameters, the client-side 5 MB and MIME check, Cloudinary's own validation, the Firebase-guarded signing route, and the URL rule in step 3. A signed-in user could still upload a file of another type that Cloudinary accepts. The small avatar route (Exercise 1.2) is the one exception that receives bytes, and it checks them itself.
+
+## Homework 1: media social platform
+
+### Features
+
+- **Stories carousel** ([`StoriesCarousel.tsx`](apps/web/src/components/StoriesCarousel.tsx)): a `<section>` with `aria-roledescription="carousel"`, a heading, and Previous and Next buttons that scroll the list by one story. Focus stays on the button that was pressed. The list can take focus and also scrolls with the Left and Right arrow keys. Scrolling snaps to each story, and it is smooth only when the user has not asked for reduced motion.
+- **Optimistic post** ([`submitEvidencePost.ts`](apps/web/src/lib/submitEvidencePost.ts)): when the form is sent, a pending card with the local preview appears at the top of the feed at once. It is marked `aria-busy`, shows a `<progress>` bar and the text "Posting… not visible to others yet.", and has no Like, Verify or Share buttons. When the API answers, the pending card is replaced by the stored post. If any step fails, the card is removed and the form shows an alert.
+- **Picker and form** ([`ImageUpload.tsx`](apps/web/src/components/ImageUpload.tsx), [`EvidenceUploadForm.tsx`](apps/web/src/components/EvidenceUploadForm.tsx)): the picker only chooses and checks the file (JPEG, PNG or WebP, at most 5 MB). The upload starts when the form is submitted. While a post is being sent, the submit button cannot be pressed again.
+
+### Sign, upload and persist on submit
+
+1. The form gives the caption and the file to `submitEvidencePost`.
+2. A pending post with the id `pending-<uuid>` and a `blob:` preview URL is added to the feed.
+3. The browser asks `POST /api/v2/media/sign` for a signature, uploads the file to Cloudinary with progress, and then calls `POST /api/v2/posts` with the caption and the returned URL (the three steps above).
+4. The stored post replaces the pending one. If the send is aborted while `POST /api/v2/posts` is open, the post may already exist on the server, so it is still confirmed. An abort before that step stops the upload and removes the pending card; the feed aborts the send when it unmounts. The preview URL is revoked in every case.
+
+### Feed reducer rules
+
+All feed changes go through the pure [`feedReducer.ts`](apps/web/src/lib/feedReducer.ts), so the result does not depend on the order in which the API, Pusher and the form answer.
+
+| Action | Effect |
+| --- | --- |
+| `LOADED` | Takes the posts from the API and keeps, in front, any post already shown that the API list does not have yet, such as a pending post or a realtime insert. |
+| `DELTA` | Adds a realtime post at the top, unless a post with that id is already shown. |
+| `OPTIMISTIC_ADD` | Adds the pending post at the top. |
+| `CONFIRM` | Replaces the pending post with the stored one in the same place. If Pusher already delivered the stored post, only the pending post is removed, so no post is shown twice. |
+| `ROLLBACK` | Removes the pending post with that id, and nothing else. |
+
+An action that changes nothing returns the same state object, so React does not render again.
+
+### Sample data label
+
+If the API cannot be reached, the feed shows the labelled sample posts. A pending post is shown above them while it is being sent.
+
+### Homework 1 limits
+
+- The API cannot inspect the bytes of a direct upload (see Residual risk). The 5 MB and MIME checks in the browser and on the sign route only cover the values the browser reports.
+- The new flows are checked by Vitest and by Playwright with the API, Firebase and Cloudinary mocked. They have not been run against real Firebase, MongoDB Atlas, Pusher or Cloudinary.
 
 ## Hiring skills and where this repository shows them (Exercise 3.2)
 
