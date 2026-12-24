@@ -1,15 +1,20 @@
-import { readdir, readFile, stat } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { lstat, readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { basename, join, relative } from 'node:path'
-import { McpServer } from '@modelcontextprotocol/server'
+import { acceptedContent, inputRequired, inputResponse, McpServer } from '@modelcontextprotocol/server'
+import * as z from 'zod/v4'
 import { findUnignoredEnvFiles, PathOutsideRootError, resolveInsideRoot } from '@uits3t/mcp-audit-server'
 import { SERVER_INFO } from './index.ts'
 import { checkAuditUrl } from './lib/auditUrlPolicy.ts'
+import { buildUnifiedDiff, DiffMatchError } from './lib/buildUnifiedDiff.ts'
 import { findRouteViolations, parseAriaSnapshot } from './lib/parseAriaSnapshot.ts'
 import { scanEnvSecrets } from './lib/scanEnvSecrets.ts'
 import type { SecretFinding } from './lib/scanEnvSecrets.ts'
 import {
   AuditWcagRouteInput,
   AuditWcagRouteOutput,
+  ProposeA11yPatchInput,
+  ProposeA11yPatchOutput,
   ScanEnvSecretsInput,
   ScanEnvSecretsOutput,
 } from './schemas.ts'
@@ -42,6 +47,8 @@ export interface DevAgentServerOptions {
   allowedOrigins?: string
   /** Starts a browser. Defaults to headless Chromium from the installed `playwright`. */
   launchBrowser?: LaunchBrowser
+  /** Writes an approved patch. Defaults to `fs.writeFile`; tests inject one that counts writes. */
+  writeFileImpl?: (path: string, text: string) => Promise<void>
 }
 
 /** Loaded only when a route is audited, so the other tools and the tests never start Playwright. */
@@ -219,6 +226,49 @@ function summariseRoute(result: AuditWcagRouteResult): string {
   return [`Found ${result.violationCount} accessibility violations on ${result.url}:`, ...lines].join('\n')
 }
 
+const PROTECTED_SEGMENTS = new Set(['node_modules', '.git'])
+const APPROVAL_KEY = 'approve'
+const ApprovalSchema = z.object({
+  approve: z.boolean().describe('true writes the change shown above; false leaves the file as it is'),
+})
+
+/** Resolves a patch target inside the root and refuses `.env*` files, `node_modules`, `.git` and links. */
+async function resolvePatchTarget(rootDir: string, requested: string): Promise<{ full: string; shown: string }> {
+  let full: string
+  try {
+    full = resolveInsideRoot(rootDir, requested)
+  } catch (error) {
+    if (error instanceof PathOutsideRootError) {
+      throw new ToolFailure(error.message)
+    }
+    throw error
+  }
+  const shown = toPosix(relative(rootDir, full))
+  if (shown === '' || shown.split('/').some((segment) => PROTECTED_SEGMENTS.has(segment))) {
+    throw new ToolFailure('Files in node_modules or .git cannot be patched')
+  }
+  if (basename(full).startsWith('.env')) {
+    throw new ToolFailure('.env files cannot be patched')
+  }
+  let info
+  try {
+    info = await lstat(full)
+  } catch {
+    throw new ToolFailure('The file was not found')
+  }
+  if (info.isSymbolicLink() || !info.isFile()) {
+    throw new ToolFailure('Only a regular file can be patched')
+  }
+  if (info.size > MAX_FILE_BYTES) {
+    throw new ToolFailure('The file is too large to patch')
+  }
+  return { full, shown }
+}
+
+function hashOf(text: string): string {
+  return createHash('sha256').update(text).digest('hex')
+}
+
 /** Turns a failure the model can act on into an `isError` result; anything else is a bug and propagates. */
 function failureResult(error: unknown) {
   if (error instanceof ToolFailure) {
@@ -228,7 +278,7 @@ function failureResult(error: unknown) {
 }
 
 export function createDevAgentServer(options: DevAgentServerOptions): McpServer {
-  const { rootDir, launchBrowser = launchChromium } = options
+  const { rootDir, launchBrowser = launchChromium, writeFileImpl = (path: string, text: string) => writeFile(path, text) } = options
   const allowedOrigins = 'allowedOrigins' in options ? options.allowedOrigins : process.env.AUDIT_ALLOWED_ORIGINS
   const server = new McpServer({ name: SERVER_INFO.name, version: SERVER_INFO.version })
 
@@ -273,6 +323,63 @@ export function createDevAgentServer(options: DevAgentServerOptions): McpServer 
         return result.violationCount === 0
           ? { content, structuredContent: result }
           : { isError: true, content, structuredContent: result }
+      } catch (error) {
+        return failureResult(error)
+      }
+    },
+  )
+
+  server.registerTool(
+    'propose_a11y_patch',
+    {
+      title: 'Propose an accessibility patch',
+      description:
+        'Replace one exact text in one file inside the root to fix an accessibility problem. The unified diff is shown to the human, and the file is written only if the human accepts. Paths outside the root, .env files, node_modules and .git are refused.',
+      inputSchema: ProposeA11yPatchInput,
+      outputSchema: ProposeA11yPatchOutput,
+      annotations: { readOnlyHint: false, destructiveHint: false },
+    },
+    async ({ path, find, replace, reason }, ctx) => {
+      try {
+        const target = await resolvePatchTarget(rootDir, path)
+        const original = await readText(target.full, target.shown)
+        if (original === undefined) {
+          throw new ToolFailure('The file is binary or too large to patch')
+        }
+        let built
+        try {
+          built = buildUnifiedDiff({ path: target.shown, original, find, replace })
+        } catch (error) {
+          throw error instanceof DiffMatchError ? new ToolFailure(error.message) : error
+        }
+        // Fail closed: without elicitation there is no human to approve, so nothing is written.
+        if (server.server.getClientCapabilities()?.elicitation === undefined) {
+          throw new ToolFailure('This client cannot ask a human to approve the change, so nothing was written.')
+        }
+
+        const answer = inputResponse(ctx.mcpReq.inputResponses, APPROVAL_KEY)
+        if (answer.kind === 'missing') {
+          return inputRequired({
+            inputRequests: {
+              [APPROVAL_KEY]: inputRequired.elicit({
+                message: `Apply this change to ${target.shown}?\nReason: ${reason}\n\n${built.diff}`,
+                requestedSchema: ApprovalSchema,
+              }),
+            },
+            requestState: hashOf(built.diff),
+          })
+        }
+        // The diff is rebuilt on every round; the answer counts only for the diff the human saw.
+        if (ctx.mcpReq.requestState?.() !== hashOf(built.diff)) {
+          throw new ToolFailure('The file changed after the diff was shown, so nothing was written. Propose the change again.')
+        }
+        const approved = acceptedContent(ctx.mcpReq.inputResponses, APPROVAL_KEY, ApprovalSchema)?.approve === true
+        if (approved) {
+          await writeFileImpl(target.full, built.updated)
+        }
+        const result = { applied: approved, path: target.shown, diff: built.diff }
+        const text = approved ? `Applied the change to ${target.shown}.` : `The human did not approve; ${target.shown} was not changed.`
+        return { content: [{ type: 'text' as const, text }], structuredContent: result }
       } catch (error) {
         return failureResult(error)
       }

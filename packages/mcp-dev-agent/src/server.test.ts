@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
@@ -197,5 +197,140 @@ describe('audit_wcag_route', () => {
     expect(textOf(result)).toMatch(/redirect/i)
     expect(fake.ariaSnapshot).not.toHaveBeenCalled()
     expect(fake.close).toHaveBeenCalledTimes(1)
+  })
+})
+
+const ORIGINAL = 'export function Like() {\n  return <button>♥</button>\n}\n'
+const FIND = '<button>♥</button>'
+const REPLACE = '<button type="button" aria-label="Like">♥</button>'
+
+let writes: string[] = []
+
+type Answer = 'accept' | 'decline' | 'cancel' | 'accept-false'
+
+interface Connected {
+  client: Client
+  messages: string[]
+}
+
+async function connectForPatch(answer: Answer | undefined, onAsk?: () => Promise<void>): Promise<Connected> {
+  writes = []
+  handler = createMcpHandler(() =>
+    createDevAgentServer({
+      rootDir: root,
+      allowedOrigins: '',
+      writeFileImpl: async (path, text) => {
+        writes.push(path)
+        await writeFile(path, text)
+      },
+    }),
+  )
+  const transport = new StreamableHTTPClientTransport(new URL('http://test.local/mcp'), {
+    fetch: (url, init) => handler.fetch(new Request(url, init)),
+  })
+  const capabilities = answer === undefined ? {} : { capabilities: { elicitation: { form: {} } } }
+  const instance = new Client({ name: 'test-harness', version: '1.0.0' }, { versionNegotiation: { mode: 'auto' }, ...capabilities })
+  const messages: string[] = []
+  if (answer !== undefined) {
+    instance.setRequestHandler('elicitation/create', async (request) => {
+      messages.push(request.params.message)
+      await onAsk?.()
+      if (answer === 'accept') return { action: 'accept' as const, content: { approve: true } }
+      if (answer === 'accept-false') return { action: 'accept' as const, content: { approve: false } }
+      return { action: answer }
+    })
+  }
+  await instance.connect(transport)
+  client = instance
+  return { client: instance, messages }
+}
+
+
+const args = (path = 'src/Like.tsx', find = FIND) => ({ path, find, replace: REPLACE, reason: 'Give the button a type and a name' })
+
+describe('propose_a11y_patch', () => {
+  beforeEach(async () => {
+    await mkdir(join(root, 'src'))
+    await writeFile(join(root, 'src', 'Like.tsx'), ORIGINAL)
+  })
+
+  it('is advertised as not read-only and not destructive, with the 11.2 schemas', async () => {
+    await connectForPatch('decline')
+    const { tools } = await client.listTools()
+    const tool = tools.find((candidate) => candidate.name === 'propose_a11y_patch')
+    expect(tool?.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false })
+    expect(Object.keys(tool?.inputSchema.properties ?? {}).sort()).toEqual(['find', 'path', 'reason', 'replace'])
+    expect(Object.keys(tool?.outputSchema?.properties ?? {}).sort()).toEqual(['applied', 'diff', 'path'])
+    expect(tools.map((candidate) => candidate.name).sort()).toEqual(['audit_wcag_route', 'propose_a11y_patch', 'scan_env_secrets'])
+  })
+
+  it('shows the exact diff to the human and writes once on accept', async () => {
+    const { messages } = await connectForPatch('accept')
+    const result = await client.callTool({ name: 'propose_a11y_patch', arguments: args() })
+    expect(result.isError).toBeFalsy()
+    const output = result.structuredContent as { applied: boolean; path: string; diff: string }
+    expect(output.applied).toBe(true)
+    expect(output.path).toBe('src/Like.tsx')
+    expect(output.diff).toContain(`+  return ${REPLACE}`)
+    expect(messages).toHaveLength(1)
+    expect(messages[0]).toContain(output.diff)
+    expect(messages[0]).toContain('Give the button a type and a name')
+    expect(writes).toHaveLength(1)
+    expect(await readFile(join(root, 'src', 'Like.tsx'), 'utf8')).toBe(ORIGINAL.replace(FIND, REPLACE))
+  })
+
+  for (const answer of ['decline', 'cancel', 'accept-false'] as const) {
+    it(`writes nothing when the human answers ${answer}`, async () => {
+      await connectForPatch(answer)
+      const result = await client.callTool({ name: 'propose_a11y_patch', arguments: args() })
+      expect(result.isError).toBeFalsy()
+      expect(result.structuredContent).toMatchObject({ applied: false, path: 'src/Like.tsx' })
+      expect(writes).toEqual([])
+      expect(await readFile(join(root, 'src', 'Like.tsx'), 'utf8')).toBe(ORIGINAL)
+    })
+  }
+
+  it('fails closed with isError when the client cannot elicit', async () => {
+    await connectForPatch(undefined)
+    const result = await client.callTool({ name: 'propose_a11y_patch', arguments: args() })
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toMatch(/cannot ask/i)
+    expect(writes).toEqual([])
+    expect(await readFile(join(root, 'src', 'Like.tsx'), 'utf8')).toBe(ORIGINAL)
+  })
+
+  it('writes nothing when the file changes while the human decides', async () => {
+    await connectForPatch('accept', async () => {
+      await writeFile(join(root, 'src', 'Like.tsx'), ORIGINAL.replace('Like()', 'Like(props)'))
+    })
+    const result = await client.callTool({ name: 'propose_a11y_patch', arguments: args() })
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toMatch(/changed/i)
+    expect(writes).toEqual([])
+  })
+
+  it('refuses paths outside the root, .env files, node_modules and .git without asking', async () => {
+    const ask = vi.fn(async () => {})
+    await connectForPatch('accept', ask)
+    await writeFile(join(root, '.env.local'), 'A=<button>♥</button>\n')
+    await mkdir(join(root, 'node_modules'))
+    await writeFile(join(root, 'node_modules', 'x.tsx'), ORIGINAL)
+    for (const path of ['../outside.tsx', '.env.local', '.env.example', 'node_modules/x.tsx', 'src/../node_modules/x.tsx', '.git/config']) {
+      const result = await client.callTool({ name: 'propose_a11y_patch', arguments: args(path) })
+      expect(result.isError, path).toBe(true)
+    }
+    expect(ask).not.toHaveBeenCalled()
+    expect(writes).toEqual([])
+  })
+
+  it('reports a find text that does not match exactly once as isError', async () => {
+    await connectForPatch('accept')
+    for (const find of ['<a>', 'button']) {
+      const result = await client.callTool({ name: 'propose_a11y_patch', arguments: args('src/Like.tsx', find) })
+      expect(result.isError, find).toBe(true)
+    }
+    const missing = await client.callTool({ name: 'propose_a11y_patch', arguments: args('src/Missing.tsx') })
+    expect(missing.isError).toBe(true)
+    expect(writes).toEqual([])
   })
 })
