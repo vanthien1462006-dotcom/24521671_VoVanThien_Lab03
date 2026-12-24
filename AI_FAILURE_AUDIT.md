@@ -160,3 +160,46 @@ Date: written 2026-12-11, found and fixed 2026-12-24. Work items: L6-T01 (plan),
 
 **Engineering Fix (Commits 146e8a2 and 5b9c21e):** the plan now says `LOADED` merges: posts already shown that the loaded list lacks stay in front, with no duplicate `_id`. Covered by `apps/web/src/lib/feedReducer.test.ts` and by the unchanged hook test above.
 
+## Failure #09: a commit was made although the lint step failed
+
+Date: 2026-12-24. Work items: L6H2-T02 (commit e33363c), L6H2-T18 (fixed).
+
+**Prompt:** "sau khi xong từng HW hoặc Bonus thì cứ tiếp tục làm tiếp cho xong các HW hoặc bonus tiếp theo nhé" (After each homework or bonus, carry on with the next one.)
+
+**AI Code:** the command the model ran to gate and commit the row:
+
+```sh
+sh gate.sh 2>&1 | grep -E "Tests |passed|failed|GATE|error" | tail -4 && git add <files> && git commit -m "feat(mcp): add dev agent tool schemas"
+```
+
+**Bug:** `npm run lint` failed (`'_find' is assigned a value but never used` in `packages/mcp-dev-agent/src/schemas.test.ts`), the gate printed "VERIFY FAILED", and the commit was still made. AGENTS.md requires every step to pass before a commit.
+
+**Root cause:** the exit status of a pipeline is the status of its last command, `tail`, which succeeded. The `&&` therefore never saw the gate fail. The model read only the filtered output and did not check for "GATE OK" before committing.
+
+**Verification:** the output of that command showed the ESLint error above the commit line; `npx eslint .` reported the same error on commit e33363c.
+
+**Engineering Fix (Commits c51b266 and 6d4dad0):** a spec row and a fix commit that builds the input without the unused binding (no amend, as the rules forbid it). Every later commit goes through a script that commits only when the gate output contains "GATE OK".
+
+## Failure #10: the patch tool refused every change requested over stdio
+
+Date: 2026-12-24. Work items: L6H2-T08 (code), L6H2-T19 (fixed).
+
+**Prompt:** "sau khi xong từng HW hoặc Bonus thì cứ tiếp tục làm tiếp cho xong các HW hoặc bonus tiếp theo nhé" (After each homework or bonus, carry on with the next one.)
+
+**AI Code:** `packages/mcp-dev-agent/src/server.ts` (commit 8dfaf96):
+
+```ts
+// Fail closed: without elicitation there is no human to approve, so nothing is written.
+if (server.server.getClientCapabilities()?.elicitation === undefined) {
+  throw new ToolFailure('This client cannot ask a human to approve the change, so nothing was written.')
+}
+```
+
+**Bug:** the dev agent reaches the tools through the `@ai-sdk/mcp` client over stdio. That client negotiates protocol 2026-07-28 and declares `elicitation` in each request's `_meta` envelope; on that connection `getClientCapabilities()` returned `undefined`. Every patch was refused with "cannot ask a human", so the agent could never apply an approved fix. It failed closed, so nothing unsafe was written.
+
+**Root cause:** the model checked the capability where a 2025 connection keeps it and tested only with the SDK's own client over HTTP, where the check happened to pass. It did not test the transport and client that the agent actually uses.
+
+**Verification:** a probe with the real stdio entry and the `@ai-sdk/mcp` client printed the envelope `{"io.modelcontextprotocol/clientCapabilities":{"elicitation":{}}}` next to `getClientCapabilities() === undefined`. The new `src/stdioElicitation.test.ts` failed on the unchanged code (2 failed) and passes after the fix.
+
+**Engineering Fix (Commits 9e23a3f and 17b82b0):** the tool reads `CLIENT_CAPABILITIES_META_KEY` from the request envelope first and falls back to the `initialize` capabilities. Covered by `packages/mcp-dev-agent/src/stdioElicitation.test.ts` ("asks the human with the diff and writes on accept", "writes nothing on decline").
+
