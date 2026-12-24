@@ -46,7 +46,7 @@ Logged 2026-11-12 20:21, task H2-T17 (WBS row H2-T17).
 
 ## Lab 6
 
-Prompts are quoted as typed, in Vietnamese, from the author's session transcript, with an English translation. Verification is command or test output; no screenshot belongs to these entries. The section holds every real defect found in the Lab 6 exercises, homeworks and bonus homeworks: Failures #04 to #16.
+Prompts are quoted as typed, in Vietnamese, from the author's session transcript, with an English translation. Verification is command or test output; no screenshot belongs to these entries. The section holds every real defect found in the Lab 6 exercises, homeworks and bonus homeworks: Failures #04 to #17.
 
 ## Failure #04: the text and secret checks in the spec could not run
 
@@ -327,3 +327,23 @@ Date: 2026-12-24. Work item: L6B2-T05 (commit 06ba235).
 **Verification:** after the fact, the model replaced the tagged template with a mutant that puts `targetId` inside the SQL text between quotes, and ran `npx vitest run --project api apps/api/src/lib/moderationAudit.test.ts`: 2 tests failed and 3 passed ("inserts one row with every value as a parameter, never inside the SQL text" and "passes a missing reason as null"). The file was then restored from a copy; `git status` showed no change.
 
 **Engineering Fix (no code change):** the tests catch the defect, so the commit stays as it is. Later pure-logic rows write and run the test before the implementation.
+
+## Failure #17: the preview audit output schema required a name that the audit leaves out
+
+Date: 2026-12-24. Work item: L6B3-T06 (caught before commit 9c203a9).
+
+**Prompt:** "cứ chọn theo bạn recomend nhé" (Go with what you recommend.) The model was working through Bonus 3 on its own under that instruction and the earlier "carry on with the next one".
+
+**AI Code:** the first version of `AuditPreviewRouteOutput` in `packages/mcp-pr-reviewer/src/server.ts`:
+
+```ts
+violations: z.array(z.object({ rule: z.string(), role: z.string(), name: z.string(), message: z.string() })),
+```
+
+**Bug:** the dev agent's `RouteViolation` schema has `name: z.string().optional()`, because an unnamed button, link or image (the main violation the audit reports) has no accessible name. The new output schema declared `name` as required, so it described a result shape the tool does not produce.
+
+**Root cause:** the model rewrote the schema by hand instead of copying the field rules from `packages/mcp-dev-agent/src/schemas.ts`. The server tests passed anyway, so they did not reveal the mismatch.
+
+**Verification:** the model compared the two schemas (`grep -n "RouteViolation = " -A6 packages/mcp-dev-agent/src/schemas.ts`) before committing and saw `name: z.string().optional()`.
+
+**Engineering Fix:** `name: z.string().optional()` in `AuditPreviewRouteOutput`, committed in 9c203a9. All 31 package tests and the gate passed afterwards.
