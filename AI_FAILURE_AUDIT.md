@@ -46,7 +46,7 @@ Logged 2026-11-12 20:21, task H2-T17 (WBS row H2-T17).
 
 ## Lab 6
 
-Prompts are quoted as typed, in Vietnamese, from the author's session transcript, with an English translation. Verification is command or test output; no screenshot belongs to these three entries.
+Prompts are quoted as typed, in Vietnamese, from the author's session transcript, with an English translation. Verification is command or test output; no screenshot belongs to these entries. The section holds every real defect found in the Lab 6 exercises and homeworks: Failures #04 to #11.
 
 ## Failure #04: the text and secret checks in the spec could not run
 
@@ -202,4 +202,24 @@ if (server.server.getClientCapabilities()?.elicitation === undefined) {
 **Verification:** a probe with the real stdio entry and the `@ai-sdk/mcp` client printed the envelope `{"io.modelcontextprotocol/clientCapabilities":{"elicitation":{}}}` next to `getClientCapabilities() === undefined`. The new `src/stdioElicitation.test.ts` failed on the unchanged code (2 failed) and passes after the fix.
 
 **Engineering Fix (Commits 9e23a3f and 17b82b0):** the tool reads `CLIENT_CAPABILITIES_META_KEY` from the request envelope first and falls back to the `initialize` capabilities. Covered by `packages/mcp-dev-agent/src/stdioElicitation.test.ts` ("asks the human with the diff and writes on accept", "writes nothing on decline").
+
+## Failure #11: the Homework 3 plan asked an end-to-end test to hide a badge that no data could change
+
+Date: written 2026-12-11, found and fixed 2026-12-24. Work items: L6-T01 (plan), L6H3-T13 (fixed in the plan).
+
+**Prompt:** "sau khi xong từng HW hoặc Bonus thì cứ tiếp tục làm tiếp cho xong các HW hoặc bonus tiếp theo nhé" (After each homework or bonus, carry on with the next one.)
+
+**AI Code:** `TASK_DECOMPOSITION.md`, acceptance of row L6H3-T13 (commit 2e12788):
+
+```text
+Mocked matches API. Streak 0, 1, 3 and a draw-broken streak give the expected counter text; the second-from-bottom badge appears and disappears with the data; ...
+```
+
+**Bug:** the same plan gives the matches API as the only data source and has no standings endpoint, and row L6H3-T04 puts the standings in the frozen sample season. With the matches API mocked, the badge can never disappear, so the acceptance could not be met as written.
+
+**Root cause:** the model wrote the test criteria from the feature description without checking which data source drives each part of the view.
+
+**Verification:** found while writing `tests/e2e/streak.spec.ts`, by tracing the badge to `SAMPLE_STANDINGS` in `apps/web/src/components/StreakPage.tsx`. No code was written to the impossible criterion. The user chose to keep standings sample-only (decision D38).
+
+**Engineering Fix (Commits d435c67 and a414866):** the acceptance now checks that the badge is shown on the sample standings; showing and hiding it is covered by `apps/web/src/components/StandingsDelta.test.tsx` ("shows a text badge when the team is second from bottom", "shows no badge at the bottom or higher up, and words the move").
 
