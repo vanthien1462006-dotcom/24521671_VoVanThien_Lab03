@@ -6,6 +6,10 @@ export interface PostProps {
   post: Post
   /** Shows the moderator badge. There is no moderator role yet, so only sample posts set it. */
   moderatorVerified?: boolean
+  /** The post is not confirmed yet: the card is busy and shows the upload instead of the actions. */
+  pending?: boolean
+  /** Upload progress from 0 to 1 while pending. Undefined shows an indeterminate bar. */
+  progress?: number
 }
 
 interface ToggleButtonProps {
@@ -35,11 +39,11 @@ function ToggleButton({ label, username }: ToggleButtonProps) {
   )
 }
 
-export function EvidencePostCard({ post, moderatorVerified = false }: PostProps) {
+export function EvidencePostCard({ post, moderatorVerified = false, pending = false, progress }: PostProps) {
   const headingId = useId()
 
   return (
-    <article className={styles.card} aria-labelledby={headingId}>
+    <article className={styles.card} aria-labelledby={headingId} aria-busy={pending ? true : undefined}>
       <header className={styles.header}>
         <h3 id={headingId} className={styles.title}>
           {post.username}
@@ -58,11 +62,23 @@ export function EvidencePostCard({ post, moderatorVerified = false }: PostProps)
         loading="lazy"
       />
       <p className={styles.caption}>{post.caption}</p>
-      <footer className={styles.actions}>
-        <ToggleButton label="Like" username={post.username} />
-        <ToggleButton label="Verify" username={post.username} />
-        <ToggleButton label="Share" username={post.username} />
-      </footer>
+      {pending ? (
+        <footer className={styles.pending}>
+          <progress
+            className={styles.progress}
+            max={1}
+            {...(progress === undefined ? {} : { value: progress })}
+            aria-label="Upload progress"
+          />
+          <span>Posting… not visible to others yet.</span>
+        </footer>
+      ) : (
+        <footer className={styles.actions}>
+          <ToggleButton label="Like" username={post.username} />
+          <ToggleButton label="Verify" username={post.username} />
+          <ToggleButton label="Share" username={post.username} />
+        </footer>
+      )}
     </article>
   )
 }

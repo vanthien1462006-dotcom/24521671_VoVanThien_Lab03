@@ -98,3 +98,27 @@ describe('moderator verification badge', () => {
     expect(screen.queryByText(badgeText)).toBeNull()
   })
 })
+
+describe('pending post card', () => {
+  it('is busy and shows a labelled progress bar with the given value instead of the actions', () => {
+    render(<EvidencePostCard post={post} pending progress={0.4} />)
+    const article = screen.getByRole('article')
+    expect(article.getAttribute('aria-busy')).toBe('true')
+    const bar = within(article).getByRole('progressbar', { name: 'Upload progress' })
+    expect(bar.tagName).toBe('PROGRESS')
+    expect(bar.getAttribute('value')).toBe('0.4')
+    expect(within(article).queryAllByRole('button')).toHaveLength(0)
+    expect(within(article).getByText(/not visible to others yet/)).toBeTruthy()
+  })
+
+  it('shows an indeterminate bar before any progress arrives', () => {
+    render(<EvidencePostCard post={post} pending />)
+    expect(screen.getByRole('progressbar', { name: 'Upload progress' }).hasAttribute('value')).toBe(false)
+  })
+
+  it('is not busy and has no progress bar when confirmed', () => {
+    render(<EvidencePostCard post={post} />)
+    expect(screen.getByRole('article').hasAttribute('aria-busy')).toBe(false)
+    expect(screen.queryByRole('progressbar')).toBeNull()
+  })
+})

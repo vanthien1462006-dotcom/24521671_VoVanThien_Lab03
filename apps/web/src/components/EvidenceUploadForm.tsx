@@ -1,20 +1,21 @@
 import { useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ImageUpload } from './ImageUpload.tsx'
-import type { ImageUploadProps } from './ImageUpload.tsx'
 import styles from './EvidenceUploadForm.module.css'
 
 export interface EvidenceDraft {
   caption: string
-  mediaUrl: string
+  file: File
 }
 
 export interface EvidenceUploadFormProps {
   /** Only signed-in users can post. Otherwise the form explains why it is unavailable. */
   signedIn: boolean
-  /** Signs and uploads one image, resolving with its public URL. */
-  upload: ImageUploadProps['upload']
-  /** Creates the post. A rejection is shown as an alert and the form keeps its content. */
+  /**
+   * Signs, uploads and creates the post. It resolves when the post exists (or the
+   * submission was aborted) and rejects on failure, which is shown as an alert
+   * while the form keeps its content.
+   */
   onSubmit: (draft: EvidenceDraft) => Promise<void>
 }
 
@@ -22,12 +23,12 @@ const CAPTION_MAX_LENGTH = 500
 const CREATE_FAILED = 'We could not create the post. Try again.'
 const CAPTION_REQUIRED = 'Write a caption of 1 to 500 characters.'
 
-export function EvidenceUploadForm({ signedIn, upload, onSubmit }: EvidenceUploadFormProps) {
+export function EvidenceUploadForm({ signedIn, onSubmit }: EvidenceUploadFormProps) {
   const headingId = useId()
   const captionId = useId()
   const hintId = useId()
   const submittingRef = useRef(false)
-  const [mediaUrl, setMediaUrl] = useState<string | null>(null)
+  const [file, setFile] = useState<File | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [created, setCreated] = useState(false)
@@ -36,7 +37,8 @@ export function EvidenceUploadForm({ signedIn, upload, onSubmit }: EvidenceUploa
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!signedIn || submittingRef.current || mediaUrl === null) {
+    // The guard, not `disabled`, blocks a second submit, so focus stays on the button.
+    if (!signedIn || submittingRef.current || file === null) {
       return
     }
     const form = event.currentTarget
@@ -51,9 +53,9 @@ export function EvidenceUploadForm({ signedIn, upload, onSubmit }: EvidenceUploa
     submittingRef.current = true
     setSubmitting(true)
     try {
-      await onSubmit({ caption, mediaUrl })
+      await onSubmit({ caption, file })
       form.reset()
-      setMediaUrl(null)
+      setFile(null)
       setResetCount((count) => count + 1)
       setCreated(true)
     } catch {
@@ -74,17 +76,19 @@ export function EvidenceUploadForm({ signedIn, upload, onSubmit }: EvidenceUploa
           <label htmlFor={captionId}>Caption</label>
           <textarea id={captionId} name="caption" rows={3} maxLength={CAPTION_MAX_LENGTH} disabled={!signedIn} />
         </p>
-        <ImageUpload key={resetCount} upload={upload} onUploaded={setMediaUrl} disabled={!signedIn} />
+        <ImageUpload key={resetCount} onFileChange={setFile} disabled={!signedIn || submitting} />
         {error ? (
           <p className={styles.error} role="alert">
             {error}
           </p>
         ) : null}
+        {submitting ? <output className={styles.hint}>Posting… the progress shows on the new card.</output> : null}
         {created ? <output className={styles.hint}>Post created.</output> : null}
         <p className={styles.actions}>
           <button
             type="submit"
-            disabled={!signedIn || mediaUrl === null || submitting}
+            disabled={!signedIn || file === null}
+            aria-disabled={submitting ? true : undefined}
             aria-describedby={signedIn ? undefined : hintId}
           >
             Post evidence
