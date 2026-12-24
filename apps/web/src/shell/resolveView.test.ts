@@ -6,13 +6,18 @@ describe('resolveView', () => {
     expect(resolveView('#feed')).toBe('feed')
   })
 
+  it('maps #streak to the streak view', () => {
+    expect(resolveView('#streak')).toBe('streak')
+    expect(resolveView('#/STREAK')).toBe('streak')
+  })
+
   it('shows the feed for an empty hash', () => {
     expect(resolveView('')).toBe('feed')
     expect(resolveView('#')).toBe('feed')
   })
 
   it('shows the feed for an unknown hash', () => {
-    for (const hash of ['#unknown', '#admin', '#/feed/extra', '#feedback', '#__proto__', '#constructor']) {
+    for (const hash of ['#unknown', '#admin', '#/feed/extra', '#feedback', '#streaks', '#streak/1', '#__proto__', '#constructor']) {
       expect(resolveView(hash), hash).toBe('feed')
     }
   })

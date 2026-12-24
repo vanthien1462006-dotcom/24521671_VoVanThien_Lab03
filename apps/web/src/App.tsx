@@ -3,6 +3,7 @@ import { AuthDialog } from './components/AuthDialog.tsx'
 import type { AuthSubmission } from './components/AuthDialog.tsx'
 import { FeedPage } from './components/FeedPage.tsx'
 import { SiteHeader } from './components/SiteHeader.tsx'
+import { StreakPage } from './components/StreakPage.tsx'
 import { useAuthUser } from './hooks/useAuthUser.ts'
 import type { SubscribeToAuth } from './hooks/useAuthUser.ts'
 import { readEnv } from './lib/env.ts'
@@ -70,12 +71,20 @@ export function App() {
         ready={ready}
         onSignInClick={() => setDialogOpen(true)}
         onSignOutClick={handleSignOut}
+        view={view}
       />
       <main>
-        <h1>Lab 6 Evidence Feed</h1>
-        {view === 'feed' ? (
-          <FeedPage signedIn={user !== null} apiBaseUrl={config.apiBaseUrl} pusherConfig={config.pusher} />
-        ) : null}
+        {view === 'streak' ? (
+          <>
+            <h1>Man Dan FC Streak Tracker</h1>
+            <StreakPage apiBaseUrl={config.apiBaseUrl} pusherConfig={config.pusher} />
+          </>
+        ) : (
+          <>
+            <h1>Lab 6 Evidence Feed</h1>
+            <FeedPage signedIn={user !== null} apiBaseUrl={config.apiBaseUrl} pusherConfig={config.pusher} />
+          </>
+        )}
       </main>
       <AuthDialog open={dialogOpen} onClose={() => setDialogOpen(false)} onSubmit={handleSubmit} />
     </>

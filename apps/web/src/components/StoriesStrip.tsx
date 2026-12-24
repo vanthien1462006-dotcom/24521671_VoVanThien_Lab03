@@ -8,6 +8,8 @@ export interface StoryProps {
 
 export interface StoriesStripProps {
   stories: readonly Story[]
+  /** Defaults to "Stories". */
+  heading?: string
 }
 
 function StoryItem({ story }: StoryProps) {
@@ -21,13 +23,13 @@ function StoryItem({ story }: StoryProps) {
   )
 }
 
-export function StoriesStrip({ stories }: StoriesStripProps) {
+export function StoriesStrip({ stories, heading = 'Stories' }: StoriesStripProps) {
   const headingId = useId()
 
   return (
     <section aria-labelledby={headingId}>
       <h2 id={headingId} className={styles.heading}>
-        Stories
+        {heading}
       </h2>
       <ul className={styles.list}>
         {stories.map((story) => (

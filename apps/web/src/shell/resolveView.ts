@@ -1,9 +1,9 @@
-export type View = 'feed'
+export type View = 'feed' | 'streak'
 
 const DEFAULT_VIEW: View = 'feed'
 
 function isView(name: string): name is View {
-  return name === 'feed'
+  return name === 'feed' || name === 'streak'
 }
 
 /**
