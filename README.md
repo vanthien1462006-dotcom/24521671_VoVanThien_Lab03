@@ -6,11 +6,11 @@ Project rules are in `Agent.md` and `project-rules.md`. `TASK_DECOMPOSITION.md` 
 
 ## Status
 
-The code for the in-class work is in the tree: Exercises 0.1 to 2.2, 3.1 and 3.2, and Sprints 1 to 3. Homeworks 1, 2 and 3 and Bonuses 1 and 2 are built and described below. Bonus 3 and 4 are not built yet.
+The code for the in-class work is in the tree: Exercises 0.1 to 2.2, 3.1 and 3.2, and Sprints 1 to 3. Homeworks 1, 2 and 3 and Bonuses 1 to 3 are built and described below. Bonus 4 is not built yet.
 
 - **Web app:** email sign-up and sign-in with Firebase, an evidence feed with Like, Verify and Share toggles, a stories strip, a signed image upload with progress, and realtime inserts through Pusher when it is configured. If the API cannot be reached, the feed shows labelled sample posts, one of them with a moderator badge. A second view (`#streak`) tracks the losing streak of the sample club Man Dan FC. Sentry error and performance reporting starts only when a DSN is configured.
 - **API:** the routes listed below, a Firebase ID token guard on every route that writes, and MongoDB Change Streams that publish new posts and new match results.
-- **Agent tooling:** an MCP server with two read-only audit tools, and a QA agent that asks a person before it changes a file.
+- **Agent tooling:** an MCP server with two read-only audit tools, a QA agent that asks a person before it changes a file, and a read-only PR reviewer that posts a review table from GitHub Actions.
 - **Quality gate:** text and secret checks, unit and integration tests, Playwright specs and a GitHub Actions workflow.
 
 The automated tests replace every external service with a fake. What has and has not been checked against real services is listed under Known limits.
@@ -23,6 +23,7 @@ The automated tests replace every external service with a fake. What has and has
 | `apps/api` | Express 5 API, run with Node's native TypeScript support |
 | `packages/mcp-audit-server` | MCP server (`src/`) and QA agent (`agent/`); see its [README](packages/mcp-audit-server/README.md) |
 | `packages/mcp-dev-agent` | Homework 2 MCP server and dev agent; see its [README](packages/mcp-dev-agent/README.md) |
+| `packages/mcp-pr-reviewer` | Bonus 3 stateless MCP server and Gemini PR reviewer; see its [README](packages/mcp-pr-reviewer/README.md) |
 | `tests/e2e` | Playwright smoke and accessibility specs |
 | `scripts` | Text and secret checks run by `npm run check:text` |
 | `.github/workflows` | CI workflow |
@@ -303,6 +304,14 @@ Each kind of data lives in the store that fits it.
 - The CLI has no signed-in actor; its audit row names the granted user as actor and says in `reason` that the command granted the role.
 - A MongoDB write and a PostgreSQL write cannot share a transaction; the revert row is the compensation.
 - Checked by Vitest with fakes for Prisma, Redis and MongoDB. The migration, the trigger and a live grant have not been run against PostgreSQL in this session (Docker was not running).
+
+## Bonus 3: read-only PR reviewer
+
+Slide 38. On each pull request from this repository, [`pr-review.yml`](.github/workflows/pr-review.yml) builds the head commit, serves it with `vite preview` on `127.0.0.1`, starts the stateless MCP server of [`packages/mcp-pr-reviewer`](packages/mcp-pr-reviewer/README.md) and lets Gemini call its three read-only tools (`get_pr_changes`, `audit_preview_route`, `get_web_vitals`). The result is posted as a Markdown table that ends with "Automated review. A human maintainer must approve before merge."
+
+- The job that holds the Gemini secret can only read the repository; the job that comments holds no secret. Fork PRs are skipped.
+- The model sees only read-only tools, runs at most 15 rounds, and its text is escaped data that cannot approve anything.
+- Needs the repository secret `GOOGLE_GENERATIVE_AI_API_KEY`, the variable `PR_REVIEW_MODEL` and branch protection with one required human approval; steps are in the package README. Not run on GitHub or against Gemini in this session.
 
 ## Hiring skills and where this repository shows them (Exercise 3.2)
 
