@@ -1,738 +1,401 @@
-# Lab 3: React 19 Exercises
+# Lab 6: Typed Full-Stack, Signed Media and Agents for Web Developers
 
-Project rules are in `Agent.md` and `project-rules.md`. `TASK_DECOMPOSITION.md` is the work breakdown of the whole lab, one Part per assignment.
+An npm workspaces monorepo for the UIT S3T Lab 6 coursework: a TypeScript React 19 web app, an Express 5 API, signed media upload, realtime updates, and Model Context Protocol (MCP) tooling for agents.
+
+Project rules are in `Agent.md` and `project-rules.md`. `TASK_DECOMPOSITION.md` is the work breakdown: Part 9 covers the in-class exercises and sprints, Parts 10 to 12 cover the homeworks.
+
+## Status
+
+The code for the in-class work is in the tree: Exercises 0.1 to 2.2, 3.1 and 3.2, and Sprints 1 to 3. Homeworks 1, 2 and 3 and Bonuses 1 to 4 are built and described below.
+
+- **Web app:** email sign-up and sign-in with Firebase, an evidence feed with Like, Verify and Share toggles, a stories strip, a signed image upload with progress, and realtime inserts through Pusher when it is configured. If the API cannot be reached, the feed shows labelled sample posts, one of them with a moderator badge. A second view (`#streak`) tracks the losing streak of the sample club Man Dan FC. Sentry error and performance reporting starts only when a DSN is configured.
+- **API:** the routes listed below, a Firebase ID token guard on every route that writes, and MongoDB Change Streams that publish new posts and new match results.
+- **Agent tooling:** an MCP server with two read-only audit tools, a QA agent that asks a person before it changes a file, and a read-only PR reviewer that posts a review table from GitHub Actions.
+- **Quality gate:** text and secret checks, unit and integration tests, Playwright specs and a GitHub Actions workflow.
+
+The automated tests replace every external service with a fake. What has and has not been checked against real services is listed under Known limits.
+
+## Layout
+
+| Path | Purpose |
+| --- | --- |
+| `apps/web` | Vite, React 19 and strict TypeScript browser app |
+| `apps/api` | Express 5 API, run with Node's native TypeScript support |
+| `packages/mcp-audit-server` | MCP server (`src/`) and QA agent (`agent/`); see its [README](packages/mcp-audit-server/README.md) |
+| `packages/mcp-dev-agent` | Homework 2 MCP server and dev agent; see its [README](packages/mcp-dev-agent/README.md) |
+| `packages/mcp-pr-reviewer` | Bonus 3 stateless MCP server and Gemini PR reviewer; see its [README](packages/mcp-pr-reviewer/README.md) |
+| `tests/e2e` | Playwright smoke and accessibility specs |
+| `scripts` | Text and secret checks run by `npm run check:text` |
+| `.github/workflows` | CI workflow |
+| `docs/evidence`, `docs/prompt_logs` | Written by the author: screenshots and AI prompt logs for Lab 3, and in `Ex_Lab6` for the Lab 6 exercises |
+
+## Requirements
+
+- Node.js 22.18 or newer (the API and the MCP server run `.ts` files without a build step).
+- npm 10 or newer.
+- To run the API: MongoDB as a replica set (Change Streams need one), a Firebase project and a Cloudinary account. Pusher is optional.
+- For moderation and shared rate limits (Bonus 2): Docker, to run PostgreSQL and Redis from `compose.yaml`. Both are optional; see Bonus 2.
 
 ## Commands
 
 Run them from the repository root.
 
-| Command | What it does | URL |
-| --- | --- | --- |
-| `npm install` | Install dependencies | n/a |
-| `npm run dev` | Vite dev server with hot reload | http://localhost:5173/ |
-| `npm run build` | Production bundle into `dist/` | n/a |
-| `npm run preview` | Serve the production bundle (use it for Lighthouse) | http://localhost:4173/ |
-| `npm run lint` | Run `oxlint` | n/a |
-| `npm test` | Unit tests with `node --test "src/**/*.test.js"` | n/a |
-
-Always open the pages through Vite. Never open `index.html` through `file://`.
-
-## Repository layout
-
-```
-project-rules.md, TASK_DECOMPOSITION.md, AI_FAILURE_AUDIT.md (added once a real AI defect exists)
-docs/evidence/     screenshots, one folder per assignment (EX1_DeveloperCard/ ... BONUS_Situationship/)
-docs/prompt_logs/  AI prompt log, one file per assignment (EX1_DeveloperCard.txt ...)
-src/components/    in-class exercises: DeveloperCard (EX1), ScientistDirectory (EX2), PubgMatchTelemetry (EX3)
-src/homeworks/     DrumMachine (HW1), GrandPiano88 (HW2), KraftonPubgVnArena (HW3), BonusSituationship (Bonus Exercise)
-src/contracts/ src/utils/ src/styles/
-```
-
-Only folders that exist today are filled; the others are created when their assignment starts.
-
-## Exercise 1: Semantic Engineer & Pro-Gamer Profile Card
-
-A developer profile card built with React 19 and Vite (JavaScript + JSX, JSDoc contracts, CSS Modules). The page has one `<main>` landmark that holds the `DeveloperCard` component. `DeveloperCard` renders a `SkillBadge` for each skill and shows the author's initials when the avatar image cannot be loaded.
-
-### Source layout
-
-```
-src/
-  main.jsx                 createRoot inside StrictMode, imports the global styles
-  App.jsx                  <main> with the page <h1> and <DeveloperCard />
-  contracts/
-    developer-card.contract.js   JSDoc typedefs only (SkillTier, Skill, DeveloperCardProps, SkillBadgeProps)
-  components/
-    DeveloperCard.jsx / .module.css
-    SkillBadge.jsx / .module.css
-  utils/
-    getInitials.js / .test.js    pure helper and its unit tests
-  styles/
-    tokens.css             design tokens (all colors live here)
-    reset.css              box-sizing and element reset
-    layout.css             main landmark layout
-```
-
-### Constraints
-
-- No `div` in `DeveloperCard.jsx` and `SkillBadge.jsx`. The only `div` in the project is `<div id="root">` in `index.html`.
-- HTTPS only. No `http://` in `src/`.
-- Component styles use CSS Modules. Colors, spacing, radii and font sizes are CSS custom properties declared in `src/styles/tokens.css`. No hard-coded colors anywhere else.
-- No legacy patterns: no `ReactDOM.render`, class components, `defaultProps`, `import * as React`, index keys, inline `style`, or `dangerouslySetInnerHTML`.
-- Components are pure functions. Defaults are ES6 parameter defaults. The only state is `failedUrl`, and the initials are derived from it during render.
-
-### Text checks
-
-Each command must print nothing. Run them from the repository root.
-
-| Check | Looks for |
+| Command | What it does |
 | --- | --- |
-| C1 | `<div` in the two component files |
-| C2 | `http://` in `src/` |
-| C3 | Legacy APIs, index keys, inline styles, unsafe HTML |
-| C4 | Hard-coded colors outside `tokens.css` |
+| `npm ci` | Install the exact locked dependencies |
+| `npm run dev:web` | Start the web app at http://localhost:5173 |
+| `npm run dev:api` | Start the API at http://localhost:3001 (restarts on change) |
+| `npm run typecheck` | Run `tsc --noEmit` in every workspace |
+| `npm run lint` | Run ESLint on the whole repository |
+| `npm run check:text` | Fail on banned patterns and secret-looking text |
+| `npm test` | Run the Vitest projects (web, api, packages and scripts) |
+| `npm run verify` | `typecheck`, `lint`, `check:text` and `test`, stopping at the first failure |
+| `npm run test:e2e` | Build the web app with placeholder settings, serve it and run the Playwright specs |
+| `npm run build` | Build every workspace that has a build script |
+| `npm run start:stdio -w @uits3t/mcp-audit-server` | Start the MCP server over stdio (`start:http` for HTTP) |
+| `docker compose up -d` | Start PostgreSQL and Redis on 127.0.0.1 (needs the `POSTGRES_*` values in `.env`) |
+| `npm run db:deploy -w @uits3t/api` | Apply the Prisma migrations to `DATABASE_URL` (`db:migrate` makes a new one in development) |
+| `npm run grant-role -w @uits3t/api -- <firebaseUid> moderator` | Grant a role; the grant and its audit row are written in one transaction |
+| `node --env-file=.env packages/mcp-audit-server/agent/cli.ts "what to check"` | Run the QA agent; needs `GOOGLE_GENERATIVE_AI_API_KEY` and `QA_AGENT_MODEL` |
 
-PowerShell:
+Start `dev:web` and `dev:api` in two terminals. The web dev server proxies `/api` to `http://localhost:3001`; set `VITE_DEV_API_TARGET` to change that.
 
-```powershell
-# C1
-Select-String -Path src\components\DeveloperCard.jsx, src\components\SkillBadge.jsx -Pattern '<div'
-# C2
-Get-ChildItem src -Recurse -Include *.jsx,*.js,*.css | Select-String -Pattern 'http://'
-# C3
-Get-ChildItem src -Recurse -Include *.jsx,*.js | Select-String -Pattern 'React\.Component|ReactDOM\.render|defaultProps|import \* as React|keyCode|alert\(|dangerouslySetInnerHTML|innerHTML|style=\{\{|key=\{(i|idx|index)\}'
-# C4
-Get-ChildItem src -Recurse -Include *.css | Where-Object Name -ne 'tokens.css' | Select-String -Pattern '#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\('
+The first `npm run test:e2e` needs a browser. Install it once with `npx playwright install chromium`. It overwrites `apps/web/dist` with a build made from placeholders, so run `npm run build` again before using that folder.
+
+## Environment
+
+Copy `.env.example` to `.env`. The `.env` file is ignored by Git. `.env.example` lists names and empty placeholders only.
+
+- `VITE_*` values are public: they are bundled into the browser build. Never put a secret in one.
+- Everything else is server-side only: MongoDB, Pusher, Firebase Admin, Cloudinary and the Gemini key.
+- The API does not start without `CLIENT_ORIGINS` (a comma-separated list of exact origins, locally `http://localhost:5173`), `MONGODB_URI` and the three `CLOUDINARY_*` credentials. Each origin is `https:`, or `http:` on `localhost`, `127.0.0.1` or `[::1]`, with no path, no trailing slash and no `*`.
+- Realtime needs all four `PUSHER_*` values for the API and `VITE_PUSHER_KEY` with `VITE_PUSHER_CLUSTER` for the web app. Leave them all empty to turn it off.
+- `VITE_SENTRY_DSN` turns Sentry on; it must be an `https:` DSN. `VITE_SENTRY_TRACES_SAMPLE_RATE` (0 to 1, default 0.1) sets the share of page loads that send a trace. Never commit a Sentry auth token.
+- `DATABASE_URL` (`postgresql://…`) turns on moderation; without it the moderation routes answer `503`. `REDIS_URL` (`redis://…`) keeps the sign rate-limit counters in Redis; without it they are kept in memory. `SIGN_RATE_LIMIT_PER_MINUTE` (1 to 1000, default 10) sets the limit. `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` are read by `compose.yaml` only.
+- A service-account JSON file stays outside Git. Point `GOOGLE_APPLICATION_CREDENTIALS` at it with an absolute path: `dev:api` runs inside `apps/api`.
+
+## API routes
+
+Errors have the body `{ "error": "<generic text>" }`. "Bearer" means a Firebase ID token in the `Authorization` header. Every response, errors included, carries the security headers of Bonus 4, and CORS answers only the origins in `CLIENT_ORIGINS`.
+
+| Route | Auth | Request | Success |
+| --- | --- | --- | --- |
+| `GET /api/health` | none | none | `200 { "status": "ok" }` |
+| `GET /api/v2/posts` | none | none | `200`, at most 20 posts, newest first |
+| `POST /api/v2/posts` | Bearer | `{ caption, mediaUrl, clientRequestId? }` | `201`, the stored post; `200`, the same post for a repeated `clientRequestId`; `409` if another user used it; `400` if the file's first bytes are not JPEG, PNG or WebP; `502` if they cannot be read |
+| `POST /api/v2/media/sign` | Bearer | `{ mimeType, size }` | `200`, the signed upload parameters; `429` with `Retry-After` past the per-minute limit |
+| `POST /api/v2/posts/:id/verify` | Bearer, moderator | `{ reason? }` | `200 { _id, moderatorVerified: true }`; `403` without the role; `404` for an unknown post; `503` without PostgreSQL |
+| `DELETE /api/v2/posts/:id/verify` | Bearer, moderator | `{ reason? }` | `200 { _id, moderatorVerified: false }`; same errors |
+| `GET /api/v2/users/me` | Bearer | none | `200 { roles }`; `503` without PostgreSQL |
+| `POST /api/v2/users/me/avatar` | Bearer | multipart field `avatar`: JPEG, PNG or WebP up to 5 MB | `200 { "avatarUrl" }` |
+| `GET /api/v2/matches` | none | none | `200`, at most 100 matches, newest matchday first |
+| `POST /api/v2/matches` | Bearer | `{ matchday, opponent, result, goalsFor, goalsAgainst, playedAt, clientRequestId? }` | `201`, the stored match; `200` for a repeated `clientRequestId`; `409` for a matchday that exists or an id another user used |
+
+The avatar route checks the file's first bytes against its declared type. The web app has no avatar form yet.
+
+With Pusher configured, each inserted post is published on channel `posts` as event `inserted`, and each inserted match on channel `matchday` as event `result-recorded`. Both payloads carry the `clientRequestId` when the document has one. A change to a post's moderator verification is published on `posts` as event `updated`.
+
+## Direct media upload architecture
+
+Media is stored in Cloudinary, not in MongoDB. Posts keep only the CDN URL.
+
+### Why GridFS is not used
+
+- `gridfs-stream` is marked as sunset on npm ("This project has been sunset. Please migrate to an alternative."). Its use in this project is banned and checked by a text search.
+- `multer-gridfs-storage` is still published, but it ties every upload to the application server and to the database connection.
+- GridFS splits a file into chunks inside MongoDB (255 KiB by default). Every image then costs many documents, database connections and working memory, and reading it back goes through the query path.
+- A database cannot act as an edge cache. Cloudinary serves the file from its CDN and can make thumbnails on the fly; the API and MongoDB stay out of the read path.
+
+### The three steps
+
+1. **Sign.** The signed-in browser calls `POST /api/v2/media/sign` with the file's `mimeType` and `size`. The API checks the Firebase token and the input, then signs the upload parameters with the Cloudinary API secret and returns `uploadUrl`, `apiKey`, `cloudName`, `timestamp`, `folder`, `signature` and `expiresAt`.
+2. **Direct upload.** The browser sends the file straight to Cloudinary with a `FormData` request (`XMLHttpRequest`, so a `<progress>` bar can show progress). The binary never passes through the API.
+3. **Persist.** The browser calls `POST /api/v2/posts` with the caption and the `secure_url` Cloudinary returned. The API accepts only an `https:` URL on `res.cloudinary.com` whose first path segment is the configured cloud name, and stores that URL and nothing else about the file. `authorUid` and `username` come from the verified token, never from the request body.
+
+### What the signature binds
+
+The signature covers `folder` and `timestamp`. It is a hash of those parameters and the API secret, so the browser cannot choose another folder or change the timestamp without the signature failing. The API secret never leaves the server: it is not in the response, the logs or the client bundle.
+
+### The 300-second lifetime
+
+Cloudinary accepts a signature for one hour after its `timestamp` and has no TTL parameter. The server therefore signs a `timestamp` 3300 seconds in the past, which leaves 300 seconds, and returns `expiresAt` as `timestamp + 3600`.
+
+A check against a real Cloudinary account on 2026-12-14 accepted a signature issued 240 seconds earlier and refused one issued 420 seconds earlier. It sent the same fields as the web app, from a script rather than from the browser.
+
+The lifetime depends on the server clock. A clock more than 5 minutes slow makes every signature stale, and a fast clock lengthens the lifetime by the same amount.
+
+### Residual risk
+
+The upload itself never passes through the API. What limits abuse is the signed parameters, the client-side 5 MB and MIME check, Cloudinary's own validation, the Firebase-guarded signing route, the URL rule in step 3, and, since Bonus 4, a check of the file's first 16 bytes before the post is saved (see Bonus 4). That check reads only the signature at the start of the file: a file that starts like an image but carries something else after it still passes, and the file stays in Cloudinary even when the post is refused. The small avatar route (Exercise 1.2) is the one route that receives bytes, and it checks them itself.
+
+## Architecture
+
+```text
+ Browser (React 19, Vite build)
+   |  Firebase Auth SDK -------------------> Firebase Authentication (ID token)
+   |  fetch /api/v2/* with "Bearer <ID token>"
+   |  XMLHttpRequest upload (signed) ------> Cloudinary (stores and serves images)
+   |  pusher-js WebSocket <---------------- Pusher (channels posts, matchday)
+   |  @sentry/react (optional) ------------> Sentry (errors, traces, LCP/INP/CLS)
+   v
+ API (Express 5, Node 22+, no build step)
+   |  Firebase Admin: verifies every write
+   |  Cloudinary API secret: signs uploads, never sent to the browser
+   |  Mongoose 9 -------------------------> MongoDB replica set (posts, matches)
+   |  Change Streams on inserts ----------> Pusher (server-side trigger)
+   v
+ MCP tooling (packages/*): read-only audit tools, one approved patch tool, bounded agents
 ```
 
-Git Bash:
+The browser never sends image bytes to the API, and the API never sends a secret to the browser. Every route that writes checks a Firebase ID token.
 
-```sh
-# C1
-grep -n '<div' src/components/DeveloperCard.jsx src/components/SkillBadge.jsx
-# C2
-grep -rn 'http://' src --include='*.jsx' --include='*.js' --include='*.css'
-# C3
-grep -rnE 'React\.Component|ReactDOM\.render|defaultProps|import \* as React|keyCode|alert\(|dangerouslySetInnerHTML|innerHTML|style=\{\{|key=\{(i|idx|index)\}' src --include='*.jsx' --include='*.js'
-# C4
-grep -rnE '#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(' src --include='*.css' --exclude='tokens.css'
-```
+## Homework 3: Man Dan FC streak tracker
 
-These commands only search `src/`, so the `<div` and `http://` text in this README does not affect them.
+All Man Dan FC data is synthetic sample data, labelled "Sample data, not real match results." in the view, here and in the tests.
 
-### Known limits
+- **Streak counter:** `computeLosingStreak` counts consecutive losses from the most recent matchday; a win or a draw ends it; an empty season gives 0. The number is announced in an `<output aria-live="polite">` as text, never by colour alone.
+- **Standings:** a `<table>` with a caption. The team's row is marked with `aria-current` and bold text, a text badge says "Second from bottom", and a sentence states the move since the previous matchday. Standings and fan reactions always come from the sample season; there is no standings API (decision D38).
+- **Data:** `useMatchday` loads `GET /api/v2/matches` with an `AbortController`, adds `result-recorded` events without duplicates, and falls back to the sample season with a visible notice when the API cannot be reached.
+- **Observability:** `initObservability` starts Sentry only for a valid `https:` DSN, with `browserTracingIntegration()` (which reports LCP, INP and CLS through its web vitals integration) and `tracePropagationTargets` set to the configured API origin only. React's three root error hooks go to `reactErrorHandler()` only when Sentry is running. Without a DSN nothing is sent.
+- **CI:** `.github/workflows/ci.yml` runs `npm ci`, typecheck, lint, the text and secret checks, the unit tests, the Playwright browser install and the e2e specs. It uses no secret.
 
-- The avatar is loaded from `images.unsplash.com`, so it needs a network connection. Without one, the card shows the author's initials instead of the image.
-- Lighthouse results and the card metrics are measured by the author in the browser, not written by the AI. For the numbers, see report.
+## Deployment
 
-## Exercise 2: Interactive Scientist & Pioneer Directory
+Any static host serves the web app and any Node 22 host runs the API. The steps are the same everywhere:
 
-`ScientistDirectory` renders a `<section>` titled "Pioneer Directory" below the profile card, inside the same `<main>`. It lists six pioneers and lets the user:
+1. Create a MongoDB replica set (Change Streams need one), a Firebase project with email sign-in, a Cloudinary account and, optionally, Pusher and Sentry projects.
+2. On the API host, set `CLIENT_ORIGINS` to the web app's exact origin (several origins are separated by commas), `MONGODB_URI`, the three `CLOUDINARY_*` values, the four `PUSHER_*` values if realtime is wanted, and Firebase Admin credentials through the host's secret store. Set `TRUST_PROXY` to the number of proxies in front of the API. Start it with `npm ci` and `npm run start -w apps/api` (or `node apps/api/src/server.ts`).
+3. Build the web app with `VITE_API_BASE_URL` set to the API origin (no trailing slash), the four `VITE_FIREBASE_*` values, and optionally `VITE_PUSHER_KEY`, `VITE_PUSHER_CLUSTER`, `VITE_SENTRY_DSN` and `VITE_SENTRY_TRACES_SAMPLE_RATE`: `npm ci && npm run build -w apps/web`. Upload `apps/web/dist`.
+4. In Firebase Authentication, add the web app's domain to the authorised domains.
+5. Run the checklist below against the deployed URLs.
 
-- **Search** by name. The match is case-insensitive and ignores leading and trailing spaces.
-- **Filter** by a minimum IQ (default 160).
-- **Sort** by IQ, high to low (`iq-desc`), or by age, young to old (`age-asc`).
-- **Delete** one row, or **Reset** the list to the original six pioneers.
+## Verification checklist
 
-The number of visible pioneers is announced in an `<output role="status" aria-live="polite">`, so screen readers hear the new count after every change.
+Automated, run in this repository: `npm run verify` (typecheck, lint, text and secret checks, unit and integration tests) and `npm run test:e2e` (Playwright, every external service mocked).
 
-### Source layout
+To be checked by hand after a deployment (not done here):
 
-New files only. The Exercise 1 files are listed above.
+- [ ] The deployed web app loads over `https:` and sign-in works on its domain.
+- [ ] One WebSocket to Pusher opens, and a new post or match appears without a reload.
+- [ ] A `POST` without a token answers 401.
+- [ ] Lighthouse Accessibility is 95 or more on the feed and on `#streak`.
+- [ ] Sentry shows a render error and a web vital (LCP, INP or CLS) from the deployed app.
+- [ ] The first CI run on a pull request is green.
+- [ ] Bonus 4: the Network panel shows the security headers on API responses, the deployed page has the CSP meta tag and the console shows no CSP violation, a real JPEG, PNG and WebP upload still posts, INP stays good while the sample AI summary streams, and Lighthouse Accessibility holds in the light and the dark theme.
 
-```
-src/
-  App.jsx                  <main> with the page <h1>, <DeveloperCard /> and <ScientistDirectory />
-  contracts/
-    scientist-directory.contract.js   JSDoc typedefs only (Pioneer, PioneerSortKey, PioneerFilter, ScientistDirectoryProps)
-  data/
-    smartPeople.js / .test.js         frozen SMART_PEOPLE sample data and its tests
-  components/
-    ScientistDirectory.jsx / .module.css
-  utils/
-    selectVisiblePeople.js / .test.js pure filter and sort helper and its tests
-    pickNextFocusId.js / .test.js     pure helper that picks the focus target after a delete
-```
+## Homework 1: media social platform
 
-### Constraints
+### Features
 
-- No `useEffect` for derived data. The visible rows are computed during render with `selectVisiblePeople(people, { query, minIq, sortBy })`. The only state is the four raw inputs: `people`, `query`, `minIq` and `sortBy`.
-- Sorting uses `.toSorted()` only. Never `.sort()`, which mutates the array in place.
-- State updates are immutable: Delete uses `prev.filter((p) => p.id !== id)`, and Reset restores the frozen `initialData`. Rows are keyed by `p.id`.
-- Every `input` and `select` has a visible `<label htmlFor={id}>`, with the id from `useId()`. The Min IQ input is read with `valueAsNumber`.
-- Focus after delete: focus moves to the Delete button of the next visible row, else the previous one, else the Name input. This happens in the click handler with `flushSync` and refs, not in an effect.
-- Every `button` has `type="button"`. No `div` in any component file.
+- **Stories carousel** ([`StoriesCarousel.tsx`](apps/web/src/components/StoriesCarousel.tsx)): a `<section>` with `aria-roledescription="carousel"`, a heading, and Previous and Next buttons that scroll the list by one story. Focus stays on the button that was pressed. The list can take focus and also scrolls with the Left and Right arrow keys. Scrolling snaps to each story, and it is smooth only when the user has not asked for reduced motion.
+- **Optimistic post** ([`submitEvidencePost.ts`](apps/web/src/lib/submitEvidencePost.ts)): when the form is sent, a pending card with the local preview appears at the top of the feed at once. It is marked `aria-busy`, shows a `<progress>` bar and the text "Posting… not visible to others yet.", and has no Like, Verify or Share buttons. When the API answers, the pending card is replaced by the stored post. Since Bonus 1 the pending card lives in a `useOptimistic` layer, and a failed post stays as a failed card with Retry and Discard instead of being removed (decision D39, see Bonus 1 below).
+- **Picker and form** ([`ImageUpload.tsx`](apps/web/src/components/ImageUpload.tsx), [`EvidenceUploadForm.tsx`](apps/web/src/components/EvidenceUploadForm.tsx)): the picker only chooses and checks the file (JPEG, PNG or WebP, at most 5 MB). The upload starts when the form is submitted. While a post is being sent, the submit button cannot be pressed again.
 
-### Text checks
+### Sign, upload and persist on submit
 
-C1 now covers every component file. C5 is new. C2 to C4 are unchanged from Exercise 1. Each command must print nothing.
+1. The form gives the caption, the file and the draft's `clientRequestId` to the feed page.
+2. A pending card with a `blob:` preview URL is shown through `useOptimistic`.
+3. The browser asks `POST /api/v2/media/sign` for a signature, uploads the file to Cloudinary with progress, and then calls `POST /api/v2/posts` with the caption and the returned URL (the three steps above).
+4. The stored post replaces the pending one. If the send is aborted while `POST /api/v2/posts` is open, the post may already exist on the server, so it is still confirmed. An abort before that step stops the upload and removes the pending card; the feed aborts the send when it unmounts. The preview URL is revoked once no card shows it.
 
-| Check | Looks for |
+### Feed reducer rules
+
+All changes to confirmed posts go through the pure [`feedReducer.ts`](apps/web/src/lib/feedReducer.ts), so the result does not depend on the order in which the API, Pusher and the form answer. Since Bonus 1 the reducer holds confirmed posts only; pending posts are in [`useOptimisticFeed.ts`](apps/web/src/hooks/useOptimisticFeed.ts) (decision D24).
+
+| Action | Effect |
 | --- | --- |
-| C1 | `<div` in every file of `src/components/*.jsx` |
-| C5 | `useEffect` in `ScientistDirectory.jsx`, `selectVisiblePeople.js` and `pickNextFocusId.js`; `.sort(` anywhere in `src/` |
+| `LOADED` | Takes the posts from the API and keeps, in front, any post already shown that the API list does not have yet, such as a realtime insert or a post just created. |
+| `DELTA` | Adds a realtime post at the top, unless a post with that id is already shown. |
+| `CONFIRMED` | Adds the post the user just created at the top, unless a post with the same `_id` or `clientRequestId` is already shown (Pusher may deliver it first). |
 
-PowerShell:
+An action that changes nothing returns the same state object, so React does not render again.
 
-```powershell
-# C1
-Get-ChildItem src\components -Filter *.jsx | Select-String -Pattern '<div'
-# C5
-Select-String -Path src\components\ScientistDirectory.jsx, src\utils\selectVisiblePeople.js, src\utils\pickNextFocusId.js -Pattern 'useEffect' -ErrorAction SilentlyContinue
-Get-ChildItem src -Recurse -Include *.jsx,*.js | Select-String -Pattern '\.sort\('
-```
+### Sample data label
 
-Git Bash:
+If the API cannot be reached, the feed shows the labelled sample posts. A pending post is shown above them while it is being sent.
 
-```sh
-# C1
-grep -n '<div' src/components/*.jsx
-# C5
-grep -n 'useEffect' src/components/ScientistDirectory.jsx src/utils/selectVisiblePeople.js src/utils/pickNextFocusId.js
-grep -rn '\.sort(' src --include='*.jsx' --include='*.js'
-```
+### Homework 1 limits
 
-### Known limits
+- The 5 MB and MIME checks in the browser and on the sign route only cover the values the browser reports. Since Bonus 4 the API checks the first 16 bytes of the uploaded file before saving the post (see Residual risk).
+- The new flows are checked by Vitest and by Playwright with the API, Firebase and Cloudinary mocked. They have not been run against real Firebase, MongoDB Atlas, Pusher or Cloudinary.
 
-- Clearing the Min IQ input sets it to 0, so every pioneer is shown.
-- Reset restores the list only, not the filters. The search text, Min IQ and sort order stay as they are.
-- Render counts, focus behaviour and Lighthouse results are checked by the author in the browser, not written by the AI. For the numbers, see report.
-- WBS deviation: commits ef3dd95 (E2-T08) and a28386e (E2-T09) also add minimal layout rules to ScientistDirectory.module.css (.controls, .status, .reset, .delete) that their WBS rows do not list. The task prompts allowed minimal CSS; the WBS was not edited afterwards (project-rules section 14).
+## Homework 2: web-dev MCP server and QA agent
 
-## Exercise 3: KRAFTON PUBG VN Live Match Telemetry
+The package [`packages/mcp-dev-agent`](packages/mcp-dev-agent/README.md) holds three tools and a bounded agent.
 
-`PubgMatchTelemetry` renders a `<section>` titled "KRAFTON PUBG VN Live Telemetry" below the directory, inside the same `<main>`. It shows live telemetry for three Vietnamese squads (CES, TE, GE) with a squad selector. A four-state machine (`IDLE`, `LOADING`, `SUCCESS`, `ERROR`) drives the view. Every squad switch or retry fetches a local JSON file with an `AbortController` and aborts the previous request. 35% simulated packet loss shows a `role="alert"` panel with a **Reconnect Satellite** button. A 220px Blue-Zone skeleton keeps the layout stable while the data loads.
-
-### Source layout
-
-New files only. The Exercise 1 and 2 files are listed above.
-
-```
-public/
-  telemetry/
-    ces.json, te.json, ge.json        static squad payloads served by Vite
-src/
-  App.jsx                  <main> with the page <h1>, <DeveloperCard />, <ScientistDirectory /> and <PubgMatchTelemetry />
-  contracts/
-    pubg-match-telemetry.contract.js  JSDoc typedefs only (PubgSquad, TelemetryStatus, TelemetryView, FetchTelemetryOptions, PubgMatchTelemetryProps)
-  data/
-    pubgVnSquads.js / .test.js        frozen PUBG_VN_SQUADS data and its tests
-    telemetryPayloads.test.js         proves public/telemetry/*.json match PUBG_VN_SQUADS
-  components/
-    PubgMatchTelemetry.jsx / .module.css
-  utils/
-    telemetryView.js / .test.js       frozen view state helpers and their tests
-    fetchKraftonPubgTelemetry.js / .test.js   abortable fetch with simulated packet loss and its tests
-```
-
-The new design tokens are in `src/styles/tokens.css`, in the "Telemetry (Exercise 3)" group.
-
-### Constraints
-
-- The async UI state is one `view` object `{ status, data, error }`, built only by the `telemetryView` helpers. No `isLoading` / `isError` booleans.
-- Exactly one `useEffect`, with dependencies `[squadId, retryTick]`.
-- Each effect run creates a new `AbortController` and returns the cleanup `() => controller.abort()`.
-- A rejection whose name is `AbortError` is ignored: it never changes the view and never shows the error panel.
-- `fetch` is called only in `fetchKraftonPubgTelemetry`. Request URLs are built only from whitelisted squad ids.
-- `react/exhaustive-deps` is enabled in `.oxlintrc.json`.
-- After **Reconnect Satellite**, focus moves to the selected squad button in the click handler, not in an effect.
-- The skeleton pulse stops under `prefers-reduced-motion: reduce`.
-
-### Text checks
-
-C6 and C7 are new. C1 to C5 are unchanged from Exercises 1 and 2.
-
-PowerShell:
-
-```powershell
-# C6. No boolean soup, no setInterval, fetch( only in the fetch helper (must print nothing)
-Get-ChildItem src -Recurse -Include *.jsx,*.js | Select-String -Pattern 'isLoading|isError|setInterval\('
-Get-ChildItem src -Recurse -Include *.jsx,*.js | Where-Object Name -notlike 'fetchKraftonPubgTelemetry*' | Select-String -Pattern '\bfetch\('
-# C7. Abort contract present (must print 3 lines)
-Select-String -Path src\components\PubgMatchTelemetry.jsx -Pattern 'new AbortController\(\)|controller\.abort\(\)|AbortError'
-```
-
-Git Bash:
-
-```sh
-# C6. No boolean soup, no setInterval, fetch( only in the fetch helper (must print nothing)
-grep -rnE 'isLoading|isError|setInterval\(' src --include='*.jsx' --include='*.js'
-grep -rn '\bfetch(' src --include='*.jsx' --include='*.js' | grep -v 'fetchKraftonPubgTelemetry'
-# C7. Abort contract present (must print 3 lines)
-grep -nE 'new AbortController\(\)|controller\.abort\(\)|AbortError' src/components/PubgMatchTelemetry.jsx
-```
-
-### How to test in the browser
-
-- In DevTools, set Network throttling to Slow 3G (newer Chrome calls it 3G).
-- Click CES, TE and GE quickly. The earlier requests are marked (canceled) in the Network tab, and no error banner appears.
-- To force the error state, right-click a telemetry request in the Network tab and choose Block request URL. Then unblock it in Network request blocking and press **Reconnect Satellite**.
-
-### Known limits
-
-- The component takes initialSquadId instead of the slide's squadId prop, because the selector lives inside the component (slides 22 and 23 require clicking squads).
-- In development, StrictMode runs the effect twice on mount, so one request is cancelled right after page load. This is expected and proves the cleanup works.
-- The success article uses aria-live as in slide 23; a live region inserted together with its content may not be announced by every screen reader.
-- Packet loss is random (35%), so a page load can end in the error state.
-- oxlint reports one warning, react(set-state-in-effect), for setView(loadingView()) inside the effect. The line is kept on purpose: it is the slide 23 reference pattern, and moving LOADING into the event handlers would make the IDLE state unreachable.
-
-## App shell
-
-The page now shows one view at a time. The view comes from the URL hash.
-
-- Hash views: `#exercises` (the default) and `#hw1`. An unknown hash shows the exercises.
-- `#hw2` shows the Homework 2 piano (`GrandPiano88`).
-- The view is read with `useSyncExternalStore`, subscribed to the `hashchange` event. There is no router package.
-- The page `<h1>` now lives in a `<header>` together with `<nav aria-label="Lab sections">`. The link of the current view has `aria-current="page"`.
-
-### Open a view
-
-- `npm run dev`, then open `http://localhost:5173/#exercises` or `http://localhost:5173/#hw1`.
-- For Homework 2, open `http://localhost:5173/#hw2` (or `http://localhost:4173/#hw2` on the preview build).
-- For Homework 3, open `http://localhost:5173/#hw3` (or `http://localhost:4173/#hw3` on the preview build).
-- For Lighthouse, build and serve the production bundle with `npm run build` and `npm run preview`, then run Lighthouse on each view by its URL with the hash, for example `http://localhost:4173/#hw1`. Run it once per view.
-
-## Homework 1: Production Studio Drum Kit
-
-`DrumMachine` is a seven-pad drum kit. It is played with the physical keys W, A, S, D, J, K, L (read through `e.code`) or with the pointer. The sounds are synthesized with the Web Audio API. A hit log in an `aria-live` output and a visual decibel meter serve deaf and hard-of-hearing users. It renders only in the `#hw1` view.
-
-### Source layout
-
-```
-src/
-  App.jsx                  SiteHeader plus <main>; DrumMachine for #hw1, the three exercises otherwise
-  shell/
-    resolveView.js / .test.js   frozen VIEWS and resolveView(hash), with tests
-    useHashView.js              useSyncExternalStore over hashchange
-    SiteHeader.jsx / .module.css   <header> with the h1 and the section nav
-  homeworks/
-    DrumMachine/
-      drum-machine.contract.js  JSDoc typedefs only
-      drumPads.js / .test.js    frozen DRUM_PADS and PAD_BY_CODE (Map keyed by e.code), with tests
-      shouldHandleKey.js / .test.js   pure shortcut guard, with tests
-      levels.js / .test.js      DB_FLOOR and toDecibels(samples), with tests
-      drumSynth.js / .test.js   Web Audio synth with an injectable context, with tests
-      useDrumKeyboard.js        window keydown, keyup and blur listeners
-      DrumMachine.jsx / .module.css   pads, session input, shortcut toggle, hit log
-      LevelMeter.jsx            decibel meter with its own requestAnimationFrame loop
-```
-
-The drum kit design tokens are in `src/styles/tokens.css`, in the "Drum kit (Homework 1)" group.
-
-### Constraints
-
-- Shortcuts read `e.code` through `PAD_BY_CODE`. No `keyCode`, `which` or `charCode`, and letters are never read from `e.key`.
-- `shouldHandleKey` ignores repeats, Ctrl, Alt and Meta combinations, and events whose target is an input, textarea, select or contenteditable element.
-- A checkbox turns the keyboard shortcuts off (WCAG 2.2 SC 2.1.4). While they are off, no listener is added.
-- The `AudioContext` is created lazily on the first play, resumed when suspended, closed when `DrumMachine` unmounts, and created only in `drumSynth.js`.
-- Every sound ramps its gain to 0.0001 with `exponentialRampToValueAtTime` before its source stops, so there is no click.
-- `requestAnimationFrame` appears only in `LevelMeter`, and its loop is cancelled in the effect cleanup.
-- The hit log is one `<output role="status" aria-live="polite">` with the last hit and the total, plus an `<ol>` of the last 8 hits, newest first.
-- Typing in the Session name input never plays a pad.
-
-### Pads
-
-| id | Label | Key |
-| --- | --- | --- |
-| kick | Kick | W |
-| snare | Snare | A |
-| hihat-closed | Closed Hi-Hat | S |
-| hihat-open | Open Hi-Hat | D |
-| clap | Clap | J |
-| tom-high | High Tom | K |
-| tom-low | Low Tom | L |
-
-### Text checks
-
-C1' and C8a to C8c are new. C2 to C4 are unchanged from Exercise 1. Run them from the repository root.
-
-| Check | Looks for | Expected |
-| --- | --- | --- |
-| C1' | `<div` in every `.jsx` file under `src/components`, `src/homeworks` and `src/shell` | prints nothing |
-| C8a | `keyCode`, `which` or `charCode` in every `.js` and `.jsx` file under `src/` | prints nothing |
-| C8b | `new AudioContext` in non-test files under `src/` | prints exactly 1 line (`drumSynth.js`) |
-| C8c | non-test files where the number of `addEventListener` lines differs from the number of `removeEventListener` lines | prints nothing |
-
-PowerShell:
-
-```powershell
-# C1'
-Get-ChildItem src\components, src\homeworks, src\shell -Recurse -Filter *.jsx | Select-String -Pattern '<div'
-# C8a
-Get-ChildItem src -Recurse -Include *.jsx,*.js | Select-String -Pattern 'keyCode|\.which\b|charCode'
-# C8b
-Get-ChildItem src -Recurse -Include *.jsx,*.js | Where-Object Name -notlike '*.test.js' | Select-String -Pattern 'new (window\.)?AudioContext'
-# C8c
-Get-ChildItem src -Recurse -Include *.jsx,*.js | Where-Object Name -notlike '*.test.js' | ForEach-Object { $a = @(Select-String -Path $_.FullName -Pattern 'addEventListener').Count; $r = @(Select-String -Path $_.FullName -Pattern 'removeEventListener').Count; if ($a -ne $r) { "$($_.Name): add=$a remove=$r" } }
-```
-
-Git Bash:
-
-```sh
-# C1'
-grep -rn '<div' src/components src/homeworks src/shell --include='*.jsx'
-# C8a
-grep -rnE 'keyCode|\.which\b|charCode' src --include='*.jsx' --include='*.js'
-# C8b
-grep -rnE 'new (window\.)?AudioContext' src --include='*.jsx' --include='*.js' --exclude='*.test.js'
-# C8c
-for f in $(find src \( -name '*.jsx' -o -name '*.js' \) ! -name '*.test.js'); do a=$(grep -c addEventListener "$f"); r=$(grep -c removeEventListener "$f"); [ "$a" -ne "$r" ] && echo "$f: add=$a remove=$r"; done
-```
-
-### How to test
-
-These steps are done by hand in the browser at `http://localhost:5173/#hw1`.
-
-1. UniKey in Telex mode: turn UniKey on, press A or D, and check that the pad plays. To see the key code, run `addEventListener('keydown', (e) => console.log(e.code))` in the DevTools Console; it prints `KeyA` or `KeyD`.
-2. Hold one key for 2 to 3 seconds. Total hits increases by 1 only.
-3. Type "wasd" in the Session name input. No pad plays.
-4. Clear the Keyboard shortcuts checkbox, then press W, A, S, D, J, K and L. No pad plays.
-
-### Known limits
-
-- The Lab 2 drum kit was not reused; this homework was written from scratch.
-- Sounds are synthesized, not recorded samples.
-- aria-live announces only the latest hit; earlier hits are summarised by the total.
-- Audio starts only after the first click or key press (browser autoplay policy).
-- With UniKey in Telex mode, the W key reaches the page as a keydown event with an empty `code` (and `key` "ư"), so the Kick pad does not play. Switch UniKey to English mode or use the pointer. The other six pad keys are not affected.
-
-## Homework 2: Polyphonic 88-Key Piano
-
-`GrandPiano88` is an 88-key piano (A0 to C8, midi 21 to 108) that plays several notes at once: up to 8 voices, and the oldest voice is stolen when a 9th note arrives. You can record a take, replay it at 0.5x, 1x or 2x, and stop it with Stop Sequence. The sounds are synthesized with the Web Audio API. It renders only in the `#hw2` view.
-
-### Source layout
-
-```
-src/
-  shell/resolveView.js             VIEWS gains { id: 'hw2', label: 'HW2 Piano 88' } (and resolveView.test.js)
-  App.jsx                          renders GrandPiano88 for the hw2 view
-  homeworks/
-    GrandPiano88/
-      grand-piano.contract.js      JSDoc typedefs only
-      pianoKeys.js / .test.js      FIRST_MIDI, LAST_MIDI, midiToFrequency, midiToNoteName, buildPianoKeys, frozen PIANO_KEYS, groupIntoSlots, frozen KEY_SLOTS (52 white-key slots), with tests
-      PolyphonicSynth.js / .test.js   voice pool in a Map, FIFO voice stealing, noteOn, noteOff, stopAll, close, activeCount, injectable context factory, with tests
-      computerKeyMap.js / .test.js    SEMITONE_BY_CODE, OCTAVES, DEFAULT_OCTAVE, computerKeyToMidi(code, octave), with tests
-      recorder.js / .test.js          createTakeRecorder(now) with an injected clock, with tests
-      replay.js / .test.js            REPLAY_SPEEDS, pure buildReplaySchedule, abortable delay, playSequence, with tests
-      PianoKey.jsx                    memoized key button with pointer and Enter/Space handlers
-      GrandPiano88.jsx                the piano: synth, pressed keys, recorder, replay, status, computer keyboard
-      GrandPiano88.module.css         layout, key colors and the inner scroll of the keyboard
-```
-
-The view id `#hw2` lives in `src/shell/resolveView.js`. The piano design tokens are in `src/styles/tokens.css`, in the "Piano (Homework 2)" group. `shouldHandleKey` is imported from `src/homeworks/DrumMachine/shouldHandleKey.js`.
-
-### Constraints
-
-- The 88 keys are generated from midi numbers with f = 440 × 2^((midi − 69) / 12). Note names and frequencies are never typed by hand outside tests.
-- `voices` is a `Map` in insertion order, and `voices.keys().next().value` is the note that gets stolen (FIFO).
-- Every voice ramps its gain to 0.0001 with `exponentialRampToValueAtTime` before `osc.stop`, so there is no click.
-- `PianoKey` is `React.memo`. `onNoteOn` and `onNoteOff` are stable through `useCallback` and `isPressed` is a boolean, so one press renders one key. Check it with the React DevTools Profiler.
-- `mode` is one state value: `'idle'`, `'recording'` or `'playing'`.
-- The replay schedule is computed by the pure function `buildReplaySchedule`, and the replay waits with a delay that can be aborted.
-- Stop Sequence and unmount abort the same `AbortController`, stop every voice and release every pressed key. `AbortError` is a normal outcome.
-- The `AudioContext` is created lazily in `PolyphonicSynth` and closed when `GrandPiano88` unmounts.
-- Computer-keyboard notes are read from `e.code`. Letters are never read from `e.key`.
-
-### Controls
-
-| Control | What it does |
+| Tool | Permission |
 | --- | --- |
-| Pointer (press and hold a key) | Plays the note while held; release, leave or cancel stops it |
-| Enter or Space on a focused key | Plays the note while held |
-| Computer keys A W S E D F T G Y H U J K | C, C#, D, D#, E, F, F#, G, G#, A, A#, B and the C of the next octave, in the selected octave |
-| Keyboard octave select | Octave 1 to 7 for the computer keys, 4 by default |
-| Keyboard shortcuts checkbox | Turns the computer keys on or off |
-| Record / Stop recording | Starts a take, or ends it |
-| Play take | Replays the last take at the selected speed |
-| Stop Sequence | Aborts the replay in progress |
-| Replay speed (0.5x, 1x, 2x) | Speed of the next replay |
+| `scan_env_secrets` | Read only: regular expressions plus a TypeScript AST rule, masked values |
+| `audit_wcag_route` | Read only: real Chromium, `page.ariaSnapshot()`, loopback or allowlisted `https:` URLs only |
+| `propose_a11y_patch` | Writes one file only after a human accepts the exact diff |
 
-### Text checks
+- **Consent:** a patch needs two answers. The agent stops at `toolApproval: 'user-approval'`, and the server then shows the unified diff through MCP elicitation and writes only on accept. A client that cannot elicit gets `isError: true` and nothing is written.
+- **Guards:** paths outside the root, `.env*` files, `node_modules` and `.git` are refused. The HTTP entry binds `127.0.0.1` and answers 403 to a foreign `Origin` or `Host`. stdout of the stdio entry carries only JSON-RPC.
+- **Run:** `npm run start:stdio -w packages/mcp-dev-agent`, `npm run start:http -w packages/mcp-dev-agent`, or the agent with `QA_AGENT_MODEL` and `GOOGLE_GENERATIVE_AI_API_KEY` set: `node packages/mcp-dev-agent/agent/cli.ts "<task>"`.
+- **Not verified here:** a session with a real model, the tools listed in a real MCP host, and a deployed `https:` page. The automated tests use a mock model; the route audit runs real Chromium against a local page only.
 
-C8b', C9a, C9b, C9c are new for this homework. C5 is the existing check for `.sort(`. Run them from the repository root.
+## Bonus 1: optimistic UI, idempotency and offline queue
 
-| Check | Looks for | Expected |
+Slide 36. One user intent (one submit) creates at most one post, however many clicks, retries, reloads or offline flushes it goes through.
+
+### Idempotency rule
+
+- The form makes a `clientRequestId` (`crypto.randomUUID()`) once per draft. Every retry of that draft, from the form, from the card's Retry button or from the offline queue, sends the same id. A new id is made only after a post was created.
+- `Post` and `Match` have an optional `clientRequestId` with a unique index limited to documents that have one (`partialFilterExpression: { clientRequestId: { $type: 'string' } }`), so older documents stay valid.
+- `POST /api/v2/posts` and `POST /api/v2/matches` ([`idempotency.ts`](apps/api/src/lib/idempotency.ts)): the first request gets `201`. A repeat from the same user gets `200` and the stored document, with no second insert. A repeat from another user gets `409`. Requests without an id behave as before. A match stores the recorder's uid (`recordedByUid`, never sent to clients) for this check.
+- **Race handling.** Two identical requests can both miss the lookup and both try to insert. The unique index lets only one win; the loser gets MongoDB error `11000`, looks the id up again and answers `200` with the winner's document (or `409` if another user won). For matches the loser may hit the matchday index first; the second lookup tells the two cases apart, so a different id on a recorded matchday still gets `409 Matchday already recorded`.
+
+### Pending cards
+
+- [`useOptimisticFeed.ts`](apps/web/src/hooks/useOptimisticFeed.ts) wraps React 19 `useOptimistic`. `sending` exists only while its transition runs; `failed` and `queued` cards are kept in state. A card is hidden as soon as the confirmed list holds a post with its `clientRequestId`, whether the HTTP answer or Pusher came first.
+- Each step has a timeout ([`submitEvidencePost.ts`](apps/web/src/lib/submitEvidencePost.ts)): sign 10 s, upload 60 s, create 10 s. A timeout or failure turns the card into a failed card ([`PendingPostCard.tsx`](apps/web/src/components/PendingPostCard.tsx)) with a `role="alert"` that names the step, plus Retry (same id) and Discard. The form keeps the draft and shows no second alert (D39).
+- **Double submit.** [`submitGuard.ts`](apps/web/src/lib/submitGuard.ts) lets one submission per `clientRequestId` run at a time; the submit button uses `aria-disabled` so focus stays on it.
+
+### Offline queue lifecycle
+
+1. A submit while `navigator.onLine` is false, or one whose sign, upload or create step fails with a network error (not a timeout, not an HTTP answer), is stored in IndexedDB ([`idbQueueStore.ts`](apps/web/src/lib/idbQueueStore.ts), database `l6-offline`, store `posts`, key `clientRequestId`, native `indexedDB` only). Its card shows the text badge "Pending sync".
+2. After a reload the queued items are shown again from IndexedDB.
+3. [`flushQueue`](apps/web/src/lib/offlineQueue.ts) runs on the window `online` event and on page load, once the user is signed in. It goes oldest first, asks for a fresh ID token per item, removes an item once it is created, marks it failed on a 4xx answer (the card then offers Retry), and stops at the first network failure. A second flush started meanwhile joins the running one, so no item is sent twice.
+4. Discard removes the card and the queued item.
+
+### Bonus 1 limits
+
+- The queue belongs to one browser profile. Another device or browser does not see it. Private windows may drop IndexedDB when they close, or not offer it at all; the queue then lasts only as long as the page.
+- HTTP status is read from the error text of the network helpers ("… failed with status 409"), because they do not expose a status field.
+- Checked by Vitest and by Playwright ([`bonus1.spec.ts`](tests/e2e/bonus1.spec.ts)) with the network mocked and the browser's real IndexedDB. Airplane mode against real MongoDB, Pusher and Cloudinary has not been run.
+
+## Bonus 2: polyglot data layer
+
+Each kind of data lives in the store that fits it.
+
+| Data | Store | Why |
 | --- | --- | --- |
-| C8b' | `new AudioContext` in non-test files under `src/` | prints exactly 2 lines (`drumSynth.js` and `PolyphonicSynth.js`) |
-| C9a | a hard-coded note name such as `A0` or `C#4` in `src/homeworks/GrandPiano88/`, except `*.test.js` and `*.contract.js` | prints nothing |
-| C9b | `memo(function PianoKey` in `PianoKey.jsx` | prints 1 line |
-| C9c | `new AbortController()` and `.abort()` in `GrandPiano88.jsx` | prints at least 2 lines |
-| C5 | `.sort(` anywhere in `src/` | prints nothing |
+| Posts, matches, likes | MongoDB | Flexible documents, read as a feed; Change Streams drive realtime |
+| Users, roles, user roles | PostgreSQL | Relations with foreign keys and a composite primary key; a role check is a join |
+| Moderation audit log | PostgreSQL | Append only: a trigger rejects `UPDATE`, `DELETE` and `TRUNCATE`, and a `CHECK` limits the action names |
+| Sign rate-limit counters | Redis | Short-lived counters with `EXPIRE`, shared by every API instance |
 
-PowerShell:
+### Schema and migration
 
-```powershell
-# C8b'
-Get-ChildItem src -Recurse -Include *.jsx,*.js | Where-Object Name -notlike '*.test.js' | Select-String -Pattern 'new (window\.)?AudioContext'
-# C9a
-Get-ChildItem src\homeworks\GrandPiano88 -Recurse -Include *.jsx,*.js | Where-Object { $_.Name -notlike '*.test.js' -and $_.Name -notlike '*.contract.js' } | Select-String -CaseSensitive -Pattern '\b[A-G]#?[0-8]\b'
-# C9b
-Select-String -Path src\homeworks\GrandPiano88\PianoKey.jsx -Pattern 'memo\(function PianoKey'
-# C9c
-Select-String -Path src\homeworks\GrandPiano88\GrandPiano88.jsx -Pattern 'new AbortController\(\)|\.abort\(\)'
-# C5
-Get-ChildItem src -Recurse -Include *.jsx,*.js | Select-String -Pattern '\.sort\('
-```
+- [`schema.prisma`](apps/api/prisma/schema.prisma): `users` (uuid id, unique `firebase_uid`), `roles` (`member`, `moderator`, seeded by the migration), `user_roles` (primary key `user_id, role_id`) and `moderation_audit_log` (identity id, actor, target, action, reason, timestamp; index on target and time).
+- The migration in [`prisma/migrations`](apps/api/prisma/migrations) is the Prisma diff plus hand-written SQL for the check constraint, the append-only trigger and the role seed.
+- [`moderationAudit.ts`](apps/api/src/lib/moderationAudit.ts) writes rows with a tagged-template `$executeRaw`, so every value is a bound parameter.
 
-Git Bash:
+### Docker steps
 
-```sh
-# C8b'
-grep -rnE 'new (window\.)?AudioContext' src --include='*.jsx' --include='*.js' --exclude='*.test.js'
-# C9a
-grep -rnE '\b[A-G]#?[0-8]\b' src/homeworks/GrandPiano88 --include='*.jsx' --include='*.js' --exclude='*.test.js' --exclude='*.contract.js'
-# C9b
-grep -n 'memo(function PianoKey' src/homeworks/GrandPiano88/PianoKey.jsx
-# C9c
-grep -nE 'new AbortController\(\)|\.abort\(\)' src/homeworks/GrandPiano88/GrandPiano88.jsx
-# C5
-grep -rn '\.sort(' src --include='*.jsx' --include='*.js'
-```
+1. Fill `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `DATABASE_URL` and `REDIS_URL` in `.env`.
+2. `docker compose up -d`. PostgreSQL 18.7 and Redis 8.12.2 listen on 127.0.0.1 only. Redis keeps nothing on disk.
+3. `npm run db:deploy -w @uits3t/api` applies the migration. `npm install` already ran `prisma generate`; the client is written to `apps/api/src/generated` and ignored by Git.
+4. `npm run grant-role -w @uits3t/api -- <firebaseUid> moderator`.
+5. Start the API. Its log says which parts are off when a URL is missing; it never prints a URL.
 
-### How to test
+### Moderation flow
 
-These steps are done by hand in the browser at `http://localhost:5173/#hw2`.
+- `requireRole` ([`requireRole.ts`](apps/api/src/middleware/requireRole.ts)) answers `401` without a token, `503` without PostgreSQL and `403` without the role. The user row is created or refreshed on the first request.
+- [`moderation.ts`](apps/api/src/routes/moderation.ts) writes the audit row first, then changes `moderatorVerified` in MongoDB. If MongoDB fails, it appends a `post_verify_reverted` row and answers `500`, so the log never claims a change that did not happen without saying so.
+- The change stream publishes the updated post; every open feed swaps the card and shows the "Moderator verified" badge. A moderator sees one button per card that verifies the post or removes the verification; other users do not.
 
-1. Count the keys. Paste this in the DevTools Console. Expected: `[88, 36]` (88 keys, 36 of them black).
+### Rate limit
 
-   ```js
-   const keys = [...document.querySelectorAll('[aria-label="Piano keyboard"] button')];
-   [keys.length, keys.filter((k) => k.textContent.includes('#')).length];
-   ```
+[`rateLimit.ts`](apps/api/src/lib/rateLimit.ts) is a sliding-window counter per uid: the current minute's count plus the previous minute's count weighted by how much of it still overlaps the window. Over the limit the sign route answers `429` with `Retry-After`. If Redis fails, the request is allowed and the error name is logged (fail open), so a Redis outage does not stop uploads.
 
-2. Profiler. In React DevTools, open Profiler settings and turn on "Record why each component rendered". Start recording, press one key, stop recording. In the Ranked view only `GrandPiano88` and one `PianoKey` rendered, and the reason for that `PianoKey` is a changed prop (`isPressed`).
-3. Voice stealing. Paste this in the Console. The status line reads "Voices: 8 of 8". Then release the keys with the second snippet. Synthetic events are not user gestures, so the browser may keep the audio silent; the status line still counts voices.
+### Bonus 2 limits
 
-   ```js
-   const piano = [...document.querySelectorAll('[aria-label="Piano keyboard"] button')].slice(30, 39);
-   piano.forEach((k) => k.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
-   ```
+- Without Redis each API instance counts on its own, so the real limit is the setting times the number of instances.
+- The CLI has no signed-in actor; its audit row names the granted user as actor and says in `reason` that the command granted the role.
+- A MongoDB write and a PostgreSQL write cannot share a transaction; the revert row is the compensation.
+- Checked by Vitest with fakes for Prisma, Redis and MongoDB. The migration, the trigger and a live grant have not been run against PostgreSQL in this session (Docker was not running).
 
-   ```js
-   piano.forEach((k) => k.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })));
-   ```
+## Bonus 3: read-only PR reviewer
 
-4. Record and replay. Press Record, play a few notes, press Stop recording, choose 2x, press Play take, then press Stop Sequence in the middle. Then run this in the Console. Expected: `0`.
+Slide 38. On each pull request from this repository, [`pr-review.yml`](.github/workflows/pr-review.yml) builds the head commit, serves it with `vite preview` on `127.0.0.1`, starts the stateless MCP server of [`packages/mcp-pr-reviewer`](packages/mcp-pr-reviewer/README.md) and lets Gemini call its three read-only tools (`get_pr_changes`, `audit_preview_route`, `get_web_vitals`). The result is posted as a Markdown table that ends with "Automated review. A human maintainer must approve before merge."
 
-   ```js
-   document.querySelectorAll('[aria-label="Piano keyboard"] [aria-pressed="true"]').length;
-   ```
+- The job that holds the Gemini secret can only read the repository; the job that comments holds no secret. Fork PRs are skipped.
+- The model sees only read-only tools, runs at most 15 rounds, and its text is escaped data that cannot approve anything.
+- Needs the repository secret `GOOGLE_GENERATIVE_AI_API_KEY`, the variable `PR_REVIEW_MODEL` and branch protection with one required human approval; steps are in the package README. Not run on GitHub or against Gemini in this session.
 
-5. Computer keyboard. Hold A, D and G for a chord. Clear the Keyboard shortcuts checkbox: the keys no longer play.
-6. UniKey in Telex mode: see Known limits.
+## Bonus 4: security headers, magic bytes and INP
 
-### Known limits
+Slide 39. Bonus 4 hardens what the other parts built. It adds no new package (`helmet` was not approved).
 
-- The synth file lives in src/homeworks/GrandPiano88/ instead of the slide's src/audio/ (repository rule 14).
-- The keyboard scrolls horizontally inside its own container at 375px; the page itself does not.
-- Pressed keys can exceed 8 while only 8 voices sound (the oldest voice is stolen).
-- The Lab 2 code was not reused; this homework was written from scratch.
-- With UniKey in Telex mode, the W key and the tone key S can reach the page as keydown events with an empty `code` (UniKey rewrites the typed letter), so those notes may not play, for example A then S loses the D. Switch UniKey to English mode, or use the pointer or Enter and Space on a focused key.
-- Computer-keyboard notes do not play while focus is on the octave select, the Keyboard shortcuts checkbox or a Replay speed radio; click an empty area of the page first.
-- Starting or stopping a recording releases every held note, because the keyboard effect depends on mode.
-- The status text says "Take ready: 1 notes" for a single note.
-- Browsers throttle timers in background tabs, so replay timing can drift when the tab is not visible.
+### API security headers and CORS
 
-## Homework 3: KRAFTON x PUBG Vietnam Airdrop Arena
+[`securityHeaders.ts`](apps/api/src/middleware/securityHeaders.ts) runs before every route, so 200, 400, 401, 404 and 500 responses all carry:
 
-`KraftonPubgVnArena` shows PVS Finals ticket and G-Coin crate airdrops with an anti-drift countdown (`usePubgAirdropTimer`, resynced on `visibilitychange`), optimistic claims with an in-flight lock and rollback on 409 Looted Out against an in-memory mock server, a leaderboard of the squads te, ces, ge and agg sorted by WWCD, placement points, kill points or total, and a kill feed filtered by squad. It renders only in the `#hw3` view.
+| Header | Value |
+| --- | --- |
+| `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'; base-uri 'none'` (the API serves JSON only) |
+| `Strict-Transport-Security` | `max-age=63072000; includeSubDomains; preload` |
+| `X-Content-Type-Options` | `nosniff` |
+| `X-Frame-Options` | `DENY` |
+| `Referrer-Policy` | `no-referrer` |
 
-**Sample data, not official PVS results or prices.**
+The `preload` directive only makes the domain eligible. Submitting it to the HSTS preload list is the domain owner's step, and it has not been done. A browser applies HSTS only to a response that arrives over `https:`.
 
-All numbers, prices and stock in this homework are sample data written for the exercise.
+CORS reads `CLIENT_ORIGINS` ([`env.ts`](apps/api/src/lib/env.ts)). A listed origin gets its own value back in `Access-Control-Allow-Origin`. Any other origin, and a request with no `Origin`, gets no CORS header. There is no `*`.
 
-### Source layout
+### First-bytes check of direct uploads
 
-```
-src/
-  shell/resolveView.js             VIEWS gains { id: 'hw3', label: 'HW3 PUBG VN Arena' } (and resolveView.test.js)
-  App.jsx                          renders KraftonPubgVnArena for the hw3 view
-  styles/tokens.css                "Arena (Homework 3)" token group
-  homeworks/
-    KraftonPubgVnArena/
-      pubg-vn-arena.contract.js    JSDoc typedefs only
-      arenaData.js / .test.js      SAMPLE_DATA_NOTICE, DROP_WINDOW_MS, frozen SQUAD_STANDINGS and CRATE_SEEDS, buildSampleCrates(nowMs), buildServerStock(), with tests
-      airdropClock.js / .test.js   computeRemainingMs, formatCountdown, DROP_PHASES, getDropPhase, with tests
-      formatVnd.js / .test.js      formatVnd with one module-level Intl.NumberFormat('vi-VN'), with tests
-      arenaReducer.js / .test.js   createArenaState and the pure arenaReducer (CLAIM_STARTED, CLAIM_CONFIRMED, CLAIM_REJECTED, CLAIM_ABORTED, DISMISS_ERROR), with tests
-      mockArenaServer.js / .test.js   createMockArenaServer: in-memory claimCrate that answers by claimId (idempotent), 200 or 409 Looted Out, abortable, with tests
-      standings.js / .test.js      SORT_OPTIONS and selectStandings (filter, derived totalPts, toSorted), with tests
-      killFeed.js / .test.js       WEAPONS, seeded generateKillFeed, frozen SAMPLE_KILL_FEED, filterKillFeed, with tests
-      usePubgAirdropTimer.js       hook: stores nowMs, 200 ms tick, visibilitychange resync, returns { remainingMs, isLive, nowMs }
-      CrateCard.jsx                one crate: price, stock, phase, countdown while warming up, Claim button with aria-disabled
-      Leaderboard.jsx              standings table with caption, scope and aria-sort inside a focusable scroll container
-      KillFeed.jsx                 filtered kill-feed list with a result count
-      KraftonPubgVnArena.jsx       the arena: claim reducer, mock server, in-flight Map, squad and sort filters, error alert
-      KraftonPubgVnArena.module.css   layout, crate grid, table, kill-feed rows with content-visibility
-```
+Before `POST /api/v2/posts` saves a post, [`readHeadBytes.ts`](apps/api/src/lib/readHeadBytes.ts) fetches the posted Cloudinary URL, and only a URL that passes the step 3 rule. It asks for `Range: bytes=0-15`, refuses redirects, reads the body only until it has 16 bytes, then cancels the body and aborts the request. It gives up after 3 seconds. [`detectImageType`](apps/api/src/lib/imageSignature.ts) then checks the JPEG, PNG or WebP signature:
 
-The view id `#hw3` lives in `src/shell/resolveView.js`. The arena design tokens are in `src/styles/tokens.css`, in the "Arena (Homework 3)" group. The abortable `delay` is imported from `src/homeworks/GrandPiano88/replay.js`.
+- Other bytes (an `MZ` executable, HTML, an empty file): `400 { "error": "Media is not a JPEG, PNG or WebP image" }`, and nothing is saved.
+- Bytes that cannot be read (timeout, network error, a non-2xx answer, a redirect): `502 { "error": "Media could not be checked" }`, and nothing is saved (decision D42).
 
-### Constraints
+Limits: only the signature is checked, not the whole file. The file stays in Cloudinary when the post is refused. Each post costs one small request to Cloudinary. Whether Cloudinary serves the original first bytes has not been confirmed with a live upload here. A refused non-image is covered by unit tests only, because Cloudinary may reject such a file before the API ever sees it.
 
-- Remaining time is derived during render from `computeRemainingMs(targetEpochMs, nowMs, serverOffsetMs)`. The hook only stores `nowMs`.
-- The slide's hook was restructured because its effect reads a function that is not in the dependency list (`exhaustive-deps`) and calls `setState` synchronously in the effect body (`set-state-in-effect`).
-- The effect ticks every 200 ms and resyncs on `visibilitychange`, and its cleanup clears the timer and removes the listener.
-- `setInterval` is allowed only in `usePubgAirdropTimer.js`.
-- The claim reducer is pure, with a pending `claimId` lock per crate. `CLAIM_REJECTED` restores the optimistic decrement and then applies the server stock. An in-flight `Map` in the component backs the lock.
-- The claim button uses `aria-disabled` plus a handler guard, so it keeps focus.
-- Every claim has an `AbortController` and unmount aborts them all. `AbortError` is not shown as an error.
-- Prices use one module-level `Intl.NumberFormat('vi-VN')`.
-- The kill feed uses CSS `content-visibility: auto` with `contain-intrinsic-size` instead of JavaScript windowing, because windowing needs dynamic inline styles, which project-rules section 7 forbids.
-- Leaderboard sorting uses `toSorted`.
+### Content Security Policy of the web app
 
-### Sample data
+[`cspPolicy.ts`](apps/web/src/lib/cspPolicy.ts) builds the policy, and a Vite plugin adds it to the production `index.html` as `<meta http-equiv="Content-Security-Policy">`. The plugin runs only for `vite build`, because the dev server injects inline scripts. `script-src` and `style-src` are `'self'` only, with no `unsafe-inline` and no `unsafe-eval`. `connect-src` lists `'self'`, the Firebase Auth hosts (`identitytoolkit.googleapis.com`, `securetoken.googleapis.com`), `api.cloudinary.com`, and only the origins derived from the public build env: the `VITE_API_BASE_URL` origin, `wss://ws-<cluster>.pusher.com` and `https://sockjs-<cluster>.pusher.com` for `VITE_PUSHER_CLUSTER`, and the `VITE_SENTRY_DSN` origin. `img-src` adds `data:`, `blob:` (the upload preview) and `res.cloudinary.com`. The hosts and their sources are recorded in decision D43.
 
-Crates (from `arenaData.js`). UI stock is what the page shows at first; server stock is what the mock server holds. The drop offset is added to the time the arena opened.
+- The policy is fixed at build time, so a change to a `VITE_*` value needs a rebuild.
+- `frame-ancestors` has no effect in a `<meta>` tag. Framing is refused by the API's header, and a static host should send its own `frame-ancestors` header.
+- Zod 4 probes `Function('')` before its fast path, which the policy reports as an eval. The web entry turns that path off with `z.config({ jitless: true })` ([`zodConfig.ts`](apps/web/src/lib/zodConfig.ts)).
+- No Pusher script host is allowed. If the WebSocket fails, Pusher's HTTP fallback script is blocked.
+- The Playwright smoke test fails on any `securitypolicyviolation` event in the built page. Sign-in and realtime under the policy have not been checked against the real services.
 
-| id | title | priceVnd | UI stock | server stock | drop offset (ms) |
-| --- | --- | --- | --- | --- | --- |
-| `vip-pass` | PVS Finals VIP Pass + 5,000 G-Coin | 1990000 | 5 | 5 | +45000 |
-| `gcoin-600` | G-Coin Contraband Crate (600 G-Coin) | 149000 | 3 | 3 | -60000 |
-| `gcoin-last` | G-Coin Contraband Crate (Last Crate) | 149000 | 1 | 0 | -60000 |
-| `early-bird` | PVS Finals Early-Bird Pass | 990000 | 2 | 2 | -1200000 |
+### INP: frame-batched streaming text
 
-Squads (from `arenaData.js`).
+[`useRafBatchedText`](apps/web/src/hooks/useRafBatchedText.ts) buffers incoming tokens and commits them at most once per animation frame, inside `startTransition`. A burst of 100 tokens costs one React commit, and typing or clicking stays responsive. Unmounting cancels the pending frame. [`AiSummaryPanel`](apps/web/src/components/AiSummaryPanel.tsx) on the feed demonstrates it with [`createSampleTokenStream`](apps/web/src/lib/sampleTokenStream.ts):
 
-| squadId | squadName | wwcdCount | placementPts | killPts |
-| --- | --- | --- | --- | --- |
-| `te` | The Expendables | 3 | 58 | 47 |
-| `ces` | Cerberus Esports | 2 | 61 | 39 |
-| `ge` | Genius Esports | 2 | 44 | 52 |
-| `agg` | AGG | 1 | 49 | 33 |
+- The panel is labelled "Sample AI text, not real model output". No model is called.
+- It has Start and Stop buttons. They use `aria-disabled`, so the pressed button keeps focus.
+- The text is `aria-busy` while it grows. Only the final text, or "Sample summary stopped.", is announced.
+- Stop ends the stream and its timer. INP during the stream has not been measured with DevTools in this session.
 
-Other values: `DROP_WINDOW_MS` is 600000 (10 minutes), the mock server latency is 800 ms, and the kill feed has 120 events generated with seed 2026.
+### Contrast, dark theme and keyboard
 
-### Text checks
+- [`contrast.ts`](apps/web/src/lib/contrast.ts) computes the WCAG 2.2 contrast ratio. [`tokens.contrast.test.ts`](apps/web/src/styles/tokens.contrast.test.ts) reads `tokens.css` and checks every colour pair the stylesheets use, in both themes: text at 4.5:1, borders and focus rings at 3:1.
+- [`tokens.css`](apps/web/src/styles/tokens.css) has dark tokens under `prefers-color-scheme: dark`.
+- Under `prefers-reduced-motion: reduce`, transitions are off (`0s`) and animations end at once (decision D44).
+- [`bonus4.spec.ts`](tests/e2e/bonus4.spec.ts) runs the feed, the streak page and the sign-in dialog in the light and the dark theme. It checks that:
+  - every visible control is at least 44 by 44 CSS pixels;
+  - Tab and Shift+Tab reach every enabled control and cycle without a trap;
+  - each focus stop has an outline of at least 2 px;
+  - Escape closes the dialog and returns focus to its opener;
+  - no animation is running under reduced motion.
+- Lighthouse in the dark theme has not been run here.
 
-C6', C10, C11 and C12 apply to this homework. Run them from the repository root.
+## Hiring skills and where this repository shows them (Exercise 3.2)
 
-| Check | Looks for | Expected |
+The six skill names come from slide 16 of the Lab 6 slides. The table says which files show each one and what is not covered. A linked file shows that the code exists, not that it has run against a real service.
+
+| Skill (slide 16) | Files in this repository | Not covered here |
 | --- | --- | --- |
-| C6' | `isLoading` or `isError`; `setInterval(` outside `usePubgAirdropTimer.js`; `fetch(` outside the telemetry fetch helper | prints nothing for all three commands |
-| C10 | a countdown done by subtraction (`=> x - 1` or `-= 1000`) in `src/homeworks/KraftonPubgVnArena/` | prints nothing |
-| C11 | `setInterval(`, `clearInterval(` and the `visibilitychange` add and remove calls in `usePubgAirdropTimer.js` | prints exactly 4 lines |
-| C12 | `not official` in `arenaData.js` and `README.md` | prints at least 2 lines, one from each file |
+| Strict typing and runtime schemas | [`tsconfig.base.json`](tsconfig.base.json) (strict mode), [`types/post.ts`](apps/web/src/types/post.ts), [`lib/env.ts`](apps/web/src/lib/env.ts), [`lib/mediaSchemas.ts`](apps/api/src/lib/mediaSchemas.ts) (Zod at the boundaries) | `npm run typecheck` does not include `scripts/` or `tests/` |
+| Modern component architectures | [`main.tsx`](apps/web/src/main.tsx) (React 19 `createRoot` in `StrictMode`), [`App.tsx`](apps/web/src/App.tsx), [`EvidencePostCard.tsx`](apps/web/src/components/EvidencePostCard.tsx), [`vite.config.ts`](apps/web/vite.config.ts) | No Next.js and no server components: the app renders in the browser. Forms use `onSubmit` with `FormData`, not React 19 Actions |
+| Robust backend and security | [`verifyFirebaseToken.ts`](apps/api/src/middleware/verifyFirebaseToken.ts) (Bearer token, not a cookie), [`app.ts`](apps/api/src/app.ts) (one allowed origin, body size limit), [`errorHandler.ts`](apps/api/src/middleware/errorHandler.ts), [`imageSignature.ts`](apps/api/src/lib/imageSignature.ts), [`cloudinarySign.ts`](apps/api/src/lib/cloudinarySign.ts) | MongoDB, not PostgreSQL. Sign-in is Firebase Authentication; there is no OAuth 2.1 server, rate limit or security header middleware |
+| Automated CI/CD and observability | [`ci.yml`](.github/workflows/ci.yml), [`vitest.config.ts`](vitest.config.ts), [`feed.a11y.spec.ts`](tests/e2e/feed.a11y.spec.ts) | No deployment step. Sentry tracing and web vitals are in the code ([`observability.ts`](apps/web/src/lib/observability.ts)) but have not been seen in a real Sentry project; no OpenTelemetry |
+| AI verification discipline | [`AGENTS.md`](AGENTS.md), [`check-text.ts`](scripts/check-text.ts) (banned patterns and secrets), [`TASK_DECOMPOSITION.md`](TASK_DECOMPOSITION.md) (one task, one commit), [`runQaAgent.ts`](packages/mcp-audit-server/agent/runQaAgent.ts) (a person approves each file change), [`AI_FAILURE_AUDIT.md`](AI_FAILURE_AUDIT.md) (real AI defects and their fixes) | AI output is not benchmarked |
+| MCP tooling and accessibility | [`server.ts`](packages/mcp-audit-server/src/server.ts) (two read-only tools), [`qaAgent.ts`](packages/mcp-audit-server/agent/qaAgent.ts), [`scanWcagButtons.ts`](packages/mcp-audit-server/src/lib/scanWcagButtons.ts), [`feed.a11y.spec.ts`](tests/e2e/feed.a11y.spec.ts) | WCAG 2.2 AA conformance is not claimed: the checks cover buttons and feed structure only. The agent's run with a real model was checked by hand, not by an automated test |
 
-PowerShell:
+## Sample data
 
-```powershell
-# C6'
-Get-ChildItem src -Recurse -Include *.jsx,*.js | Select-String -Pattern 'isLoading|isError'
-Get-ChildItem src -Recurse -Include *.jsx,*.js | Where-Object Name -ne 'usePubgAirdropTimer.js' | Select-String -Pattern 'setInterval\('
-Get-ChildItem src -Recurse -Include *.jsx,*.js | Where-Object Name -notlike 'fetchKraftonPubgTelemetry*' | Select-String -Pattern '\bfetch\('
-# C10
-Get-ChildItem src\homeworks\KraftonPubgVnArena -Recurse -Include *.jsx,*.js | Select-String -Pattern '=>\s*\w+\s*-\s*1\b|-=\s*1000'
-# C11
-Select-String -Path src\homeworks\KraftonPubgVnArena\usePubgAirdropTimer.js -Pattern 'setInterval\(|clearInterval\(|addEventListener\(.visibilitychange|removeEventListener\(.visibilitychange'
-# C12
-Select-String -Path src\homeworks\KraftonPubgVnArena\arenaData.js, README.md -Pattern 'not official'
-```
+Any person, club or post that appears in this project is synthetic sample data and is labelled as such in the interface.
 
-Git Bash:
+## Known limits
 
-```sh
-# C6'
-grep -rnE 'isLoading|isError' src --include='*.jsx' --include='*.js'
-grep -rnE 'setInterval\(' src --include='*.jsx' --include='*.js' --exclude='usePubgAirdropTimer.js'
-grep -rnE '\bfetch\(' src --include='*.jsx' --include='*.js' --exclude='fetchKraftonPubgTelemetry*'
-# C10
-grep -rnE '=>\s*\w+\s*-\s*1\b|-=\s*1000' src/homeworks/KraftonPubgVnArena --include='*.jsx' --include='*.js'
-# C11
-grep -nE 'setInterval\(|clearInterval\(|addEventListener\(.visibilitychange|removeEventListener\(.visibilitychange' src/homeworks/KraftonPubgVnArena/usePubgAirdropTimer.js
-# C12
-grep -n 'not official' src/homeworks/KraftonPubgVnArena/arenaData.js README.md
-```
-
-### How to test
-
-These steps are done by hand in the browser at `http://localhost:5173/#hw3`.
-
-1. Four crates are shown: the VIP pass is in Warm-up with a countdown that turns Airdrop live after about 45 seconds without a reload, two G-Coin crates are live, and the Early-Bird pass is Expired.
-2. Background tab: reload, switch to another tab for at least 60 seconds, then come back. The countdown is already correct.
-3. Optimistic claim: click Claim on the 600 G-Coin crate. The stock drops at once and the button says Claiming…, then "Claimed by you 1" appears.
-4. Double-click lock: in the Console run the snippet below. The stock drops by 1 only.
-
-   ```js
-   const b = [...document.querySelectorAll('button')].find(x => x.textContent === 'Claim' && x.closest('article').textContent.includes('600 G-Coin')); for (let i = 0; i < 5; i++) b.click()
-   ```
-
-5. Rollback: click Claim on the Last Crate. The stock goes from 1 to 0, then a red alert "Looted Out: your claim was rolled back." appears and the status is Looted out.
-6. Unmount: click Claim and at once click HW1 in the nav. The Console stays clean.
-7. Leaderboard and kill feed: set Sort to Kill points to get the order Genius Esports, The Expendables, Cerberus Esports, AGG. Set Squad to AGG to see only AGG events in the kill feed.
-
-### Known limits
-
-- All numbers, prices and stock are sample data, not official PVS results or prices.
-- The mock server lives in memory, so reloading the page resets the stock and the claims.
-- Background tabs may tick only once a minute; the countdown is corrected when the tab becomes visible again (`visibilitychange`).
-- One squad select filters both the leaderboard and the kill feed, so with a squad selected the leaderboard shows a single row.
-- Each crate card runs its own 200 ms timer, so four timers run while the arena is open.
-- Kill-feed rows rely on `content-visibility`; browsers without it render every row normally.
-- The Lab 2 code (anti-drift timer, virtual scroller) was not reused; this homework was written from scratch.
-- The mock server is in memory only; there is no real network or server, and claim IDs come from `crypto.randomUUID`, which needs localhost or HTTPS.
-
-## Bonus Exercise: Hẹn Hò Nhưng Không Yêu Situationship FSM
-
-`SituationshipAnalyzer` models a relationship as a finite state machine with four phases (FRIENDS, DATING_NO_LOVE, OFFICIAL_LOVE, GHOSTED_EXIT). The red flag is derived during render from the phase and two effort counters, never stored. A 5 second ghosting timer is an abortable promise, and the effect cleanup aborts it. Every effort signal is appended to an immutable log.
-
-### Source layout
-
-```
-src/
-  shell/resolveView.js             VIEWS gains { id: 'bonus', label: 'Bonus Exercise' } (and resolveView.test.js)
-  App.jsx                          renders SituationshipAnalyzer for the bonus view
-  styles/tokens.css                "Situationship (Bonus)" token group
-  homeworks/
-    BonusSituationship/
-      situationship.contract.js    JSDoc typedefs only
-      situationshipModel.js / .test.js   PHASES, EFFORT_WEIGHTS, transition, computeImpacts, isRedFlag, createSignal, appendSignal, latestSignals, sanitizeCount, with tests
-      SituationshipAnalyzer.jsx    the component: inputs, meter, buttons, ghost timer, signal log
-      SituationshipAnalyzer.module.css   mobile-first layout
-```
-
-The view id `#bonus` lives in `src/shell/resolveView.js`. The abortable `delay` is imported from `src/homeworks/GrandPiano88/replay.js`.
-
-### Constraints
-
-- The phase is one value changed only by the pure `transition(phase, event)`. An unknown phase and event pair returns the current phase, and an unknown phase throws a TypeError. There are no boolean flags for the relationship (check C13).
-- Transitions: FRIENDS + START_DATING gives DATING_NO_LOVE; DATING_NO_LOVE + CONFIRM_LOVE gives OFFICIAL_LOVE; DATING_NO_LOVE + GHOST_TIMEOUT gives GHOSTED_EXIT; FRIENDS, DATING_NO_LOVE and OFFICIAL_LOVE + UNBIND give GHOSTED_EXIT; GHOSTED_EXIT + RESET gives FRIENDS.
-- Weights: `myImpact = myTries * 0.1` and `rivalImpact = rivalTries * 50`. The start values 100 and 1 give 10 against 50.
-- `isRedFlag(phase, myImpact, rivalImpact)` is true only in DATING_NO_LOVE when `myImpact` is below `rivalImpact`. It is computed during render. "Xác nhận yêu" is offered only when it is not a red flag.
-- The meter shows Em's share of the total impact (0 when both are 0).
-- One effect with deps `[phase, myTries]` starts the 5 second wait only in DATING_NO_LOVE. It creates an `AbortController`, and the cleanup aborts it, so a new try, a phase change or leaving the page cancels the old timer (check C14).
-- The signal log is immutable: each signal is a frozen object with an id from `crypto.randomUUID`, appended as `[...log, signal]`. The list shows the last 10, newest first.
-- The Vietnamese UI text is inside an element with `lang="vi"`, English phrases carry `lang="en"`, the result is an `<output role="status" aria-live="polite">`, and the two number inputs have labels linked with `useId`.
-
-### Text checks
-
-C13, C14 and C15 apply to this exercise. Run them from the repository root.
-
-| Check | Looks for | Expected |
-| --- | --- | --- |
-| C13 | `isDating`, `isLoved` or `hasTitle` in `src/homeworks/BonusSituationship/` | prints nothing |
-| C14 | `new AbortController()` and `.abort()` in `SituationshipAnalyzer.jsx` | prints 2 lines |
-| C15 | the two required commit messages in `git log` | prints 2 lines |
-
-PowerShell:
-
-```powershell
-# C13
-Get-ChildItem src\homeworks\BonusSituationship -Include *.js,*.jsx -Recurse | Select-String -Pattern 'isDating|isLoved|hasTitle'
-# C14
-Select-String -Path src\homeworks\BonusSituationship\SituationshipAnalyzer.jsx -Pattern 'new AbortController\(\)|\.abort\(\)'
-# C15
-git --no-pager log --oneline | Select-String -Pattern 'feat\(fsm\): model HenHoKhongYeu state machine|feat\(ui\): add derived red-flag meter & ghosting cleanup'
-```
-
-Git Bash:
-
-```sh
-# C13
-grep -rnE 'isDating|isLoved|hasTitle' src/homeworks/BonusSituationship --include='*.js' --include='*.jsx'
-# C14
-grep -nE 'new AbortController\(\)|\.abort\(\)' src/homeworks/BonusSituationship/SituationshipAnalyzer.jsx
-# C15
-git --no-pager log --oneline | grep -E 'feat\(fsm\): model HenHoKhongYeu state machine|feat\(ui\): add derived red-flag meter & ghosting cleanup'
-```
-
-### How to test
-
-These steps are done by hand in the browser at `http://localhost:5173/#bonus`.
-
-1. Open the page. The phase is DATING_NO_LOVE, the red-flag text is shown, the meter is low and the numbers read "Em: 10.0 · Ai đó: 50.0". There is no "Xác nhận yêu" button.
-2. Wait 5 seconds without touching anything. The phase becomes GHOSTED_EXIT, the text is "[OK] Stable", and only "Bắt đầu lại" remains next to the signal buttons.
-3. Timer reset: reload and click "Gửi tin nhắn" every 3 seconds for about 15 seconds. The phase stays DATING_NO_LOVE and the signal log grows, newest first.
-4. Set "Em cố (số lần)" to 500. The text becomes "[OK] Stable", and "Xác nhận yêu" appears. Click it within 5 seconds, before the ghosting timer fires, to reach OFFICIAL_LOVE (no timer runs there).
-5. Click "Unbind & Free Memory". The phase becomes GHOSTED_EXIT at once. "Bắt đầu lại" gives FRIENDS, and "Bắt đầu hẹn hò" gives DATING_NO_LOVE, which starts the timer again.
-6. Unmount: reload, and within 5 seconds click HW1 in the nav. Wait 6 seconds. The Console stays clean.
-
-### Known limits
-
-- Phase names and weights follow the slide 32 reference code (FRIENDS / DATING_NO_LOVE / OFFICIAL_LOVE / GHOSTED_EXIT, 0.1 against 50), not the alternative names and multipliers in the text of slide 31.
-- "Dừng Lại" in slide 32 is implemented as the "Unbind & Free Memory" button.
-- Only short phrases from the slides are used; no song lyrics.
-- Only `phase` and `myTries` restart the 5 second timer, as in slide 32. "Ai đó một phần" changes the numbers and the log but does not restart it.
-- The signal buttons stay enabled in GHOSTED_EXIT, so the log can still grow there until "Bắt đầu lại" is clicked.
-- `transition` reads events from a plain object, so an event named like an `Object.prototype` property (`constructor`, `toString`) returns that property instead of the current phase. The page only sends the five known events, so this cannot happen from the UI.
-- Reloading the page resets the phase, the counters and the log; nothing is stored.
+- Checked by hand against real services on a local machine, with screenshots in [`docs/evidence/Ex_Lab6`](docs/evidence/Ex_Lab6): Firebase sign-up and sign-in, posts stored in MongoDB, realtime inserts through Pusher, the signed upload and the refusal of an expired signature, 401 and 400 refusals, the avatar route, and the agent with Gemini (one change approved, one denied).
+- Also checked there: Claude Code as an MCP host lists the audit server's two tools, a Playwright MCP snapshot of the feed, LCP and INP through DevTools MCP on the development server, and a Lighthouse run on the local production build (Accessibility 100, Best Practices 100).
+- Not yet done: a session with the MCP Inspector. The checks above were made once, by hand; the automated tests still replace every external service with a fake.
+- Nothing is deployed. The Sentry code runs only with a DSN, and no Sentry event has been checked here.
+- Homework 3 has been checked only with automated tests and mocked services: the matches API against a real MongoDB, the `matchday` realtime channel, Sentry, Lighthouse and the CI run on GitHub are not verified.

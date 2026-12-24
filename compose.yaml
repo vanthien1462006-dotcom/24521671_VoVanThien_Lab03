@@ -1,0 +1,40 @@
+# Local data services for Bonus 2 (TASK_DECOMPOSITION 13.5.1). Development only.
+# Image tags checked on Docker Hub on 2026-12-24: postgres 18.7-alpine and
+# redis 8.12.2-alpine (both "active"). Ports are published on 127.0.0.1 only.
+# Credentials come from the ignored .env file; this file holds no password.
+name: lab6
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      # From PostgreSQL 18 the image keeps its data in a versioned folder under /var/lib/postgresql.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:8.12.2-alpine
+    restart: unless-stopped
+    # Reachable from this machine only; rate-limit counters need no persistence.
+    command: ['redis-server', '--save', '', '--appendonly', 'no']
+    ports:
+      - '127.0.0.1:6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:
