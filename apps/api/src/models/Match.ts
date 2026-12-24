@@ -10,10 +10,17 @@ export const matchSchema = new Schema(
     goalsFor: { type: Number, required: true, min: 0 },
     goalsAgainst: { type: Number, required: true, min: 0 },
     playedAt: { type: Date, required: true },
+    /** One submit intent (Bonus 1). Absent on documents made before Bonus 1. */
+    clientRequestId: { type: String },
   },
   { timestamps: true },
 )
 
+// Unique only among documents that carry an id, so older documents without one stay valid.
+matchSchema.index(
+  { clientRequestId: 1 },
+  { unique: true, partialFilterExpression: { clientRequestId: { $type: 'string' } } },
+)
 matchSchema.index({ matchday: -1 })
 
 export type MatchDocument = InferSchemaType<typeof matchSchema>

@@ -7,10 +7,17 @@ export const postSchema = new Schema(
     username: { type: String, required: true },
     caption: { type: String, required: true },
     mediaUrl: { type: String, required: true },
+    /** One submit intent (Bonus 1). Absent on documents made before Bonus 1. */
+    clientRequestId: { type: String },
   },
   { timestamps: true },
 )
 
+// Unique only among documents that carry an id, so older documents without one stay valid.
+postSchema.index(
+  { clientRequestId: 1 },
+  { unique: true, partialFilterExpression: { clientRequestId: { $type: 'string' } } },
+)
 postSchema.index({ createdAt: -1 })
 
 export type PostDocument = InferSchemaType<typeof postSchema>

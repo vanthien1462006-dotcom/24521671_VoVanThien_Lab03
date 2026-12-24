@@ -22,9 +22,40 @@ describe('Post model', () => {
     }
   })
 
-  it('has exactly the four document fields plus the automatic ones', () => {
+  it('has the four document fields, the optional clientRequestId and the automatic ones', () => {
     const paths = Object.keys(postSchema.paths).sort()
-    expect(paths).toEqual(['__v', '_id', 'authorUid', 'caption', 'createdAt', 'mediaUrl', 'updatedAt', 'username'])
+    expect(paths).toEqual([
+      '__v',
+      '_id',
+      'authorUid',
+      'caption',
+      'clientRequestId',
+      'createdAt',
+      'mediaUrl',
+      'updatedAt',
+      'username',
+    ])
+  })
+
+  it('keeps a document without clientRequestId valid', () => {
+    expect(new PostModel(valid).validateSync()).toBeUndefined()
+    expect(new PostModel(valid).get('clientRequestId')).toBeUndefined()
+  })
+
+  it('stores a clientRequestId as a string', () => {
+    const id = '0f8fad5b-d9cb-469f-a165-70867728950e'
+    const doc = new PostModel({ ...valid, clientRequestId: id })
+    expect(doc.validateSync()).toBeUndefined()
+    expect(doc.get('clientRequestId')).toBe(id)
+  })
+
+  it('has a unique index on clientRequestId limited to documents that have one', () => {
+    const index = postSchema.indexes().find(([fields]) => JSON.stringify(fields) === JSON.stringify({ clientRequestId: 1 }))
+    expect(index).toBeDefined()
+    expect(index?.[1]).toMatchObject({
+      unique: true,
+      partialFilterExpression: { clientRequestId: { $type: 'string' } },
+    })
   })
 
   it('has timestamps enabled', () => {
