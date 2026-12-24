@@ -14,6 +14,12 @@ export interface UseOfflineQueueOptions {
   store: QueueStore
   /** Defaults to `window`. */
   target?: OnlineTarget
+  /**
+   * False while a send cannot work yet, for example before Firebase has restored the
+   * signed-in user after a reload. Flushing waits for it and starts when it turns true.
+   * Defaults to true.
+   */
+  canFlush?: boolean
   getToken: () => Promise<string>
   /** Signs, uploads and creates one queued post. */
   send: (record: QueueRecord, token: string) => Promise<void>
@@ -32,11 +38,13 @@ export interface OfflineQueue {
 }
 
 /**
- * The offline post queue (Bonus 1, 13.4.1). It flushes on mount (items left by a previous
- * page) and on every `online` event, and removes its listener on unmount.
+ * The offline post queue (Bonus 1, 13.4.1). It restores items left by a previous page on
+ * mount, flushes when it can (online and `canFlush`) and on every `online` event, and
+ * removes its listener on unmount.
  */
 export function useOfflineQueue(options: UseOfflineQueueOptions): OfflineQueue {
   const { store } = options
+  const canFlush = options.canFlush ?? true
   const target: OnlineTarget = options.target ?? window
   const latest = useRef(options)
   useEffect(() => {
@@ -56,28 +64,51 @@ export function useOfflineQueue(options: UseOfflineQueueOptions): OfflineQueue {
     }
   }, [store])
 
+  // Restore once on mount: show what a previous page left in the queue.
   useEffect(() => {
     let active = true
-    const onOnline = () => {
-      void flush()
-    }
-    target.addEventListener('online', onOnline)
     void store.list().then((records) => {
-      if (!active) {
-        return
-      }
-      if (records.length > 0) {
+      if (active && records.length > 0) {
         latest.current.onRestore(records)
       }
-      if (target.navigator.onLine && records.some((item) => item.failed !== true)) {
+    })
+    return () => {
+      active = false
+    }
+  }, [store])
+
+  // Flush on mount and whenever sending becomes possible, if anything is waiting.
+  useEffect(() => {
+    if (!canFlush || !target.navigator.onLine) {
+      return
+    }
+    let active = true
+    void store.list().then((records) => {
+      if (active && records.some((item) => item.failed !== true)) {
         void flush()
       }
     })
     return () => {
       active = false
+    }
+  }, [store, target, flush, canFlush])
+
+  const canFlushRef = useRef(canFlush)
+  useEffect(() => {
+    canFlushRef.current = canFlush
+  })
+
+  useEffect(() => {
+    const onOnline = () => {
+      if (canFlushRef.current) {
+        void flush()
+      }
+    }
+    target.addEventListener('online', onOnline)
+    return () => {
       target.removeEventListener('online', onOnline)
     }
-  }, [store, target, flush])
+  }, [target, flush])
 
   const isOnline = useCallback(() => target.navigator.onLine, [target])
   const enqueue = useCallback((record: QueueRecord) => store.put(record), [store])

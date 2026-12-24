@@ -103,6 +103,8 @@ export function FeedPage({ signedIn, apiBaseUrl, pusherConfig }: FeedPageProps) 
 
   const queue = useOfflineQueue({
     store: queueStore,
+    // After a reload Firebase restores the user a moment later; sending waits for it.
+    canFlush: signedIn,
     getToken: requireToken,
     send: async (item, token) => {
       const result = await submitEvidencePost({

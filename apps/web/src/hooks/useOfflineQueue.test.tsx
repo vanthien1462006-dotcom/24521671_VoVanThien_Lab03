@@ -28,14 +28,16 @@ function fakeWindow(onLine: boolean) {
   }
 }
 
-function setup(options: { store?: QueueStore; onLine?: boolean } = {}) {
+function setup(options: { store?: QueueStore; onLine?: boolean; canFlush?: boolean } = {}) {
   const store = options.store ?? memoryQueueStore()
   const win = fakeWindow(options.onLine ?? true)
   const send = vi.fn<(item: QueueRecord, token: string) => Promise<void>>(() => Promise.resolve())
   const onRestore = vi.fn<(records: QueueRecord[]) => void>()
   const onFlushed = vi.fn<(report: FlushReport) => void>()
-  const view = renderHook(() =>
-    useOfflineQueue({ store, target: win.target, getToken: () => Promise.resolve('token'), send, onRestore, onFlushed }),
+  const view = renderHook(
+    ({ canFlush }) =>
+      useOfflineQueue({ store, target: win.target, canFlush, getToken: () => Promise.resolve('token'), send, onRestore, onFlushed }),
+    { initialProps: { canFlush: options.canFlush ?? true } },
   )
   return { ...view, store, win, send, onRestore, onFlushed }
 }
@@ -106,5 +108,25 @@ describe('useOfflineQueue', () => {
       await result.current.remove('a')
     })
     expect(await store.list()).toEqual([])
+  })
+
+  it('waits for canFlush (the restored sign-in) before the mount flush, then flushes once', async () => {
+    const store = memoryQueueStore([record('left', 1)])
+    const { onRestore, send, onFlushed, rerender } = setup({ store, onLine: true, canFlush: false })
+    await waitFor(() => expect(onRestore).toHaveBeenCalledTimes(1))
+    expect(send).not.toHaveBeenCalled()
+    rerender({ canFlush: true })
+    await waitFor(() => expect(onFlushed).toHaveBeenCalledTimes(1))
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not flush on the online event while canFlush is false', async () => {
+    const store = memoryQueueStore([record('a', 1)])
+    const { win, send, onRestore } = setup({ store, onLine: false, canFlush: false })
+    await waitFor(() => expect(onRestore).toHaveBeenCalledTimes(1))
+    await act(async () => {
+      win.goOnline()
+    })
+    expect(send).not.toHaveBeenCalled()
   })
 })
