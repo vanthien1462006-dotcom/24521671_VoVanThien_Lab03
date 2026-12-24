@@ -6,7 +6,7 @@ Project rules are in `Agent.md` and `project-rules.md`. `TASK_DECOMPOSITION.md` 
 
 ## Status
 
-The code for the in-class work is in the tree: Exercises 0.1 to 2.2, 3.1 and 3.2, and Sprints 1 to 3. Homeworks 1, 2 and 3 are built and described below. The bonus homeworks are not built yet.
+The code for the in-class work is in the tree: Exercises 0.1 to 2.2, 3.1 and 3.2, and Sprints 1 to 3. Homeworks 1, 2 and 3 and Bonus 1 are built and described below. Bonus 2 to 4 are not built yet.
 
 - **Web app:** email sign-up and sign-in with Firebase, an evidence feed with Like, Verify and Share toggles, a stories strip, a signed image upload with progress, and realtime inserts through Pusher when it is configured. If the API cannot be reached, the feed shows labelled sample posts, one of them with a moderator badge. A second view (`#streak`) tracks the losing streak of the sample club Man Dan FC. Sentry error and performance reporting starts only when a DSN is configured.
 - **API:** the routes listed below, a Firebase ID token guard on every route that writes, and MongoDB Change Streams that publish new posts and new match results.
@@ -76,15 +76,15 @@ Errors have the body `{ "error": "<generic text>" }`. "Bearer" means a Firebase 
 | --- | --- | --- | --- |
 | `GET /api/health` | none | none | `200 { "status": "ok" }` |
 | `GET /api/v2/posts` | none | none | `200`, at most 20 posts, newest first |
-| `POST /api/v2/posts` | Bearer | `{ caption, mediaUrl }` | `201`, the stored post |
+| `POST /api/v2/posts` | Bearer | `{ caption, mediaUrl, clientRequestId? }` | `201`, the stored post; `200`, the same post for a repeated `clientRequestId`; `409` if another user used it |
 | `POST /api/v2/media/sign` | Bearer | `{ mimeType, size }` | `200`, the signed upload parameters |
 | `POST /api/v2/users/me/avatar` | Bearer | multipart field `avatar`: JPEG, PNG or WebP up to 5 MB | `200 { "avatarUrl" }` |
 | `GET /api/v2/matches` | none | none | `200`, at most 100 matches, newest matchday first |
-| `POST /api/v2/matches` | Bearer | `{ matchday, opponent, result, goalsFor, goalsAgainst, playedAt }` | `201`, the stored match; `409` for a matchday that exists |
+| `POST /api/v2/matches` | Bearer | `{ matchday, opponent, result, goalsFor, goalsAgainst, playedAt, clientRequestId? }` | `201`, the stored match; `200` for a repeated `clientRequestId`; `409` for a matchday that exists or an id another user used |
 
 The avatar route checks the file's first bytes against its declared type. The web app has no avatar form yet.
 
-With Pusher configured, each inserted post is published on channel `posts` as event `inserted`, and each inserted match on channel `matchday` as event `result-recorded`.
+With Pusher configured, each inserted post is published on channel `posts` as event `inserted`, and each inserted match on channel `matchday` as event `result-recorded`. Both payloads carry the `clientRequestId` when the document has one.
 
 ## Direct media upload architecture
 
@@ -178,27 +178,25 @@ To be checked by hand after a deployment (not done here):
 ### Features
 
 - **Stories carousel** ([`StoriesCarousel.tsx`](apps/web/src/components/StoriesCarousel.tsx)): a `<section>` with `aria-roledescription="carousel"`, a heading, and Previous and Next buttons that scroll the list by one story. Focus stays on the button that was pressed. The list can take focus and also scrolls with the Left and Right arrow keys. Scrolling snaps to each story, and it is smooth only when the user has not asked for reduced motion.
-- **Optimistic post** ([`submitEvidencePost.ts`](apps/web/src/lib/submitEvidencePost.ts)): when the form is sent, a pending card with the local preview appears at the top of the feed at once. It is marked `aria-busy`, shows a `<progress>` bar and the text "Posting… not visible to others yet.", and has no Like, Verify or Share buttons. When the API answers, the pending card is replaced by the stored post. If any step fails, the card is removed and the form shows an alert.
+- **Optimistic post** ([`submitEvidencePost.ts`](apps/web/src/lib/submitEvidencePost.ts)): when the form is sent, a pending card with the local preview appears at the top of the feed at once. It is marked `aria-busy`, shows a `<progress>` bar and the text "Posting… not visible to others yet.", and has no Like, Verify or Share buttons. When the API answers, the pending card is replaced by the stored post. Since Bonus 1 the pending card lives in a `useOptimistic` layer, and a failed post stays as a failed card with Retry and Discard instead of being removed (decision D39, see Bonus 1 below).
 - **Picker and form** ([`ImageUpload.tsx`](apps/web/src/components/ImageUpload.tsx), [`EvidenceUploadForm.tsx`](apps/web/src/components/EvidenceUploadForm.tsx)): the picker only chooses and checks the file (JPEG, PNG or WebP, at most 5 MB). The upload starts when the form is submitted. While a post is being sent, the submit button cannot be pressed again.
 
 ### Sign, upload and persist on submit
 
-1. The form gives the caption and the file to `submitEvidencePost`.
-2. A pending post with the id `pending-<uuid>` and a `blob:` preview URL is added to the feed.
+1. The form gives the caption, the file and the draft's `clientRequestId` to the feed page.
+2. A pending card with a `blob:` preview URL is shown through `useOptimistic`.
 3. The browser asks `POST /api/v2/media/sign` for a signature, uploads the file to Cloudinary with progress, and then calls `POST /api/v2/posts` with the caption and the returned URL (the three steps above).
-4. The stored post replaces the pending one. If the send is aborted while `POST /api/v2/posts` is open, the post may already exist on the server, so it is still confirmed. An abort before that step stops the upload and removes the pending card; the feed aborts the send when it unmounts. The preview URL is revoked in every case.
+4. The stored post replaces the pending one. If the send is aborted while `POST /api/v2/posts` is open, the post may already exist on the server, so it is still confirmed. An abort before that step stops the upload and removes the pending card; the feed aborts the send when it unmounts. The preview URL is revoked once no card shows it.
 
 ### Feed reducer rules
 
-All feed changes go through the pure [`feedReducer.ts`](apps/web/src/lib/feedReducer.ts), so the result does not depend on the order in which the API, Pusher and the form answer.
+All changes to confirmed posts go through the pure [`feedReducer.ts`](apps/web/src/lib/feedReducer.ts), so the result does not depend on the order in which the API, Pusher and the form answer. Since Bonus 1 the reducer holds confirmed posts only; pending posts are in [`useOptimisticFeed.ts`](apps/web/src/hooks/useOptimisticFeed.ts) (decision D24).
 
 | Action | Effect |
 | --- | --- |
-| `LOADED` | Takes the posts from the API and keeps, in front, any post already shown that the API list does not have yet, such as a pending post or a realtime insert. |
+| `LOADED` | Takes the posts from the API and keeps, in front, any post already shown that the API list does not have yet, such as a realtime insert or a post just created. |
 | `DELTA` | Adds a realtime post at the top, unless a post with that id is already shown. |
-| `OPTIMISTIC_ADD` | Adds the pending post at the top. |
-| `CONFIRM` | Replaces the pending post with the stored one in the same place. If Pusher already delivered the stored post, only the pending post is removed, so no post is shown twice. |
-| `ROLLBACK` | Removes the pending post with that id, and nothing else. |
+| `CONFIRMED` | Adds the post the user just created at the top, unless a post with the same `_id` or `clientRequestId` is already shown (Pusher may deliver it first). |
 
 An action that changes nothing returns the same state object, so React does not render again.
 
@@ -225,6 +223,36 @@ The package [`packages/mcp-dev-agent`](packages/mcp-dev-agent/README.md) holds t
 - **Guards:** paths outside the root, `.env*` files, `node_modules` and `.git` are refused. The HTTP entry binds `127.0.0.1` and answers 403 to a foreign `Origin` or `Host`. stdout of the stdio entry carries only JSON-RPC.
 - **Run:** `npm run start:stdio -w packages/mcp-dev-agent`, `npm run start:http -w packages/mcp-dev-agent`, or the agent with `QA_AGENT_MODEL` and `GOOGLE_GENERATIVE_AI_API_KEY` set: `node packages/mcp-dev-agent/agent/cli.ts "<task>"`.
 - **Not verified here:** a session with a real model, the tools listed in a real MCP host, and a deployed `https:` page. The automated tests use a mock model; the route audit runs real Chromium against a local page only.
+
+## Bonus 1: optimistic UI, idempotency and offline queue
+
+Slide 36. One user intent (one submit) creates at most one post, however many clicks, retries, reloads or offline flushes it goes through.
+
+### Idempotency rule
+
+- The form makes a `clientRequestId` (`crypto.randomUUID()`) once per draft. Every retry of that draft, from the form, from the card's Retry button or from the offline queue, sends the same id. A new id is made only after a post was created.
+- `Post` and `Match` have an optional `clientRequestId` with a unique index limited to documents that have one (`partialFilterExpression: { clientRequestId: { $type: 'string' } }`), so older documents stay valid.
+- `POST /api/v2/posts` and `POST /api/v2/matches` ([`idempotency.ts`](apps/api/src/lib/idempotency.ts)): the first request gets `201`. A repeat from the same user gets `200` and the stored document, with no second insert. A repeat from another user gets `409`. Requests without an id behave as before. A match stores the recorder's uid (`recordedByUid`, never sent to clients) for this check.
+- **Race handling.** Two identical requests can both miss the lookup and both try to insert. The unique index lets only one win; the loser gets MongoDB error `11000`, looks the id up again and answers `200` with the winner's document (or `409` if another user won). For matches the loser may hit the matchday index first; the second lookup tells the two cases apart, so a different id on a recorded matchday still gets `409 Matchday already recorded`.
+
+### Pending cards
+
+- [`useOptimisticFeed.ts`](apps/web/src/hooks/useOptimisticFeed.ts) wraps React 19 `useOptimistic`. `sending` exists only while its transition runs; `failed` and `queued` cards are kept in state. A card is hidden as soon as the confirmed list holds a post with its `clientRequestId`, whether the HTTP answer or Pusher came first.
+- Each step has a timeout ([`submitEvidencePost.ts`](apps/web/src/lib/submitEvidencePost.ts)): sign 10 s, upload 60 s, create 10 s. A timeout or failure turns the card into a failed card ([`PendingPostCard.tsx`](apps/web/src/components/PendingPostCard.tsx)) with a `role="alert"` that names the step, plus Retry (same id) and Discard. The form keeps the draft and shows no second alert (D39).
+- **Double submit.** [`submitGuard.ts`](apps/web/src/lib/submitGuard.ts) lets one submission per `clientRequestId` run at a time; the submit button uses `aria-disabled` so focus stays on it.
+
+### Offline queue lifecycle
+
+1. A submit while `navigator.onLine` is false, or one whose sign, upload or create step fails with a network error (not a timeout, not an HTTP answer), is stored in IndexedDB ([`idbQueueStore.ts`](apps/web/src/lib/idbQueueStore.ts), database `l6-offline`, store `posts`, key `clientRequestId`, native `indexedDB` only). Its card shows the text badge "Pending sync".
+2. After a reload the queued items are shown again from IndexedDB.
+3. [`flushQueue`](apps/web/src/lib/offlineQueue.ts) runs on the window `online` event and on page load, once the user is signed in. It goes oldest first, asks for a fresh ID token per item, removes an item once it is created, marks it failed on a 4xx answer (the card then offers Retry), and stops at the first network failure. A second flush started meanwhile joins the running one, so no item is sent twice.
+4. Discard removes the card and the queued item.
+
+### Bonus 1 limits
+
+- The queue belongs to one browser profile. Another device or browser does not see it. Private windows may drop IndexedDB when they close, or not offer it at all; the queue then lasts only as long as the page.
+- HTTP status is read from the error text of the network helpers ("… failed with status 409"), because they do not expose a status field.
+- Checked by Vitest and by Playwright ([`bonus1.spec.ts`](tests/e2e/bonus1.spec.ts)) with the network mocked and the browser's real IndexedDB. Airplane mode against real MongoDB, Pusher and Cloudinary has not been run.
 
 ## Hiring skills and where this repository shows them (Exercise 3.2)
 
