@@ -6,7 +6,7 @@ Project rules are in `Agent.md` and `project-rules.md`. `TASK_DECOMPOSITION.md` 
 
 ## Status
 
-The code for the in-class work is in the tree: Exercises 0.1 to 2.2, 3.1 and 3.2, and Sprints 1 to 3. Homework 1 is built and described below. Homeworks 2 and 3 and the bonus homeworks are not built yet.
+The code for the in-class work is in the tree: Exercises 0.1 to 2.2, 3.1 and 3.2, and Sprints 1 to 3. Homeworks 1 and 2 are built and described below. Homework 3 and the bonus homeworks are not built yet.
 
 - **Web app:** email sign-up and sign-in with Firebase, an evidence feed with Like, Verify and Share toggles, a stories strip, a signed image upload with progress, and realtime inserts through Pusher when it is configured. If the API cannot be reached, the feed shows labelled sample posts, one of them with a moderator badge.
 - **API:** the routes listed below, a Firebase ID token guard on every route that writes, and a MongoDB Change Stream that publishes new posts.
@@ -22,6 +22,7 @@ The automated tests replace every external service with a fake. What has and has
 | `apps/web` | Vite, React 19 and strict TypeScript browser app |
 | `apps/api` | Express 5 API, run with Node's native TypeScript support |
 | `packages/mcp-audit-server` | MCP server (`src/`) and QA agent (`agent/`); see its [README](packages/mcp-audit-server/README.md) |
+| `packages/mcp-dev-agent` | Homework 2 MCP server and dev agent; see its [README](packages/mcp-dev-agent/README.md) |
 | `tests/e2e` | Playwright smoke and accessibility specs |
 | `scripts` | Text and secret checks run by `npm run check:text` |
 | `.github/workflows` | CI workflow |
@@ -152,6 +153,21 @@ If the API cannot be reached, the feed shows the labelled sample posts. A pendin
 
 - The API cannot inspect the bytes of a direct upload (see Residual risk). The 5 MB and MIME checks in the browser and on the sign route only cover the values the browser reports.
 - The new flows are checked by Vitest and by Playwright with the API, Firebase and Cloudinary mocked. They have not been run against real Firebase, MongoDB Atlas, Pusher or Cloudinary.
+
+## Homework 2: web-dev MCP server and QA agent
+
+The package [`packages/mcp-dev-agent`](packages/mcp-dev-agent/README.md) holds three tools and a bounded agent.
+
+| Tool | Permission |
+| --- | --- |
+| `scan_env_secrets` | Read only: regular expressions plus a TypeScript AST rule, masked values |
+| `audit_wcag_route` | Read only: real Chromium, `page.ariaSnapshot()`, loopback or allowlisted `https:` URLs only |
+| `propose_a11y_patch` | Writes one file only after a human accepts the exact diff |
+
+- **Consent:** a patch needs two answers. The agent stops at `toolApproval: 'user-approval'`, and the server then shows the unified diff through MCP elicitation and writes only on accept. A client that cannot elicit gets `isError: true` and nothing is written.
+- **Guards:** paths outside the root, `.env*` files, `node_modules` and `.git` are refused. The HTTP entry binds `127.0.0.1` and answers 403 to a foreign `Origin` or `Host`. stdout of the stdio entry carries only JSON-RPC.
+- **Run:** `npm run start:stdio -w packages/mcp-dev-agent`, `npm run start:http -w packages/mcp-dev-agent`, or the agent with `QA_AGENT_MODEL` and `GOOGLE_GENERATIVE_AI_API_KEY` set: `node packages/mcp-dev-agent/agent/cli.ts "<task>"`.
+- **Not verified here:** a session with a real model, the tools listed in a real MCP host, and a deployed `https:` page. The automated tests use a mock model; the route audit runs real Chromium against a local page only.
 
 ## Hiring skills and where this repository shows them (Exercise 3.2)
 
