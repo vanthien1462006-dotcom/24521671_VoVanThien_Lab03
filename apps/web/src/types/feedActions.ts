@@ -26,4 +26,10 @@ export interface ConfirmedAction {
   post: Post
 }
 
-export type FeedAction = LoadedAction | DeltaAction | ConfirmedAction
+/** A realtime update (for example a moderator verification). Replaces the post with the same `_id`. */
+export interface UpdatedAction {
+  type: 'UPDATED'
+  post: Post
+}
+
+export type FeedAction = LoadedAction | DeltaAction | ConfirmedAction | UpdatedAction

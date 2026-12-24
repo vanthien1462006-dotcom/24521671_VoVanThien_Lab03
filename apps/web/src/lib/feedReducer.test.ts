@@ -89,12 +89,27 @@ describe('feedReducer', () => {
     })
   })
 
+  describe('UPDATED', () => {
+    it('replaces the post with the same _id in place', () => {
+      const state = frozen({ posts: [post('a'), post('b'), post('c')] })
+      const next = feedReducer(state, { type: 'UPDATED', post: { ...post('b'), caption: 'new caption' } })
+      expect(ids(next)).toEqual(['a', 'b', 'c'])
+      expect(next.posts[1]?.caption).toBe('new caption')
+    })
+
+    it('returns the same state for an unknown _id', () => {
+      const state = frozen({ posts: [post('a')] })
+      expect(feedReducer(state, { type: 'UPDATED', post: post('z') })).toBe(state)
+    })
+  })
+
   it('never mutates its input', () => {
     const state = frozen({ posts: [post('a', REQUEST_ID)] })
     const before = JSON.stringify(state)
     feedReducer(state, { type: 'LOADED', posts: [post('b')] })
     feedReducer(state, { type: 'DELTA', post: post('c') })
     feedReducer(state, { type: 'CONFIRMED', post: post('d') })
+    feedReducer(state, { type: 'UPDATED', post: { ...post('a'), caption: 'x' } })
     expect(JSON.stringify(state)).toBe(before)
   })
 })

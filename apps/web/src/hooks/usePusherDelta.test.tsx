@@ -168,3 +168,28 @@ describe('usePusherDelta', () => {
     expect(fake.client.unsubscribe).toHaveBeenCalledWith('matchday')
   })
 })
+
+describe('usePusherDelta updates', () => {
+  it('binds the update event and passes every valid update, repeats included', () => {
+    const fake = createFakePusher()
+    const onInsert = vi.fn()
+    const onUpdate = vi.fn()
+    renderHook(() =>
+      usePusherDelta({ config, createPusher: fake.factory, ...POSTS, updateEvent: 'updated', onInsert, onUpdate }),
+    )
+    expect(fake.channel.bind).toHaveBeenCalledWith('updated', expect.any(Function))
+    fake.emit('updated', post)
+    fake.emit('updated', { ...post, caption: 'changed' })
+    fake.emit('updated', { ...post, mediaUrl: 'nope' })
+    expect(onUpdate).toHaveBeenCalledTimes(2)
+    expect(onUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ caption: 'changed' }))
+    expect(onInsert).not.toHaveBeenCalled()
+  })
+
+  it('binds no update event when none is given', () => {
+    const fake = createFakePusher()
+    renderHook(() => usePusherDelta({ config, createPusher: fake.factory, ...POSTS, onInsert: vi.fn() }))
+    expect(fake.channel.bind).toHaveBeenCalledTimes(1)
+  })
+})
+

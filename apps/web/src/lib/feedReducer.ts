@@ -33,6 +33,12 @@ export function feedReducer(state: FeedState, action: FeedAction): FeedState {
       return hasId(state.posts, action.post._id) || hasClientRequestId(state.posts, action.post.clientRequestId)
         ? state
         : { posts: [action.post, ...state.posts] }
+    case 'UPDATED': {
+      const index = state.posts.findIndex((item) => item._id === action.post._id)
+      return index === -1
+        ? state
+        : { posts: state.posts.map((item, position) => (position === index ? action.post : item)) }
+    }
     default: {
       const unknownAction: never = action
       return unknownAction

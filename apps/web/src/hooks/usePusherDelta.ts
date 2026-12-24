@@ -3,6 +3,7 @@ import type * as z from 'zod/v4'
 
 export const POSTS_CHANNEL = 'posts'
 export const INSERTED_EVENT = 'inserted'
+export const UPDATED_EVENT = 'updated'
 
 /** The few Pusher members this hook uses, so tests can inject a fake. */
 export interface PusherChannelLike {
@@ -33,6 +34,9 @@ export interface UsePusherDeltaOptions<T extends { _id: string }> {
   schema: z.ZodType<T>
   /** Receives each valid, not yet seen insert. The caller owns the list. */
   onInsert: (item: T) => void
+  /** Optional event for updates of existing items; every valid update is passed on. */
+  updateEvent?: string
+  onUpdate?: (item: T) => void
 }
 
 /**
@@ -47,8 +51,11 @@ export function usePusherDelta<T extends { _id: string }>({
   event,
   schema,
   onInsert,
+  updateEvent,
+  onUpdate,
 }: UsePusherDeltaOptions<T>): void {
   const onInsertRef = useRef(onInsert)
+  const onUpdateRef = useRef(onUpdate)
   const createPusherRef = useRef(createPusher)
   const schemaRef = useRef(schema)
   const key = config?.key
@@ -56,6 +63,7 @@ export function usePusherDelta<T extends { _id: string }>({
 
   useEffect(() => {
     onInsertRef.current = onInsert
+    onUpdateRef.current = onUpdate
     createPusherRef.current = createPusher
     schemaRef.current = schema
   })
@@ -78,10 +86,19 @@ export function usePusherDelta<T extends { _id: string }>({
       onInsertRef.current(parsed.data)
     })
 
+    if (updateEvent !== undefined) {
+      channel.bind(updateEvent, (data: unknown) => {
+        const parsed = schemaRef.current.safeParse(data)
+        if (parsed.success) {
+          onUpdateRef.current?.(parsed.data)
+        }
+      })
+    }
+
     return () => {
       channel.unbind_all()
       pusher.unsubscribe(channelName)
       pusher.disconnect()
     }
-  }, [key, cluster, channelName, event])
+  }, [key, cluster, channelName, event, updateEvent])
 }

@@ -144,3 +144,43 @@ describe('toMatchPayload', () => {
     expect(payload).not.toHaveProperty('recordedByUid')
   })
 })
+
+describe('startCollectionChangeStream with an update event', () => {
+  function setupWithUpdates() {
+    const stream = new FakeStream()
+    const watch = vi.fn<WatchableCollection['watch']>(() => stream)
+    const trigger = vi.fn(() => Promise.resolve())
+    startCollectionChangeStream({
+      collection: { watch },
+      channel: 'posts',
+      event: 'inserted',
+      updateEvent: 'updated',
+      toPayload: (doc) => (typeof doc === 'object' && doc !== null ? { ...doc } : undefined),
+      publisher: { trigger },
+      onError: vi.fn(),
+    })
+    return { stream, watch, trigger }
+  }
+
+  it('watches inserts and updates with the looked-up full document', () => {
+    const { watch } = setupWithUpdates()
+    expect(watch).toHaveBeenCalledWith([{ $match: { operationType: { $in: ['insert', 'update'] } } }], {
+      fullDocument: 'updateLookup',
+    })
+  })
+
+  it('publishes an update on the update event and an insert on the insert event', () => {
+    const { stream, trigger } = setupWithUpdates()
+    stream.emit('change', { operationType: 'update', fullDocument: { _id: 'a', moderatorVerified: true } })
+    stream.emit('change', { operationType: 'insert', fullDocument: { _id: 'b' } })
+    expect(trigger).toHaveBeenNthCalledWith(1, 'posts', 'updated', { _id: 'a', moderatorVerified: true })
+    expect(trigger).toHaveBeenNthCalledWith(2, 'posts', 'inserted', { _id: 'b' })
+  })
+
+  it('skips an update whose document is gone (null full document)', () => {
+    const { stream, trigger } = setupWithUpdates()
+    stream.emit('change', { operationType: 'update', fullDocument: null })
+    expect(trigger).not.toHaveBeenCalled()
+  })
+})
+

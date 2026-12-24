@@ -7,6 +7,7 @@ export type { ChangeStreamLike } from './collectionChangeStream.ts'
 
 export const POSTS_CHANNEL = 'posts'
 export const INSERTED_EVENT = 'inserted'
+export const UPDATED_EVENT = 'updated'
 
 export type PostsCollection = WatchableCollection
 export type PostsChangeStreamHandle = ChangeStreamHandle
@@ -29,6 +30,7 @@ const PostDocumentSchema = z.object({
   createdAt: z.date(),
   updatedAt: z.date().optional(),
   clientRequestId: z.string().optional(),
+  moderatorVerified: z.boolean().optional(),
 })
 
 function toPostPayload(fullDocument: unknown): Record<string, unknown> | undefined {
@@ -45,14 +47,22 @@ function toPostPayload(fullDocument: unknown): Record<string, unknown> | undefin
     mediaUrl: doc.mediaUrl,
     createdAt: doc.createdAt.toISOString(),
     updatedAt: (doc.updatedAt ?? doc.createdAt).toISOString(),
+    moderatorVerified: doc.moderatorVerified === true,
     ...(doc.clientRequestId === undefined ? {} : { clientRequestId: doc.clientRequestId }),
   }
 }
 
 /**
- * Publishes every inserted post to Pusher on `posts` / `inserted`. The payload is the full
+ * Publishes every inserted post to Pusher on `posts` / `inserted` and every updated post (for
+ * example a moderator verification) on `posts` / `updated`. The payload is the full
  * document with `_id` as a string and dates as ISO strings; internal fields are not sent.
  */
 export function startPostsChangeStream(options: PostsChangeStreamOptions): PostsChangeStreamHandle {
-  return startCollectionChangeStream({ ...options, channel: POSTS_CHANNEL, event: INSERTED_EVENT, toPayload: toPostPayload })
+  return startCollectionChangeStream({
+    ...options,
+    channel: POSTS_CHANNEL,
+    event: INSERTED_EVENT,
+    updateEvent: UPDATED_EVENT,
+    toPayload: toPostPayload,
+  })
 }

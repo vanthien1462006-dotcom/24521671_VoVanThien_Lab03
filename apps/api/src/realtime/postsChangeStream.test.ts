@@ -52,11 +52,18 @@ function insertEvent(overrides: Record<string, unknown> = {}) {
 }
 
 describe('startPostsChangeStream', () => {
-  it('watches inserts only', () => {
+  it('watches inserts and updates, with the looked-up document for updates', () => {
     const { watch } = setup()
     expect(watch).toHaveBeenCalledTimes(1)
-    const [pipeline] = watch.mock.calls[0] as unknown as [unknown]
-    expect(pipeline).toEqual([{ $match: { operationType: 'insert' } }])
+    const [pipeline, options] = watch.mock.calls[0] as unknown as [unknown, unknown]
+    expect(pipeline).toEqual([{ $match: { operationType: { $in: ['insert', 'update'] } } }])
+    expect(options).toEqual({ fullDocument: 'updateLookup' })
+  })
+
+  it('publishes an updated post on posts / updated with moderatorVerified', () => {
+    const { stream, trigger } = setup()
+    stream.emit('change', { ...insertEvent({ moderatorVerified: true }), operationType: 'update' })
+    expect(trigger).toHaveBeenCalledWith('posts', 'updated', expect.objectContaining({ _id: '6650f0c2a1b2c3d4e5f60718', moderatorVerified: true }))
   })
 
   it('publishes the full document on posts / inserted with _id as a string and ISO dates', () => {
@@ -72,6 +79,7 @@ describe('startPostsChangeStream', () => {
       mediaUrl: 'https://res.cloudinary.com/sample-cloud/image/upload/a.jpg',
       createdAt: '2026-12-11T07:00:00.000Z',
       updatedAt: '2026-12-11T07:00:00.000Z',
+      moderatorVerified: false,
     })
   })
 
@@ -92,9 +100,10 @@ describe('startPostsChangeStream', () => {
     expect('__v' in payload).toBe(false)
   })
 
-  it('ignores events that are not inserts and malformed documents', () => {
+  it('ignores events that are neither inserts nor updates, and malformed documents', () => {
     const { stream, trigger } = setup()
-    stream.emit('change', { ...insertEvent(), operationType: 'update' })
+    stream.emit('change', { ...insertEvent(), operationType: 'delete' })
+    stream.emit('change', { ...insertEvent(), operationType: 'replace' })
     stream.emit('change', insertEvent({ caption: 42 }))
     stream.emit('change', { operationType: 'insert' })
     expect(trigger).not.toHaveBeenCalled()

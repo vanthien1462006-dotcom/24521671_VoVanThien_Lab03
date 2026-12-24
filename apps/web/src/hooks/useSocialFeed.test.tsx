@@ -16,10 +16,10 @@ function makePost(id: string): Post {
 }
 
 function createFakePusher() {
-  let handler: ((data: unknown) => void) | undefined
+  const handlers = new Map<string, (data: unknown) => void>()
   const channel = {
-    bind: vi.fn((_event: string, next: (data: unknown) => void) => {
-      handler = next
+    bind: vi.fn((event: string, next: (data: unknown) => void) => {
+      handlers.set(event, next)
     }),
     unbind_all: vi.fn(),
   }
@@ -28,9 +28,9 @@ function createFakePusher() {
   return {
     factory,
     client,
-    emit(data: unknown) {
+    emit(data: unknown, event = 'inserted') {
       act(() => {
-        handler?.(data)
+        handlers.get(event)?.(data)
       })
     },
   }
@@ -160,6 +160,18 @@ describe('useSocialFeed addPost', () => {
 
     act(() => result.current.addPost(makePost('mine')))
     expect(ids(result.current.posts)).toEqual(['mine', 'a'])
+  })
+})
+
+describe('useSocialFeed updates', () => {
+  it('replaces a shown post when an updated event arrives', async () => {
+    const pusher = createFakePusher()
+    const load = vi.fn(() => Promise.resolve([makePost('a'), makePost('b')]))
+    const { result } = renderHook(() => useSocialFeed({ load, pusherConfig: config, createPusher: pusher.factory }))
+    await waitFor(() => expect(result.current.status).toBe('ready'))
+    pusher.emit({ ...makePost('b'), caption: 'edited' }, 'updated')
+    expect(ids(result.current.posts)).toEqual(['a', 'b'])
+    expect(result.current.posts[1]?.caption).toBe('edited')
   })
 })
 
