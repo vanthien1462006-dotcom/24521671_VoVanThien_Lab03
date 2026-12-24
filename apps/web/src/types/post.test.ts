@@ -48,4 +48,19 @@ describe('PostSchema', () => {
       expect(PostSchema.safeParse(copy).success, key).toBe(false)
     }
   })
+
+  it('accepts an optional UUID clientRequestId, also in a realtime payload', () => {
+    const id = '0f8fad5b-d9cb-469f-a165-70867728950e'
+    const pusherPayload = { ...validPost, updatedAt: '2026-12-11T07:00:00.000Z', clientRequestId: id }
+    const result = PostSchema.safeParse(pusherPayload)
+    expect(result.success && result.data.clientRequestId).toBe(id)
+    const without = PostSchema.safeParse(validPost)
+    expect(without.success && 'clientRequestId' in without.data).toBe(false)
+  })
+
+  it('rejects a clientRequestId that is not a UUID', () => {
+    for (const bad of ['', 'abc', 1]) {
+      expect(PostSchema.safeParse({ ...validPost, clientRequestId: bad }).success, String(bad)).toBe(false)
+    }
+  })
 })

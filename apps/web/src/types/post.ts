@@ -8,6 +8,8 @@ export const PostSchema = z.object({
   caption: z.string(),
   mediaUrl: z.url(),
   createdAt: z.iso.datetime(),
+  /** The submit intent that created the post (Bonus 1); absent on older posts. */
+  clientRequestId: z.uuid().optional(),
 })
 
 export type Post = z.infer<typeof PostSchema>
