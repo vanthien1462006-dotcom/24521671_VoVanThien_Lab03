@@ -2,6 +2,9 @@
  * Design tokens. This is the only file that may contain colour literals.
  * Contrast (WCAG 2.x, computed): text on background 15.97, muted text 7.69,
  * error text 6.57, primary button text 6.70, control border 4.97, focus ring 6.70.
+ * Dark theme (prefers-color-scheme: dark), on the background: text 16.11, muted text 8.28,
+ * error text 9.14, link text 7.95, primary button text 7.95, control border 4.87, focus ring 7.95.
+ * tokens.contrast.test.ts checks every pair in both themes, on the surface colour too.
  */
 :root {
   color-scheme: light;
@@ -33,4 +36,21 @@
   --focus-width: 3px;
   --progress-height: 0.75rem;
   --content-max: 60rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --color-bg: #101828;
+    --color-surface: #1d2939;
+    --color-text: #f2f4f7;
+    --color-text-muted: #a8b2c1;
+    --color-primary: #84adff;
+    --color-on-primary: #101828;
+    --color-border: #7a879b;
+    --color-focus: #84adff;
+    --color-error: #fda29b;
+    --color-backdrop: rgb(0 0 0 / 0.7);
+  }
 }

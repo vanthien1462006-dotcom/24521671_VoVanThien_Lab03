@@ -7,11 +7,18 @@ import { contrastRatio } from '../lib/contrast.ts'
 // class is not accepted by node:fs.
 const css = readFileSync(join(import.meta.dirname, 'tokens.css'), 'utf8')
 
-/** The `--color-*` hex declarations of the first top-level `:root` block. */
-function lightTokens(source: string): Map<string, string> {
-  const block = /^:root\s*\{([^}]*)\}/m.exec(source)?.[1]
+const THEME_BLOCKS = {
+  light: /^:root\s*\{([^}]*)\}/m,
+  dark: /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{([^}]*)\}/,
+} as const
+
+type Theme = keyof typeof THEME_BLOCKS
+
+/** The `--color-*` hex declarations of the theme's `:root` block. */
+function themeTokens(source: string, theme: Theme): Map<string, string> {
+  const block = THEME_BLOCKS[theme].exec(source)?.[1]
   if (block === undefined) {
-    throw new Error('tokens.css has no top-level :root block')
+    throw new Error(`tokens.css has no ${theme} :root block`)
   }
   const tokens = new Map<string, string>()
   for (const match of block.matchAll(/(--color-[a-z-]+)\s*:\s*(#[0-9a-f]{3,6})\s*;/gi)) {
@@ -43,8 +50,8 @@ const PAIRS: ReadonlyArray<readonly [foreground: string, background: string, min
   ['--color-focus', '--color-surface', UI],
 ]
 
-describe('design token contrast (light theme)', () => {
-  const tokens = lightTokens(css)
+describe.each(['light', 'dark'] as const)('design token contrast (%s theme)', (theme) => {
+  const tokens = themeTokens(css, theme)
 
   it('declares every token the pairs use', () => {
     for (const [foreground, background] of PAIRS) {
@@ -56,5 +63,14 @@ describe('design token contrast (light theme)', () => {
   it.each(PAIRS)('%s on %s reaches %s:1', (foreground, background, minimum) => {
     const ratio = contrastRatio(tokens.get(foreground) ?? '', tokens.get(background) ?? '')
     expect(ratio).toBeGreaterThanOrEqual(minimum)
+  })
+})
+
+describe('dark theme', () => {
+  it('overrides every light colour token and sets color-scheme', () => {
+    const light = themeTokens(css, 'light')
+    const dark = themeTokens(css, 'dark')
+    expect([...dark.keys()].sort()).toEqual([...light.keys()].sort())
+    expect(THEME_BLOCKS.dark.exec(css)?.[1]).toMatch(/color-scheme:\s*dark;/)
   })
 })
