@@ -80,13 +80,11 @@ export function FeedPage({ signedIn, apiBaseUrl, pusherConfig }: FeedPageProps) 
     }
   }, [])
 
-  async function submitPost({ caption, file }: EvidenceDraft): Promise<void> {
+  async function submitPost({ caption, file, clientRequestId }: EvidenceDraft): Promise<void> {
     const token = await requireToken()
     const user = getFirebaseAuth().currentUser
     const controller = new AbortController()
     controllerRef.current = controller
-    // One id per user intent; every retry of this intent reuses it (Bonus 1).
-    const clientRequestId = crypto.randomUUID()
     const previewUrl = URL.createObjectURL(file)
     const author = { username: user?.displayName ?? 'You', createdAt: new Date().toISOString() }
     setAuthors((current) => new Map(current).set(clientRequestId, author))

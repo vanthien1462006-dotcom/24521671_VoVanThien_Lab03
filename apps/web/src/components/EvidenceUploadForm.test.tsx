@@ -4,6 +4,7 @@ import { EvidenceUploadForm } from './EvidenceUploadForm.tsx'
 import type { EvidenceDraft } from './EvidenceUploadForm.tsx'
 
 const png = new File([new Uint8Array(100)], 'photo.png', { type: 'image/png' })
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 afterEach(() => {
   cleanup()
@@ -56,7 +57,7 @@ describe('EvidenceUploadForm', () => {
     fireEvent.click(submitButton())
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
-    expect(onSubmit).toHaveBeenCalledWith({ caption: 'A caption', file: png })
+    expect(onSubmit).toHaveBeenCalledWith({ caption: 'A caption', file: png, clientRequestId: expect.stringMatching(UUID) })
     await waitFor(() => expect(screen.getByText('Post created.')).toBeTruthy())
     expect((screen.getByLabelText('Caption') as HTMLTextAreaElement).value).toBe('')
     expect(submitButton()).toHaveProperty('disabled', true)
@@ -109,5 +110,48 @@ describe('EvidenceUploadForm', () => {
     finish()
     await waitFor(() => expect(screen.getByText('Post created.')).toBeTruthy())
     expect(submitButton().getAttribute('aria-disabled')).toBeNull()
+  })
+
+  it('sends one submit for a fast double click, even before React re-renders', async () => {
+    const { onSubmit } = renderForm({ onSubmit: () => new Promise<void>(() => undefined) })
+    fillCaption('A caption')
+    chooseImage()
+    const form = submitButton().closest('form') as HTMLFormElement
+    fireEvent.submit(form)
+    fireEvent.submit(form)
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+  })
+
+  it('reuses the clientRequestId when the same draft is retried after a failure', async () => {
+    let attempt = 0
+    const { onSubmit } = renderForm({
+      onSubmit: () => {
+        attempt += 1
+        return attempt === 1 ? Promise.reject(new Error('timeout')) : Promise.resolve()
+      },
+    })
+    fillCaption('A caption')
+    chooseImage()
+    fireEvent.click(submitButton())
+    await screen.findByRole('alert')
+    fireEvent.click(submitButton())
+    await waitFor(() => expect(screen.getByText('Post created.')).toBeTruthy())
+    const ids = onSubmit.mock.calls.map(([draft]) => draft.clientRequestId)
+    expect(ids).toHaveLength(2)
+    expect(ids[0]).toBe(ids[1])
+  })
+
+  it('uses a new clientRequestId for the next post after a success', async () => {
+    const { onSubmit } = renderForm()
+    fillCaption('First')
+    chooseImage()
+    fireEvent.click(submitButton())
+    await waitFor(() => expect(screen.getByText('Post created.')).toBeTruthy())
+    fillCaption('Second')
+    chooseImage()
+    fireEvent.click(submitButton())
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2))
+    const ids = onSubmit.mock.calls.map(([draft]) => draft.clientRequestId)
+    expect(ids[0]).not.toBe(ids[1])
   })
 })

@@ -1,11 +1,15 @@
 import { useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { createSubmitGuard } from '../lib/submitGuard.ts'
+import type { ClientRequestId } from '../types/offlineQueue.ts'
 import { ImageUpload } from './ImageUpload.tsx'
 import styles from './EvidenceUploadForm.module.css'
 
 export interface EvidenceDraft {
   caption: string
   file: File
+  /** Made once per draft and reused when the same draft is submitted again (Bonus 1). */
+  clientRequestId: ClientRequestId
 }
 
 export interface EvidenceUploadFormProps {
@@ -27,7 +31,9 @@ export function EvidenceUploadForm({ signedIn, onSubmit }: EvidenceUploadFormPro
   const headingId = useId()
   const captionId = useId()
   const hintId = useId()
-  const submittingRef = useRef(false)
+  const guardRef = useRef(createSubmitGuard())
+  // The id of the draft on screen; a new one is made only after a post was created.
+  const draftIdRef = useRef<ClientRequestId | null>(null)
   const [file, setFile] = useState<File | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -37,8 +43,13 @@ export function EvidenceUploadForm({ signedIn, onSubmit }: EvidenceUploadFormPro
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!signedIn || file === null) {
+      return
+    }
+    draftIdRef.current ??= crypto.randomUUID()
+    const clientRequestId = draftIdRef.current
     // The guard, not `disabled`, blocks a second submit, so focus stays on the button.
-    if (!signedIn || submittingRef.current || file === null) {
+    if (guardRef.current.isRunning(clientRequestId)) {
       return
     }
     const form = event.currentTarget
@@ -50,10 +61,10 @@ export function EvidenceUploadForm({ signedIn, onSubmit }: EvidenceUploadFormPro
     }
 
     setError(null)
-    submittingRef.current = true
     setSubmitting(true)
     try {
-      await onSubmit({ caption, file })
+      await guardRef.current.run(clientRequestId, () => onSubmit({ caption, file, clientRequestId }))
+      draftIdRef.current = null
       form.reset()
       setFile(null)
       setResetCount((count) => count + 1)
@@ -61,7 +72,6 @@ export function EvidenceUploadForm({ signedIn, onSubmit }: EvidenceUploadFormPro
     } catch {
       setError(CREATE_FAILED)
     } finally {
-      submittingRef.current = false
       setSubmitting(false)
     }
   }
