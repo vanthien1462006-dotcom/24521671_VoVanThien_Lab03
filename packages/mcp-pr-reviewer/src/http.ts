@@ -2,9 +2,11 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createMcpExpressApp } from '@modelcontextprotocol/express'
 import { toNodeHandler } from '@modelcontextprotocol/node'
-import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
+import { createMcpHandler } from '@modelcontextprotocol/server'
+import type { McpServer } from '@modelcontextprotocol/server'
 import type { Express, NextFunction, Request, Response } from 'express'
 import { SERVER_INFO } from './index.ts'
+import { createPrReviewerServer } from './server.ts'
 
 const LOOPBACK_HOST = '127.0.0.1'
 const DEFAULT_PORT = 3335
@@ -65,8 +67,8 @@ function isMain(): boolean {
 if (isMain()) {
   const parsed = Number.parseInt(process.env.PR_REVIEWER_HTTP_PORT ?? '', 10)
   const port = Number.isInteger(parsed) && parsed > 0 && parsed < 65536 ? parsed : DEFAULT_PORT
-  // Tools are registered from L6B3-T05 on; until then the server lists none.
-  createReviewerHttpApp(() => new McpServer(SERVER_INFO)).listen(port, LOOPBACK_HOST, () => {
+  const cwd = process.env.PR_REVIEWER_REPO_DIR ?? process.cwd()
+  createReviewerHttpApp(() => createPrReviewerServer({ cwd })).listen(port, LOOPBACK_HOST, () => {
     console.error(`${SERVER_INFO.name} ${SERVER_INFO.version} is listening on http://${LOOPBACK_HOST}:${port}/mcp`)
   })
 }
