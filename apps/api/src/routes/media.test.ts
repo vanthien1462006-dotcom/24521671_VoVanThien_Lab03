@@ -3,20 +3,23 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../app.ts'
 import { SignResponseSchema } from '../lib/mediaSchemas.ts'
 import { createVerifyFirebaseToken } from '../middleware/verifyFirebaseToken.ts'
+import { createSlidingWindowLimiter, memoryWindowStore } from '../lib/rateLimit.ts'
+import { createRateLimitSign } from '../middleware/rateLimitSign.ts'
 import { createMediaRouter } from './media.ts'
+import type { MediaRouterOptions } from './media.ts'
 
 const SECRET = 'super-secret-value-DO-NOT-LEAK'
 const signing = { cloudName: 'sample-cloud', apiKey: 'sample-key', apiSecret: SECRET, uploadFolder: 'evidence-feed' }
 
 const closers: Array<() => Promise<void>> = []
 
-async function start() {
+async function start(extra: Partial<MediaRouterOptions> = {}) {
   const verify = createVerifyFirebaseToken((token) =>
     token === 'good-token' ? Promise.resolve({ uid: 'uid-1', name: 'sample_user' }) : Promise.reject(new Error('bad')),
   )
   const app = createApp({
     registerRoutes: (instance) => {
-      instance.use(createMediaRouter({ verifyToken: verify, signing }))
+      instance.use(createMediaRouter({ verifyToken: verify, signing, ...extra }))
     },
   })
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
@@ -102,3 +105,19 @@ describe('POST /api/v2/media/sign', () => {
     }
   })
 })
+
+describe('POST /api/v2/media/sign with the rate limit', () => {
+  it('answers 429 with Retry-After on the 11th request in a minute, after the token check', async () => {
+    const limiter = createSlidingWindowLimiter({ store: memoryWindowStore(), limit: 10, windowMs: 60_000 })
+    const url = await start({ signLimiter: createRateLimitSign({ limiter }) })
+    const body = { mimeType: 'image/png', size: 1024 }
+    for (let i = 0; i < 10; i += 1) {
+      expect((await post(url, body)).status).toBe(200)
+    }
+    const refused = await post(url, body)
+    expect(refused.status).toBe(429)
+    expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(0)
+    expect((await post(url, body, 'bad-token')).status).toBe(401)
+  })
+})
+
