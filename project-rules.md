@@ -337,7 +337,7 @@ This section applies to Part 9 of `TASK_DECOMPOSITION.md` (Exercises 0.1 to 3.2 
 
 ## 22. Lab 6 homework rules (Parts 10, 11 and 12)
 
-This section applies to the three Lab 6 take-home homeworks (`Lab 6 Web.pdf` slides 19-21, code contracts on slides 30-32, each 20% weight): HW1 Media Social Platform (Part 10), HW2 Custom Web-Dev MCP Server and QA Agent (Part 11) and HW3 Man Dan FC Streak Tracker, CI/CD and Observability (Part 12). Sections 1-21 still apply. The code-contract slides 30, 31 and 32 are titled "Homework 4, 5, 6" in the PDF; they are the contracts of HW1, HW2 and HW3. Slides 36-46 (Bonus homeworks and the S3T Pulse capstone) are out of scope unless a `docs(spec)` row adds them.
+This section applies to the three Lab 6 take-home homeworks (`Lab 6 Web.pdf` slides 19-21, code contracts on slides 30-32, each 20% weight): HW1 Media Social Platform (Part 10), HW2 Custom Web-Dev MCP Server and QA Agent (Part 11) and HW3 Man Dan FC Streak Tracker, CI/CD and Observability (Part 12). Sections 1-21 still apply. The code-contract slides 30, 31 and 32 are titled "Homework 4, 5, 6" in the PDF; they are the contracts of HW1, HW2 and HW3. Slides 36-39 (the four Bonus homeworks) are covered by section 23 and Part 13; slides 40-46 (the S3T Pulse capstone) are out of scope unless a `docs(spec)` row adds them.
 
 ### 22.1 Shared rules
 
@@ -369,3 +369,39 @@ This section applies to the three Lab 6 take-home homeworks (`Lab 6 Web.pdf` sli
 - Sentry is initialised only when `VITE_SENTRY_DSN` is set; otherwise nothing is sent and nothing throws. The DSN is public configuration; no auth token is committed. `tracePropagationTargets` lists only the real API origin from configuration, never an invented domain.
 - The CI file runs, in order: `npm ci`, `npm run typecheck`, `npm run lint`, `npm run check:text`, `npm test`, `npx playwright install --with-deps`, `npm run test:e2e`. It uses no secret and no `pull_request_target`.
 - Lighthouse Accessibility of 95 or more, the live URL, the Sentry events and the first green CI run are reported only when the author supplies them.
+
+## 23. Lab 6 Bonus homework rules (Part 13)
+
+This section applies to the four Lab 6 Bonus homeworks (`Lab 6 Web.pdf` slides 36-39, Part 13 of `TASK_DECOMPOSITION.md`, added by row L6-T19). Sections 1-22 still apply; where this section names an exception, the exception wins for Bonus work only. Work-item IDs are `L6B1-Tnn` to `L6B4-Tnn`. Evidence folders: `docs/evidence/L6B1_OfflineQueue/`, `docs/evidence/L6B2_PolyglotDb/`, `docs/evidence/L6B3_PrReviewer/`, `docs/evidence/L6B4_Hardening/`; screenshot names `l6b1-NN-<what>.png` to `l6b4-NN-<what>.png`; prompt logs `docs/prompt_logs/<Folder>.txt`.
+
+### 23.1 Shared rules
+
+- Bonus rows start after the HW3 gate, in the order Bonus 1, 2, 3, 4 (13.1).
+- Packages: only those of 9.3 and 13.3. An install row of a Bonus may edit the `package.json` of an existing workspace once (exception to 21.3, which otherwise keeps a workspace's manifest to its scaffold row); the lockfile is staged with it. `helmet`, `fake-indexeddb`, `idb` and `web-vitals` are not approved.
+- Each Bonus ends with a README section, a conditional `AI_FAILURE_AUDIT.md` row, an author-supplied evidence row and a verification-gate row with no commit, as in 22.1.
+
+### 23.2 Bonus 1 rules: idempotency and offline queue
+
+- A `clientRequestId` is made once per user intent with `crypto.randomUUID()` and reused by every retry and offline flush. The server answers a repeat from the same author with 200 and the stored document, never a second insert, and a repeat from another author with 409.
+- `Post` (exception to the exact field list of 21.5) and `Match` may carry an optional `clientRequestId` with a partial unique index, and `Post` may carry `moderatorVerified` (Bonus 2). Nothing else is added to the schemas.
+- The optimistic layer is React 19 `useOptimistic` (D24). Every pending card ends confirmed, failed (with Retry and Discard) or queued ("Pending sync"); none waits forever.
+- The offline queue uses the native `indexedDB` API. Its listeners and transactions close on unmount, and a fresh ID token is requested for every flushed item.
+
+### 23.3 Bonus 2 rules: PostgreSQL, MongoDB and Redis
+
+- PostgreSQL holds users, roles and the moderation audit log; MongoDB keeps posts, matches and the feed. Prisma 7 (`~7.10.1`) with `@prisma/adapter-pg`; no Prisma 8 (D27).
+- SQL values are always parameters (`$executeRaw` tagged templates or the Prisma client). The audit log is append-only and enforced by a database trigger; every moderation change writes its audit row first.
+- Moderation is verify and unverify only (D28). Moderation routes are behind `verifyFirebaseToken` and `requireRole('moderator')`. Roles are granted only by the CLI.
+- Docker services publish ports on `127.0.0.1` only and read credentials from `.env`; `compose.yaml` holds no password. Redis is optional and the in-memory limiter keeps the same behaviour.
+
+### 23.4 Bonus 3 rules: PR reviewer and CI
+
+- `@google/genai` is allowed only in `packages/mcp-pr-reviewer` (exception to D6 and 21.9). `@modelcontextprotocol/sdk` stays banned in source and in `package-lock.json` (check C9).
+- The reviewer's MCP server is stateless, bound to `127.0.0.1`, and answers 403 to a foreign `Origin` or `Host`. Gemini reaches its tools only through the client-side bridge (D29); only `readOnlyHint: true` tools are offered, and the loop stops at 15 rounds.
+- `pr-review.yml` is the only workflow that may use a secret (exception to 22.4): the Gemini key, in a job with `contents: read` only. Posting the comment is a separate job with `pull-requests: write` and no Gemini secret. No `pull_request_target`; PRs from forks are skipped. The bot never approves or merges; the README tells the author how to require a human approval.
+
+### 23.5 Bonus 4 rules: hardening
+
+- Every API response carries the headers of 13.7.1; CORS uses the `CLIENT_ORIGINS` allowlist and never `*`.
+- `POST /api/v2/posts` checks the first 16 bytes of the Cloudinary file with `detectImageType` before saving (D34).
+- The production web build carries a CSP meta tag; the dev server does not (D33). Streamed text commits at most once per animation frame. Both themes meet the contrast rule of 21.10, checked by a unit test.

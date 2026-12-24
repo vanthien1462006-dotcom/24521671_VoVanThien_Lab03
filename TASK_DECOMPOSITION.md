@@ -1012,7 +1012,7 @@ sanitizeCount(valueAsNumber): NaN → 0; -3 → 0; 2.7 → 2; 42 → 42.
 
 ### 9.1 Scope and continuity
 
-This Part covers the eight in-class exercises (0.1, 0.2, 1.1, 1.2, 2.1, 2.2, 3.1, 3.2), the three in-class sprints, the live defense and the AI failure audit in `Lab 6 Web.pdf` (slides 7-18, 22-29, 33). Parts 10-12 cover the three take-home homeworks (slides 19-21, contracts 30-32). Slides 36-46 (four Bonus homeworks, the S3T Pulse capstone, matrices, references) are out of scope unless a `docs(spec)` row adds them. Slides 1-6, 22, 34, 35 and 45 are context only.
+This Part covers the eight in-class exercises (0.1, 0.2, 1.1, 1.2, 2.1, 2.2, 3.1, 3.2), the three in-class sprints, the live defense and the AI failure audit in `Lab 6 Web.pdf` (slides 7-18, 22-29, 33). Parts 10-12 cover the three take-home homeworks (slides 19-21, contracts 30-32). Part 13 covers the four Bonus homeworks (slides 36-39), added by row L6-T19. Slides 40-46 (the S3T Pulse capstone, matrices, references) are out of scope unless a `docs(spec)` row adds them. Slides 1-6, 22, 34, 35 and 45 are context only.
 
 Lab 6 is a sibling branch from `main` (Lab 3 baseline), in its own worktree. Lab 3 app sources are removed in L6-T03 and stay reachable on `main`. The Lab 4 and Lab 5 worktrees are read-only; code is ported by reading it and writing a TypeScript version, never by editing those branches. Files worth porting from Lab 5: `server/src/middleware/verifyFirebaseToken.js`, `server/src/realtime/changeStream.js` and `pusher.js`, `src/firebase/client.js`, `.env.example` structure.
 
@@ -1057,7 +1057,7 @@ Verified on 2026-12-11 from the npm registry, the GitHub Advisory Database, the 
 | Agent | `ai ^7.1.4`, `@ai-sdk/google ^4.0.138`, `@ai-sdk/mcp ^2.0.114` | `ai` 7 needs Node 22 or newer. `@ai-sdk/mcp` API shape is re-verified in L6E22-T04. |
 | HW2 only | `diff ^10.0.1` (for the unified diff builder) | Re-checked on 2026-12-24 (L6-T18): 10.0.1 is the latest and ships its own types (`exports` with `types`), so no `@types/diff`. |
 | Run through `npx`, pinned, not installed | `@playwright/mcp@0.0.87`, `chrome-devtools-mcp@1.16.0` | `chrome-devtools-mcp` needs Node `^20.19 \|\| ^22.12 \|\| >=23`. |
-| Not approved (O5, D6) | `@google/genai ^3.9.0` with peer `@modelcontextprotocol/sdk ^1.25.2` | The user declined it on 2026-12-11. Never install it. Row L6E22-T06 is skipped. |
+| Not approved (O5, D6) | `@google/genai ^3.9.0` with peer `@modelcontextprotocol/sdk ^1.25.2` | The user declined it on 2026-12-11. Never install it for Exercise 2.2; row L6E22-T06 is skipped. On 2026-12-24 the registry showed 3.12.0 with the peer marked optional, and the user approved `@google/genai ^3.12.0` for Bonus 3 only, without the v1 peer (D29, 13.3). |
 
 Multer advisories (GitHub Advisory Database): `GHSA-qvfw-j98x-7q72` is "file size limit bypass via async fileFilter race condition", severity low, CVE-2026-77063, fixed in 2.3.0. Later high-severity denial-of-service advisories were fixed in 2.3.0, 2.4.0 and 2.5.0 (for example `GHSA-q7qp-rjg7-q26m`, "pending asynchronous fileFilter after request teardown", fixed in 2.5.0). The PDF's "multer >= 2.3.0" is therefore a minimum; the project pins `^2.5.0` (D4).
 
@@ -1168,6 +1168,7 @@ One row is one task, one prompt and one atomic commit (rows marked "No commit" a
 | L6-T16 | Name the Vitest config in the text check row | `TASK_DECOMPOSITION.md` | Row L6E31-T02 lists `vitest.config.ts`, because `npm test` runs only the projects named there, so the script tests would never run. Found while writing L6E31-T02. No code change. Committed before L6E31-T02. | `docs(spec): add vitest config to the text check row` |
 | L6-T17 | Add rows for the gaps found in review | `TASK_DECOMPOSITION.md`, `project-rules.md` | Rows L6E12-T09, L6S1-T10, L6S2-T12 and L6E32-T02, decision D21 and the expiry rule in 21.6 exist before their work. No committed row changes. No code change. | `docs(spec): add rows for lab6 review gaps` |
 | L6-T18 | Close the HW2 import gap and the HW3 Sentry gap | `TASK_DECOMPOSITION.md` | Row L6H2-T17 exists before L6H2-T01 and L6H2-T01 names the workspace dependency; 12.2 and row L6H3-T12 use the web vitals Sentry measures by itself, drop `trackCoreWebVitals` and add `reactErrorHandler` to `createRoot`; decision D22 and the 9.3 facts record why; the `diff` row in 9.3 carries its re-checked version. Found while checking the homework plan against the installed packages on 2026-12-24. No committed row changes. No code change. | `docs(spec): close homework 2 import and homework 3 sentry gaps` |
+| L6-T19 | Add the Lab 6 Bonus homework plan | `TASK_DECOMPOSITION.md`, `project-rules.md` | Part 13 (Bonus 1-4, decisions D23-D35, packages and environment names in 13.3), check C9 in 9.8, the answers to O5 and O6, open item O9, the 9.1 scope line and section 23 of the rules exist before any Bonus work. Every decision records the user's answer of 2026-12-24 or is marked proposed. No committed row changes. No code change. | `docs(spec): add lab6 bonus homework plan` |
 | L6-T09 | Replace the Lab 3 README | `README.md` | English README: Lab 6 purpose, layout, commands and ports, environment names, sample-data label, known limits. No score, URL or result that was not produced in the session. | `docs(readme): replace lab3 readme with lab6 overview` |
 
 #### 9.7.2 Exercise 0.1: React 19 createRoot, TypeScript strict and auth hygiene
@@ -1318,7 +1319,7 @@ Run before every commit, from the repository root. If an item fails, do not comm
 1. `npm run typecheck`
 2. `npm run lint`
 3. `npm test` (once test files exist)
-4. The text checks below. Until L6E31-T02 exists, run them with `git grep`; after that `npm run check:text` runs all eight. Each must print nothing.
+4. The text checks below. Until L6E31-T02 exists, run them with `git grep`; after that `npm run check:text` runs C1-C8, and C9 from row L6B3-T03 onward. Each must print nothing.
 5. `git show --stat HEAD` after the commit. It lists only the files the row names.
 
 `git grep` forms (they work in PowerShell and Git Bash; `--untracked` must come before the pattern and includes new files):
@@ -1342,6 +1343,8 @@ git ls-files | grep -iE 'service-account.*\.json$|\.pem$'
 git grep -nE 'AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|cloudinary://[^ ]+:[^ ]+@|AIza[0-9A-Za-z_-]{35}|sk_live_[0-9a-zA-Z]{16,}'
 # C8 index keys
 git grep --untracked -nE 'key=\{(i|idx|index)\}' -- 'apps/web/src/*.tsx'
+# C9 the MCP v1 SDK never enters the lockfile (Bonus 3, D29; implemented in L6B3-T03)
+git grep -nF '"node_modules/@modelcontextprotocol/sdk"' -- package-lock.json
 ```
 
 `scripts/check-text.ts` (L6E31-T02) is the single implementation of these rules and replaces the commands above. If a command changes, this block is updated in a `docs(spec)` row first.
@@ -1362,7 +1365,8 @@ git grep --untracked -nE 'key=\{(i|idx|index)\}' -- 'apps/web/src/*.tsx'
 | O3 | Two MCP packages (`mcp-audit-server` for Sprint 3, `mcp-dev-agent` for HW2) or one package with five tools? | Answered 2026-12-11: two packages (D8). |
 | O4 | Email and password sign-in needs the provider enabled in the Firebase console. Is it enabled, or should Google sign-in be used as in Lab 5? | Email and password per Exercise 0.1 (credential and registration payloads). |
 | O5 | Add `@google/genai` and the v1 `@modelcontextprotocol/sdk` peer for the Exercise 2.2 Gemini demo? | Answered 2026-12-11: no (row L6E22-T06 skipped). |
-| O6 | Include the four Bonus homeworks and the capstone (slides 36-44)? | Out of scope. |
+| O6 | Include the four Bonus homeworks and the capstone (slides 36-44)? | Answered 2026-12-24: the four Bonus homeworks are in scope (Part 13); the capstone is out. |
+| O9 | Bonus 3 preview environment: `vite preview` inside the runner (D31), or a real container or preview host? | Proposed: `vite preview` in the runner. Confirm before row L6B3-T10. |
 | O7 | Gemini model id for `QA_AGENT_MODEL`, and the exact env var name your Google key uses. | Read from the environment; no default id. |
 | O8 | Deployment hosts for the web app and the API, and the Sentry DSN. | Author-run, unverified until supplied. |
 
@@ -1515,3 +1519,201 @@ This Part covers Homework 3 (slide 21, code contract on slide 32, 20% weight). I
 ### 12.5 Verification gate
 
 Run `npm run verify`, `npm run test:e2e` and the secret scan (C7). The author deploys and verifies: the deployed URLs, sign-in on the deployed domain, one WebSocket, Lighthouse Accessibility at or above 95, Sentry receiving an error and a web vital, the CI run on a pull request, and a 401 for a request with no token. None of these is reported by the AI unless the author supplies the result.
+
+## Part 13. Lab 6 Bonus Homeworks 1-4
+
+### 13.1 Scope, order and continuity
+
+This Part covers the four Bonus homeworks in `Lab 6 Web.pdf` (slides 36-39), added by row L6-T19 after the user's answers of 2026-12-24 (O6). The S3T Pulse capstone (slides 40-45) stays out of scope. The PDF gives the bonus work no rubric; the Lab 6 rubric (9.10) and the 20-point penalty still apply to everything here.
+
+Order: the Bonus rows start after the HW3 gate (L6H3-T17), in the order Bonus 1, 2, 3, 4. Bonus 1 changes the HW1 feed and the HW3 match route. Bonus 2 builds on the Bonus 1 `clientRequestId`. Bonus 3 reuses the HW2 route audit. Bonus 4 hardens what the others built. Rules: `project-rules.md` sections 21, 22 and 23. Work-item IDs are `L6B1-Tnn` to `L6B4-Tnn`.
+
+### 13.2 Decisions (answers of 2026-12-24)
+
+| ID | PDF says | Reality or conflict | Decision |
+| --- | --- | --- | --- |
+| D23 | Slides 36-46 are extra material | O6 defaulted to out of scope | The user put the four Bonus homeworks in scope. The capstone stays out. |
+| D24 | Slide 36: React 19 `useOptimistic` with `clientRequestId` | HW1 (Part 10) builds the optimistic layer in `feedReducer` | Chosen by the user: HW1 is built as planned; Bonus 1 moves the optimistic layer to `useOptimistic`, and `feedReducer` keeps confirmed posts only. Every HW1 invariant (10.3) is still tested afterwards. |
+| D25 | Slide 36: double submits corrupt "streak tallies and petition signatures" | Lab 6 has no petition counter | Chosen by the user: idempotency covers `POST /api/v2/posts` and `POST /api/v2/matches`. No petition feature. |
+| D26 | Slide 36: IndexedDB offline queue | `fake-indexeddb` was not approved | The queue uses the native `indexedDB` API (no `idb`). Unit tests use an injected in-memory store; the real IndexedDB adapter is tested only in Playwright on a real browser. |
+| D27 | Slide 37: PostgreSQL with Prisma ORM; Redis optional | Prisma 8.0.1 was released on 2026-12-22 with a new architecture; `@prisma/client` latest is 7.10.1 | Chosen by the user: Prisma 7.10.1 with `@prisma/adapter-pg` and `pg`; PostgreSQL and Redis run in Docker for the author's live checks; Redis is used when `REDIS_URL` is set, otherwise an in-memory limiter. |
+| D28 | Slide 37: moderation audit log | The app has no moderation action | Chosen by the user: the only moderation action is verify and unverify of a post. Roles are granted by a CLI script (no role UI), and the grant is logged too. |
+| D29 | Slide 38: Gemini through the `@google/genai` Interactions API over Streamable HTTP | The Interactions API's remote `mcp_server` tool takes a public `url` (likely called from Google's side; the docs do not say), while the repository's MCP servers bind `127.0.0.1` | Chosen by the user: a client-side bridge. The reviewer lists the tools of the local MCP server over Streamable HTTP, declares them to Gemini as snake_case functions, and calls the server itself. `@google/genai ^3.12.0` is approved for `packages/mcp-pr-reviewer` only; its peer `@modelcontextprotocol/sdk` is optional and is never installed (check C9). |
+| D30 | Slide 38: Actions preview, PR review table, fork isolation | Rule 22.4 forbids secrets in `ci.yml` | Chosen by the user: a separate `.github/workflows/pr-review.yml`. Job `review` holds the Gemini secret and only `contents: read`; job `comment` holds `pull-requests: write` and no Gemini secret. PRs from forks are skipped. `ci.yml` is unchanged. |
+| D31 | Slide 38: "preview container deployments" | No container host is chosen | Proposed, not yet confirmed (O9): the preview is `vite preview` of the built web app inside the runner on `127.0.0.1:4173`, with no API (the feed shows labelled sample data). |
+| D32 | Slide 39: batch AI token streaming for INP | The app streams no AI text | Chosen by the user: an "AI evidence summary" panel streams tokens from a labelled sample generator. No model call. |
+| D33 | Slide 39: CSP, HSTS preload, `nosniff`, CORS allowlists | `helmet` was not approved | A small `securityHeaders` middleware sets the headers. The web app's CSP is a `<meta http-equiv>` tag added only to the production build (the Vite dev server needs inline scripts). HSTS preload list submission is the domain owner's step and is not claimed. |
+| D34 | Slide 39: magic-byte sniffing of upload buffers | Direct uploads never reach the API (21.6) | `POST /api/v2/posts` reads at most the first 16 bytes of the Cloudinary URL, checks them with `detectImageType`, and refuses a mismatch with 400. Whether Cloudinary serves the original bytes is confirmed only by the author's live upload. |
+| D35 | Slide 39: 4.5:1 contrast across the dark theme | `tokens.css` has no dark theme | Add a `prefers-color-scheme: dark` token set; a unit test checks every declared text pair at 4.5:1 and UI pair at 3:1 in both themes. |
+
+### 13.3 Approved packages and environment names (Bonus only)
+
+Approved by the user on 2026-12-24, versions read from the npm registry that day. Re-check before installing (21.3).
+
+| Bonus | Package and range | Note |
+| --- | --- | --- |
+| 2 | `prisma ~7.10.1` (dev), `@prisma/client ~7.10.1`, `@prisma/adapter-pg ~7.10.1`, `pg ^8.23.1`, `@types/pg ^8.23.1` (dev) | Node `^20.19 \|\| ^22.12 \|\| >=24.0`. `@prisma/adapter-pg` 7.10.1 depends on `pg ^8.16.3`. Not Prisma 8 (D27). |
+| 2 | `redis ^6.4.0` | Ships its own types. Used only when `REDIS_URL` is set. |
+| 3 | `@google/genai ^3.12.0` | `packages/mcp-pr-reviewer` only. Peer `@modelcontextprotocol/sdk ^1.25.2` is marked optional and is never installed (D29, C9). |
+| Not approved | `helmet`, `fake-indexeddb`, `idb`, `web-vitals` | Declined or not requested on 2026-12-24. |
+
+New environment names (placeholders in `.env.example`): `DATABASE_URL`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `REDIS_URL` (optional), `SIGN_RATE_LIMIT_PER_MINUTE` (optional, default 10), `CLIENT_ORIGINS` (Bonus 4, replaces `CLIENT_ORIGIN`), `PR_REVIEW_MODEL`. The Gemini key keeps the name `GOOGLE_GENERATIVE_AI_API_KEY` and is passed to `@google/genai` explicitly; in GitHub it is a repository secret with the same name.
+
+### 13.4 Bonus 1: optimistic UI, idempotency and offline queue (slide 36)
+
+#### 13.4.1 Contracts
+
+- `clientRequestId`: a `crypto.randomUUID()` made once per user intent (one submit), reused by every retry and by the offline flush. Zod: `z.uuid()`.
+- API: `Post` and `Match` gain an optional `clientRequestId` with a unique index limited to documents that have one (`partialFilterExpression: { clientRequestId: { $type: 'string' } }`). `POST /api/v2/posts` and `POST /api/v2/matches` accept an optional `clientRequestId`. First request: 201 and the new document. Same `clientRequestId` from the same `authorUid`: 200 and the stored document, no second insert, also when the duplicate loses a concurrent insert race (duplicate-key error `11000` is caught and the stored document returned). Same `clientRequestId` from another user: 409. The Pusher payload carries `clientRequestId`.
+- Web: `useOptimisticFeed(confirmed)` wraps `useOptimistic`; a pending entry is `{ clientRequestId, caption, previewUrl, status: 'sending' | 'failed' | 'queued' }`. A pending entry disappears as soon as `confirmed` holds a post with the same `clientRequestId`, whether that post came from the HTTP response or from Pusher first. `feedReducer` keeps `LOADED`, `DELTA` and `CONFIRMED` only (D24).
+- Ghost rollback: each network step has a timeout (sign 10 s, upload 60 s, create 10 s). A timeout or failure marks the pending card `failed` with a `role="alert"` message and two buttons, Retry (same `clientRequestId`) and Discard.
+- Double submit: `createSubmitGuard()` lets one submission per `clientRequestId` run at a time; the submit control uses `aria-disabled` plus the guard.
+- Offline queue: `QueueStore` interface `{ put, list, remove }` with records `{ clientRequestId, caption, file: Blob, createdAt, attempts }`. `idbQueueStore` (database `l6-offline`, store `posts`, key `clientRequestId`) is the browser implementation; `memoryQueueStore` is for tests. A submit while `navigator.onLine` is false, or one that fails with a network `TypeError`, is queued and its card shows the text badge "Pending sync". `flushQueue` runs on the window `online` event and on page load, oldest first, gets a fresh ID token per item, stops at the first network failure, removes an item on success, and marks it failed on a 4xx answer.
+
+#### 13.4.2 Invariants
+
+1. One user intent produces at most one post or match in MongoDB, whatever the number of clicks, retries, reloads or flushes.
+2. The feed never shows a pending card and its confirmed post at the same time, in either arrival order.
+3. No pending card stays `sending` forever: every step ends in confirmed, failed or queued.
+4. A queued item survives a reload; the `online` listener is removed on unmount.
+5. No `<div`, no `any`, no new package.
+
+#### 13.4.3 Work breakdown structure
+
+| ID | Task | Files | Acceptance criteria | Commit message |
+| --- | --- | --- | --- | --- |
+| L6B1-T01 | Add the idempotency and queue contract | `apps/web/src/types/offlineQueue.ts` | Types for `QueueStore`, the queue record and the pending entry exactly as in 13.4.1. No logic. | `docs(bonus1): add idempotency and offline queue contract` |
+| L6B1-T02 | Add `clientRequestId` to the Post and Match models, test first | `apps/api/src/models/Post.ts`, `apps/api/src/models/Post.test.ts`, `apps/api/src/models/Match.ts`, `apps/api/src/models/Match.test.ts` | Optional string field; `schema.indexes()` shows the unique partial index; existing documents without the field stay valid. | `feat(api): add client request id with partial unique index` |
+| L6B1-T03 | Make post creation idempotent, test first | `apps/api/src/routes/posts.ts`, `apps/api/src/routes/posts.test.ts`, `apps/api/src/lib/mediaSchemas.ts`, `apps/api/src/lib/mediaSchemas.test.ts` | As in 13.4.1 with a fake model: 201 then 200 with the same document; a simulated `11000` race gives 200; another user's id gives 409; a non-UUID gives 400; requests without the field behave as before. | `feat(posts): make post creation idempotent by client request id` |
+| L6B1-T04 | Make match recording idempotent, test first | `apps/api/src/routes/matches.ts`, `apps/api/src/routes/matches.test.ts` | Same cases as L6B1-T03; the duplicate-matchday rule of HW3 still holds for a different `clientRequestId`. | `feat(matches): make match recording idempotent by client request id` |
+| L6B1-T05 | Accept `clientRequestId` in the client post schema, test first | `apps/web/src/types/post.ts`, `apps/web/src/types/post.test.ts` | Optional UUID; earlier cases still pass; a Pusher payload with it parses. | `feat(feed): accept client request id in post schema` |
+| L6B1-T06 | Add the `useOptimistic` feed layer, test first | `apps/web/src/hooks/useOptimisticFeed.ts`, `apps/web/src/hooks/useOptimisticFeed.test.tsx` | Inside a transition the pending entry appears; it disappears when `confirmed` gains the same `clientRequestId` (HTTP first and Pusher first both tested); a failed transition leaves the entry `failed`, not gone. The React 19 `useOptimistic` signature is checked in the installed `@types/react` first. | `feat(feed): add useOptimistic pending post layer` |
+| L6B1-T07 | Move HW1 optimistic posting to `useOptimistic` | `apps/web/src/types/feedActions.ts`, `apps/web/src/lib/feedReducer.ts`, `apps/web/src/lib/feedReducer.test.ts`, `apps/web/src/lib/submitEvidencePost.ts`, `apps/web/src/lib/submitEvidencePost.test.ts`, `apps/web/src/components/FeedPage.tsx`, `apps/web/src/components/EvidenceUploadForm.tsx` | Decision D24. `OPTIMISTIC_ADD` and `ROLLBACK` are gone; `CONFIRMED` inserts only when neither the `_id` nor the `clientRequestId` exists. The HW1 invariants in 10.3 still have passing tests, and `tests/e2e/hw1.spec.ts` still passes. | `feat(feed): move optimistic posting to useOptimistic` |
+| L6B1-T08 | Add the double-submit guard, test first | `apps/web/src/lib/submitGuard.ts`, `apps/web/src/lib/submitGuard.test.ts`, `apps/web/src/components/EvidenceUploadForm.tsx` | Two calls with one `clientRequestId` run the work once; a second id runs in parallel; the guard releases after success, failure and abort. | `feat(upload): add double submit guard` |
+| L6B1-T09 | Add timeouts, retry and discard for pending posts, test first | `apps/web/src/lib/submitEvidencePost.ts`, `apps/web/src/lib/submitEvidencePost.test.ts`, `apps/web/src/components/PendingPostCard.tsx`, `apps/web/src/components/PendingPostCard.module.css`, `apps/web/src/components/PendingPostCard.test.tsx` | Fake timers: each step's timeout marks the entry failed; Retry reuses the `clientRequestId`; Discard removes the entry; the alert names the failed step. No `<div`. | `feat(upload): add timeout rollback with retry and discard` |
+| L6B1-T10 | Add the offline queue logic, test first | `apps/web/src/lib/offlineQueue.ts`, `apps/web/src/lib/offlineQueue.test.ts` | `memoryQueueStore` and `flushQueue` as in 13.4.1: FIFO, fresh token per item, stop on network failure, remove on success, mark failed on 4xx, no item processed twice in one flush. | `feat(offline): add offline post queue and flush` |
+| L6B1-T11 | Add the IndexedDB queue store | `apps/web/src/lib/idbQueueStore.ts` | Native `indexedDB` only; stores the `Blob`; every request wrapped in a promise that rejects on `onerror`; the connection closes on `versionchange`. Typecheck passes. Tested by L6B1-T13. | `feat(offline): add indexeddb queue store` |
+| L6B1-T12 | Wire the queue into the feed, test first | `apps/web/src/hooks/useOfflineQueue.ts`, `apps/web/src/hooks/useOfflineQueue.test.tsx`, `apps/web/src/components/FeedPage.tsx`, `apps/web/src/components/PendingPostCard.tsx` | Injected store and fake `window`: offline submit queues and shows "Pending sync"; the `online` event flushes once; unmount removes the listener; a flush on mount picks up items left by a previous page. | `feat(offline): queue posts offline and flush when online` |
+| L6B1-T13 | Add the Bonus 1 end-to-end flows | `tests/e2e/bonus1.spec.ts` | Network mocked with `page.route`; `context.setOffline`. Offline submit shows "Pending sync"; reload keeps it; going online sends exactly one create request and shows one confirmed card; a double click sends one sign request; a create timeout shows Retry, and Retry sends the same `clientRequestId`. | `test(e2e): add bonus 1 offline and idempotency flows` |
+| L6B1-T14 | Style the Bonus 1 states | `apps/web/src/components/PendingPostCard.module.css`, `apps/web/src/styles/tokens.css` | Tokens only; status not by colour alone; 44px targets; reduced motion. | `style(bonus1): style pending, failed and queued cards` |
+| L6B1-T15 | Document Bonus 1 | `README.md` | The idempotency rule, the race handling, the queue lifecycle, known limits (a queue is per browser profile; private windows may drop IndexedDB). | `docs(readme): document bonus 1 idempotency and offline queue` |
+| L6B1-T16 | Record real Bonus 1 AI defects (conditional) | `AI_FAILURE_AUDIT.md` | Only defects that happened. | `docs(audit): record bonus 1 ai failures` |
+| L6B1-T17 | Archive Bonus 1 evidence and prompt log | `docs/evidence/L6B1_OfflineQueue/*.png`, `docs/prompt_logs/L6B1_OfflineQueue.txt` | Author-supplied files only; secret scan clean. | `docs(evidence): archive lab6 bonus 1 screenshots and prompt log` |
+| L6B1-T18 | Bonus 1 verification gate | No file changes | `npm run verify` and `npm run test:e2e` pass. The author verifies live: airplane mode then online gives one post in MongoDB; a fast double click gives one post; a Pusher event before the HTTP answer gives one card. | No commit |
+
+### 13.5 Bonus 2: PostgreSQL and MongoDB polyglot bridge (slide 37)
+
+#### 13.5.1 Contracts
+
+- Docker (`compose.yaml`): services `postgres` and `redis`, image tags pinned to versions checked on Docker Hub in row L6B2-T01, ports published on `127.0.0.1` only, credentials read from `.env` through variable substitution, named volumes. No password literal in the file.
+- PostgreSQL (Prisma 7, `apps/api/prisma/schema.prisma`): `users (id uuid pk, firebase_uid text unique, display_name text, created_at)`, `roles (id smallint pk, name text unique)` seeded with `member` and `moderator`, `user_roles (user_id fk, role_id fk, granted_at, primary key (user_id, role_id))` with an index on `role_id`, `moderation_audit_log (id bigint identity pk, actor_user_id fk, target_id text, action text, reason text null, action_timestamp timestamptz default now())` with the composite index `(target_id, action_timestamp)` and a check that `action` is one of `post_verify`, `post_unverify`, `post_verify_reverted`, `role_grant`. A migration trigger raises an error on `UPDATE` and `DELETE` of `moderation_audit_log` (append-only).
+- Audit inserts use `prisma.$executeRaw` as a tagged template, so values are parameters, never string concatenation.
+- RBAC: `ensureUser(firebaseUid, displayName)` upserts on each moderator request; `hasRole(firebaseUid, 'moderator')`. `requireRole('moderator')` runs after `verifyFirebaseToken`: no token 401, no role 403.
+- Moderation: `POST /api/v2/posts/:id/verify` and `DELETE /api/v2/posts/:id/verify`, moderator only. Order: append the audit row, then set `moderatorVerified` on the Mongo post. If the Mongo update fails, append `post_verify_reverted` and answer 500. Unknown post: 404 with no audit row. `GET /api/v2/users/me` (Bearer) returns `{ roles: string[] }`.
+- Realtime: the posts Change Stream also publishes `update` events with `fullDocument: 'updateLookup'` on channel `posts`, event `updated`; the web reducer gains `UPDATED` (replace by `_id`).
+- Rate limit: sliding-window counter (current and previous fixed windows, weighted), Redis commands `INCR` and `EXPIRE` in one `MULTI`, in-memory fallback with the same interface. Applied to `POST /api/v2/media/sign` per `uid`. Over the limit: 429 with `Retry-After`. Default 10 per minute from `SIGN_RATE_LIMIT_PER_MINUTE`.
+- Role grant CLI: `node src/cli/grantRole.ts <firebaseUid> moderator` writes `user_roles` and a `role_grant` audit row in one transaction.
+
+#### 13.5.2 Invariants
+
+1. No request reaches PostgreSQL, Redis or a moderation write without a verified token; moderation also needs the role.
+2. Every change to `moderatorVerified` has an audit row written before it; the audit table rejects updates and deletes.
+3. No SQL string is built by concatenation.
+4. Tests never touch a real PostgreSQL or Redis (21.8); repositories and clients are injected.
+5. Without `REDIS_URL` the API uses the in-memory limiter. Without `DATABASE_URL` the moderation and `users/me` routes answer 503 and every other route works as before.
+
+#### 13.5.3 Work breakdown structure
+
+| ID | Task | Files | Acceptance criteria | Commit message |
+| --- | --- | --- | --- | --- |
+| L6B2-T01 | Add the Docker services for PostgreSQL and Redis | `compose.yaml`, `.env.example` | As in 13.5.1; image tags verified on Docker Hub in this row and written exactly; `docker compose config` passes on the author's machine (reported by the author). | `chore(db): add postgres and redis docker services` |
+| L6B2-T02 | Install Prisma 7, pg and redis in the API | `apps/api/package.json`, `package-lock.json`, `.gitignore` | Packages of 13.3 only. Before writing the schema: the Prisma 7 setup steps (config file, generator, output path) are read from the official Prisma 7 documentation, and a generated client is run once under `node` type stripping. If it needs non-erasable syntax or a build step, stop and ask the user. `npm audit --omit=dev` is reported. The generated client folder is gitignored and `postinstall` runs `prisma generate`. | `chore(deps): add prisma 7, pg and redis to the api` |
+| L6B2-T03 | Add the relational schema and the append-only migration | `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/*`, `apps/api/prisma.config.ts` (if Prisma 7 needs it) | Tables, keys, indexes, the check and the trigger of 13.5.1; seed of the two roles in the migration. The author runs the migration against Docker and reports `\d moderation_audit_log`. | `feat(db): add rbac and moderation audit schema` |
+| L6B2-T04 | Add the RBAC repository, test first | `apps/api/src/lib/rbac.ts`, `apps/api/src/lib/rbac.test.ts` | Service logic tested with a fake repository; the Prisma implementation typechecks. | `feat(rbac): add user and role repository` |
+| L6B2-T05 | Add the audit log writer, test first | `apps/api/src/lib/moderationAudit.ts`, `apps/api/src/lib/moderationAudit.test.ts` | A fake `$executeRaw` records the template strings and the values; the test proves no value appears in the strings. | `feat(audit-log): add parameterized moderation audit writer` |
+| L6B2-T06 | Add the role guard, test first | `apps/api/src/middleware/requireRole.ts`, `apps/api/src/middleware/requireRole.test.ts` | 401 without a verified user, 403 without the role, `next` once with it. | `feat(rbac): add role guard middleware` |
+| L6B2-T07 | Add post verification, test first | `apps/api/src/models/Post.ts`, `apps/api/src/models/Post.test.ts`, `apps/api/src/routes/moderation.ts`, `apps/api/src/routes/moderation.test.ts`, `apps/api/src/app.ts` | `moderatorVerified` boolean default false; the verify routes and `GET /api/v2/users/me` of 13.5.1; the order, compensation, 401, 403, 404, the 503 of invariant 5 and the audit rows are tested with fakes. | `feat(moderation): add audited post verification` |
+| L6B2-T08 | Publish post updates, test first | `apps/api/src/realtime/collectionChangeStream.ts`, `apps/api/src/realtime/collectionChangeStream.test.ts`, `apps/web/src/hooks/usePusherDelta.ts`, `apps/web/src/hooks/usePusherDelta.test.tsx`, `apps/web/src/lib/feedReducer.ts`, `apps/web/src/lib/feedReducer.test.ts` | `updated` events with the looked-up document; `UPDATED` replaces by `_id`; inserts unchanged. | `feat(realtime): publish verified post updates` |
+| L6B2-T09 | Show real moderator verification in the feed, test first | `apps/web/src/lib/mediaApi.ts`, `apps/web/src/lib/mediaApi.test.ts`, `apps/web/src/components/EvidencePostCard.tsx`, `apps/web/src/components/EvidencePostCard.test.tsx`, `apps/web/src/components/FeedPage.tsx`, `apps/web/src/types/post.ts` | `moderatorVerified` from the post drives the badge "Moderator verified" (sample posts keep the "(sample)" text); moderators get a "Verify as moderator" button that calls the route; others never see it. | `feat(moderation): show moderator verification in the feed` |
+| L6B2-T10 | Add the role grant CLI, test first | `apps/api/src/cli/grantRole.ts`, `apps/api/src/cli/grantRole.test.ts` | One transaction (fake client); unknown role refused; prints to stderr only what it did, never the database URL. | `feat(rbac): add role grant command` |
+| L6B2-T11 | Add the sign rate limiter, test first | `apps/api/src/lib/rateLimit.ts`, `apps/api/src/lib/rateLimit.test.ts`, `apps/api/src/middleware/rateLimitSign.ts`, `apps/api/src/middleware/rateLimitSign.test.ts`, `apps/api/src/app.ts` | Fake clock and fake Redis client: the weighted count, one `MULTI` per request, `EXPIRE` set, 429 with `Retry-After`, keyed by `uid`; the in-memory store passes the same tests. | `feat(security): add sliding window limit on media signing` |
+| L6B2-T12 | Wire PostgreSQL and Redis into the server | `apps/api/src/lib/env.ts`, `apps/api/src/lib/env.test.ts`, `apps/api/src/server.ts` | New env names parsed; Prisma with the pg adapter and the optional Redis client start and close on shutdown; invariant 5. Typecheck passes; live behaviour unverified. | `feat(server): connect postgres and redis` |
+| L6B2-T13 | Update the rulebook and document Bonus 2 | `AGENTS.md`, `README.md` | Stack lists Prisma 7, PostgreSQL and Redis; the README explains which data lives where and why, the Docker steps, the CLI, the limits. `check:text` passes. | `docs(readme): document bonus 2 polyglot data layer` |
+| L6B2-T14 | Record real Bonus 2 AI defects (conditional) | `AI_FAILURE_AUDIT.md` | Only defects that happened. | `docs(audit): record bonus 2 ai failures` |
+| L6B2-T15 | Archive Bonus 2 evidence and prompt log | `docs/evidence/L6B2_PolyglotDb/*.png`, `docs/prompt_logs/L6B2_PolyglotDb.txt` | Author-supplied files only; secret scan clean; no connection string visible. | `docs(evidence): archive lab6 bonus 2 screenshots and prompt log` |
+| L6B2-T16 | Bonus 2 verification gate | No file changes | `npm run verify` and `npm run test:e2e` pass. The author verifies live: migration on Docker, a granted moderator verifies a post, the audit rows, an `UPDATE` on the audit table fails, the 11th sign request in a minute gets 429 with Redis and without it. | No commit |
+
+### 13.6 Bonus 3: Streamable HTTP MCP pull request reviewer (slide 38)
+
+#### 13.6.1 Contracts
+
+- Package `packages/mcp-pr-reviewer` (workspace dependency on `@uits3t/mcp-dev-agent` for the route audit).
+- Stateless endpoint: `POST /mcp` only (`GET` and `DELETE` answer 405), bound to `127.0.0.1`, built with `createMcpExpressApp` and `createMcpHandler`. A foreign `Origin` or `Host` gets 403. The `MCP-Protocol-Version` header must name a version the installed SDK supports (2.5.0 lists `2026-07-28` and `2025-11-25`), otherwise 400. When `Mcp-Method` is present it must equal the JSON-RPC `method`, otherwise 400. What the SDK already enforces is read from its installed types before code is written; only the missing checks are added.
+- Tools, all `readOnlyHint: true`: `get_pr_changes { baseSha, headSha }` (40-hex SHAs, runs `git diff --name-status` and `--numstat` through `execFile` with an argument array, no shell); `audit_preview_route { url }` (the HW2 audit and URL policy); `get_web_vitals { url }` (LCP, CLS and INP from a `chrome-devtools-mcp@1.16.0` performance trace; the tool names are read from that server's `tools/list` first; INP is `null` with a reason when the trace has no interaction).
+- Gemini bridge: `toGeminiFunctions(tools)` maps the MCP tool list to Interactions API function declarations (shape read from the installed `@google/genai` 3.12.0 types); names must match `^[a-z][a-z0-9_]*$`. `runReview({ genai, mcp, model, maxRounds: 15 })` calls `interactions.create`, executes each function call through the MCP client, returns the results, and stops at 15 rounds or when no call is left. Only tools with `readOnlyHint: true` are offered or executed.
+- Output: `formatReviewTable(findings, summary)` builds a Markdown table (file or route, check, result, detail) with escaped `|`, backticks and newlines, a length cap read from GitHub's documented comment limit, and the fixed line "Automated review. A human maintainer must approve before merge." The model text is data; it can never add an approval.
+- Workflow `pr-review.yml` on `pull_request` (`opened`, `synchronize`, `reopened`), never `pull_request_target`. Job `review`: runs only when the head repository is this repository; `permissions: contents: read`; checkout with full history, Node 22, `npm ci`, build the web app, start `vite preview` and the MCP server on `127.0.0.1`, install Chromium, run the reviewer with the secret `GOOGLE_GENERATIVE_AI_API_KEY`, upload `review.md` as an artifact. Job `comment`: `needs: review`, `permissions: pull-requests: write` only, no Gemini secret, downloads the artifact and posts it with `gh pr comment --body-file`. Action major versions are checked before writing. Branch protection (one human approval, no bot bypass) is the author's repository setting and is documented, not claimed.
+
+#### 13.6.2 Invariants
+
+1. The model never sees `GITHUB_TOKEN` and no job holds both the Gemini secret and a write permission.
+2. The reviewer cannot write files, push, merge or approve; it only produces text that a fixed step posts.
+3. stdout of the MCP process carries only JSON-RPC; HTTP binds `127.0.0.1`; foreign origins get 403.
+4. `@modelcontextprotocol/sdk` never appears in `package-lock.json` (C9).
+5. The loop is bounded at 15 rounds.
+
+#### 13.6.3 Work breakdown structure
+
+| ID | Task | Files | Acceptance criteria | Commit message |
+| --- | --- | --- | --- | --- |
+| L6B3-T01 | Export the route audit from the dev agent, test first | `packages/mcp-dev-agent/src/index.ts`, `packages/mcp-dev-agent/src/index.test.ts` | The entry exports the route audit function and the URL policy; imported by package name in the test; no behaviour change. | `feat(mcp): export route audit from dev agent` |
+| L6B3-T02 | Scaffold the PR reviewer package | `packages/mcp-pr-reviewer/package.json`, `packages/mcp-pr-reviewer/tsconfig.json`, `packages/mcp-pr-reviewer/src/index.ts`, `package-lock.json` | Dependencies from 9.3 and 13.3 only; `@google/genai ^3.12.0` installed without its optional peer; `npm ls @modelcontextprotocol/sdk` prints nothing. Typecheck passes. | `chore(mcp): scaffold pr reviewer package` |
+| L6B3-T03 | Add the lockfile check C9, test first | `scripts/check-text.ts`, `scripts/check-text.test.ts` | C9 of 9.8: `package-lock.json` has no `node_modules/@modelcontextprotocol/sdk` entry; a planted lockfile fragment fails, the repository passes. | `feat(scripts): fail when the mcp v1 sdk enters the lockfile` |
+| L6B3-T04 | Add the stateless HTTP endpoint, test first | `packages/mcp-pr-reviewer/src/http.ts`, `packages/mcp-pr-reviewer/src/http.test.ts` | Ephemeral port: 405 for `GET` and `DELETE`; 403 for a foreign `Origin` and `Host`; 400 for an unknown protocol version and a mismatched `Mcp-Method`; a valid `initialize` and `tools/list` succeed with no session header needed. | `feat(mcp): add stateless pr reviewer http endpoint` |
+| L6B3-T05 | Add the PR changes tool, test first | `packages/mcp-pr-reviewer/src/lib/prChanges.ts`, `packages/mcp-pr-reviewer/src/lib/prChanges.test.ts`, `packages/mcp-pr-reviewer/src/server.ts`, `packages/mcp-pr-reviewer/src/server.test.ts` | Injected `execFile`: argument arrays only; a bad SHA is `isError`; output schema matches; D12 convention. | `feat(mcp): add get_pr_changes tool` |
+| L6B3-T06 | Add the preview audit and web vitals tools, test first | `packages/mcp-pr-reviewer/src/lib/webVitals.ts`, `packages/mcp-pr-reviewer/src/lib/webVitals.test.ts`, `packages/mcp-pr-reviewer/src/server.ts`, `packages/mcp-pr-reviewer/src/server.test.ts` | `audit_preview_route` reuses L6B3-T01; `get_web_vitals` uses an injected DevTools MCP client whose tool names were printed from the real `chrome-devtools-mcp@1.16.0` once; a missing INP is `null` with a reason; the client always closes. | `feat(mcp): add preview audit and web vitals tools` |
+| L6B3-T07 | Add the Gemini function bridge, test first | `packages/mcp-pr-reviewer/src/lib/geminiBridge.ts`, `packages/mcp-pr-reviewer/src/lib/geminiBridge.test.ts` | Fake `interactions.create` and fake MCP client: declarations from `tools/list`; a non-snake_case or non-read-only tool is refused; calls executed and returned; stops at 15 rounds and when no call is left. | `feat(agent): add gemini interactions bridge for mcp tools` |
+| L6B3-T08 | Add the review table formatter, test first | `packages/mcp-pr-reviewer/src/lib/reviewTable.ts`, `packages/mcp-pr-reviewer/src/lib/reviewTable.test.ts` | Escaping, the length cap (value taken from GitHub's docs in this row), the fixed sign-off line, a model summary that says "approved" stays plain text. | `feat(agent): add markdown review table formatter` |
+| L6B3-T09 | Add the reviewer CLI | `packages/mcp-pr-reviewer/src/cli.ts` | Reads `PR_REVIEW_MODEL`, the Gemini key, the MCP URL and the two SHAs; refuses to start when one is missing; writes `review.md`; logs to stderr. Typecheck passes; live behaviour unverified. | `feat(agent): add pr reviewer cli` |
+| L6B3-T10 | Add the PR review workflow | `.github/workflows/pr-review.yml` | As in 13.6.1 and invariants 1 and 2; passes the secret scan; no `pull_request_target`. Unverified until the author adds the secret, pushes a branch and opens a PR. | `chore(ci): add read-only pr review workflow` |
+| L6B3-T11 | Document Bonus 3 and update the rulebook | `packages/mcp-pr-reviewer/README.md`, `README.md`, `AGENTS.md` | Architecture in four steps, the guardrails, the branch protection steps for the author, the deviation D29 and D31. | `docs(readme): document bonus 3 pr reviewer` |
+| L6B3-T12 | Record real Bonus 3 AI defects (conditional) | `AI_FAILURE_AUDIT.md` | Only defects that happened. | `docs(audit): record bonus 3 ai failures` |
+| L6B3-T13 | Archive Bonus 3 evidence and prompt log | `docs/evidence/L6B3_PrReviewer/*.png`, `docs/prompt_logs/L6B3_PrReviewer.txt` | Author-supplied files only; secret scan clean. | `docs(evidence): archive lab6 bonus 3 screenshots and prompt log` |
+| L6B3-T14 | Bonus 3 verification gate | No file changes | `npm run verify` and `npm run test:e2e` pass. The author supplies: a PR from this repository with the posted table, a fork PR (or a note that none was made) showing the jobs skipped, and the branch protection screen. | No commit |
+
+### 13.7 Bonus 4: security, magic bytes and INP hardening (slide 39)
+
+#### 13.7.1 Contracts
+
+- `securityHeaders()` on every API response, errors included: `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'`, `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`.
+- CORS: `CLIENT_ORIGINS` is a comma-separated list parsed by Zod (each `https:` or loopback `http:`, no path, no trailing slash, no `*`); a listed origin gets the header, others get none.
+- Direct upload check (D34): `readHeadBytes(url, { fetch, limit: 16, timeoutMs: 3000 })` accepts only the Cloudinary URL rule of 21.6, reads the body stream until 16 bytes, then aborts; `POST /api/v2/posts` answers 400 when `detectImageType` returns `null` or a type outside the three allowed.
+- Web CSP (D33): a build-only Vite plugin adds a `<meta http-equiv="Content-Security-Policy">` whose `connect-src`, `img-src` and `script-src` list only `'self'` and the origins derived from the public env (API, Firebase, Pusher, Cloudinary, Sentry). The exact Firebase and Pusher hosts are taken from their official documentation in the row.
+- INP: `useRafBatchedText()` returns `{ text, append, reset }`; `append` buffers tokens and schedules at most one `requestAnimationFrame` per frame, which commits the buffer inside `startTransition`; unmount cancels the frame. `AiSummaryPanel` streams from `createSampleTokenStream({ timer })`, labelled "Sample AI text, not real model output", has Start and Stop buttons, sets `aria-busy` while streaming and announces only the final text.
+- Accessibility: dark tokens under `prefers-color-scheme: dark`; `contrastRatio(a, b)` per WCAG 2.2 relative luminance; every interactive control at least 44 by 44 CSS pixels; a visible `:focus-visible` outline of at least 2 px; no keyboard trap (Tab and Shift+Tab leave every widget; the dialog closes on Escape and returns focus to its opener).
+
+#### 13.7.2 Invariants
+
+1. Every API response carries the security headers; no wildcard CORS.
+2. A file whose first bytes are not JPEG, PNG or WebP never becomes a post.
+3. A burst of tokens causes at most one React commit per animation frame.
+4. Text contrast 4.5:1 and UI contrast 3:1 in both themes, checked by a test.
+5. No new package (D33).
+
+#### 13.7.3 Work breakdown structure
+
+| ID | Task | Files | Acceptance criteria | Commit message |
+| --- | --- | --- | --- | --- |
+| L6B4-T01 | Add the security headers middleware, test first | `apps/api/src/middleware/securityHeaders.ts`, `apps/api/src/middleware/securityHeaders.test.ts`, `apps/api/src/app.ts` | Headers of 13.7.1 on 200, 400, 401, 404 and 500 responses. | `feat(security): add strict http security headers` |
+| L6B4-T02 | Replace the single CORS origin with an allowlist, test first | `apps/api/src/lib/env.ts`, `apps/api/src/lib/env.test.ts`, `apps/api/src/app.ts`, `apps/api/src/app.test.ts`, `.env.example` | Parsing rules of 13.7.1; allowed, disallowed and missing `Origin`; `CLIENT_ORIGIN` removed everywhere it was read. | `feat(security): add cors origin allowlist` |
+| L6B4-T03 | Sniff the first bytes of direct uploads, test first | `apps/api/src/lib/readHeadBytes.ts`, `apps/api/src/lib/readHeadBytes.test.ts`, `apps/api/src/routes/posts.ts`, `apps/api/src/routes/posts.test.ts` | Fake fetch: at most 16 bytes read and the request aborted; timeout; a foreign URL never fetched; `MZ` bytes give 400; JPEG, PNG and WebP pass. | `feat(media): sniff magic bytes of direct uploads before posting` |
+| L6B4-T04 | Add the production CSP meta tag, test first | `apps/web/vite.config.ts`, `apps/web/src/lib/cspPolicy.ts`, `apps/web/src/lib/cspPolicy.test.ts`, `tests/e2e/smoke.spec.ts` | The policy string built from env is tested; the plugin runs only for `build`; the smoke spec fails on any `securitypolicyviolation` event. | `feat(security): add content security policy to the web build` |
+| L6B4-T05 | Add the frame-batched text hook, test first | `apps/web/src/hooks/useRafBatchedText.ts`, `apps/web/src/hooks/useRafBatchedText.test.tsx` | Fake `requestAnimationFrame`: 100 appends in one frame give one commit; cancel on unmount; `reset` clears. | `feat(ai): batch streamed tokens per animation frame` |
+| L6B4-T06 | Add the sample AI summary panel, test first | `apps/web/src/lib/sampleTokenStream.ts`, `apps/web/src/lib/sampleTokenStream.test.ts`, `apps/web/src/components/AiSummaryPanel.tsx`, `apps/web/src/components/AiSummaryPanel.module.css`, `apps/web/src/components/AiSummaryPanel.test.tsx`, `apps/web/src/components/FeedPage.tsx` | Labelled sample text; Start and Stop; `aria-busy`; final announcement only; Stop ends the stream and the timer. No `<div`. | `feat(ai): add sample streamed ai summary panel` |
+| L6B4-T07 | Add the contrast checker, test first | `apps/web/src/lib/contrast.ts`, `apps/web/src/lib/contrast.test.ts`, `apps/web/src/styles/tokens.contrast.test.ts` | Known WCAG pairs give the published ratios; the tokens test reads `tokens.css` and checks the declared pairs at 4.5:1 and 3:1. | `test(a11y): check design token contrast ratios` |
+| L6B4-T08 | Add the dark theme tokens | `apps/web/src/styles/tokens.css`, `apps/web/src/styles/tokens.contrast.test.ts` | `prefers-color-scheme: dark` set; the contrast test covers both themes and passes. | `style(a11y): add dark theme tokens with checked contrast` |
+| L6B4-T09 | Add the hardening end-to-end spec | `tests/e2e/bonus4.spec.ts` | Feed, streak and auth dialog, light and dark (`emulateMedia`): every visible control is at least 44 by 44; Tab and Shift+Tab cycle without a trap; Escape returns focus to the opener; the focus outline is at least 2 px; under reduced motion no running animation. | `test(e2e): add bonus 4 accessibility hardening flows` |
+| L6B4-T10 | Document Bonus 4 | `README.md` | Headers, the direct-upload sniff and its limit, the CSP scope, INP batching, the checked contrast; HSTS preload submission not claimed. | `docs(readme): document bonus 4 hardening` |
+| L6B4-T11 | Record real Bonus 4 AI defects (conditional) | `AI_FAILURE_AUDIT.md` | Only defects that happened. | `docs(audit): record bonus 4 ai failures` |
+| L6B4-T12 | Archive Bonus 4 evidence and prompt log | `docs/evidence/L6B4_Hardening/*.png`, `docs/prompt_logs/L6B4_Hardening.txt` | Author-supplied files only; secret scan clean. | `docs(evidence): archive lab6 bonus 4 screenshots and prompt log` |
+| L6B4-T13 | Bonus 4 verification gate | No file changes | `npm run verify` and `npm run test:e2e` pass. The author verifies live: response headers in the Network panel, a real JPEG, PNG and WebP upload still posts (the sniff gives no false refusal), INP during the sample stream from DevTools, Lighthouse Accessibility in both themes. A refused non-image is covered by the unit tests only, because Cloudinary may reject such a file before the API sees it. | No commit |
