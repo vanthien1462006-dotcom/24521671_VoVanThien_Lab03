@@ -1,0 +1,12 @@
+.counter {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.heading {
+  margin: 0;
+}
+
+.value {
+  display: block;
+}
