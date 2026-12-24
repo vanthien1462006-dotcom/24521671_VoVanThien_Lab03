@@ -1468,6 +1468,7 @@ This Part covers Homework 2 (slide 20, code contract on slide 31, 20% weight). I
 | L6H2-T13 | Document HW2 | `packages/mcp-dev-agent/README.md`, `README.md` | Tool table with permissions, the consent flow, transport guards, how to run, the unverified live checks. | `docs(readme): document homework 2 dev agent` |
 | L6H2-T14 | Record real HW2 AI defects (conditional) | `AI_FAILURE_AUDIT.md` | Only defects that happened. | `docs(audit): record homework 2 ai failures` |
 | L6H2-T15 | Archive HW2 evidence and prompt log | `docs/evidence/L6HW2_DevMcpAgent/*.png`, `docs/prompt_logs/L6HW2_DevMcpAgent.txt` | Author-supplied files only; secret scan clean. | `docs(evidence): archive lab6 homework 2 screenshots and prompt log` |
+| L6H2-T18 | Fix the lint error committed with the schema tests | `packages/mcp-dev-agent/src/schemas.test.ts` | Commit e33363c (L6H2-T02) was made although `npm run lint` failed (`'_find' is assigned a value but never used`): the gate output was piped through `tail`, which hid its exit status. The test builds the input without `find` without an unused binding; the same assertions stay; `npm run verify` passes. Found on 2026-12-24 right after the commit. | `fix(mcp): remove unused binding in schema tests` |
 | L6H2-T16 | HW2 verification gate | No file changes | `npm run verify` and `npm run test:e2e` pass; `console.log` absent from MCP packages. The author supplies a live agent session with one approved and one denied patch. | No commit |
 
 ### 11.5 Verification gate
