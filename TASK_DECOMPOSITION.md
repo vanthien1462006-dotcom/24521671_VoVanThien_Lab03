@@ -1348,6 +1348,7 @@ git grep -nE 'AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|cloudinary://[
 git grep --untracked -nE 'key=\{(i|idx|index)\}' -- 'apps/web/src/*.tsx'
 # C9 the MCP v1 SDK never enters the lockfile (Bonus 3, D29; implemented in L6B3-T03)
 git grep -nF '"node_modules/@modelcontextprotocol/sdk"' -- package-lock.json
+# C10 every `npm run` command written in AGENTS.md exists in package.json (D40)
 ```
 
 `scripts/check-text.ts` (L6E31-T02) is the single implementation of these rules and replaces the commands above. If a command changes, this block is updated in a `docs(spec)` row first.
@@ -1552,6 +1553,7 @@ Order: the Bonus rows start after the HW3 gate (L6H3-T17), in the order Bonus 1,
 | D34 | Slide 39: magic-byte sniffing of upload buffers | Direct uploads never reach the API (21.6) | `POST /api/v2/posts` reads at most the first 16 bytes of the Cloudinary URL, checks them with `detectImageType`, and refuses a mismatch with 400. Whether Cloudinary serves the original bytes is confirmed only by the author's live upload. |
 | D35 | Slide 39: 4.5:1 contrast across the dark theme | `tokens.css` has no dark theme | Add a `prefers-color-scheme: dark` token set; a unit test checks every declared text pair at 4.5:1 and UI pair at 3:1 in both themes. |
 | D39 | Slide 36: a failed ghost card offers Retry and Discard (L6B1-T09) | HW1 invariant 2 (10.3) and `tests/e2e/hw1.spec.ts` require a failed upload to leave no pending card, and D24 keeps every HW1 invariant tested. | Chosen by the user on 2026-12-24: Bonus 1 wins. From L6B1-T09 a failure keeps the card as `failed` with a `role="alert"` naming the step plus Retry and Discard; an abort or Discard leaves no card. The form keeps its content and shows no second alert. Invariant 2 is amended and `hw1.spec.ts` is updated in L6B1-T09. |
+| D40 | 9.8 C9: the MCP v1 SDK never enters the lockfile (L6B3-T03) | `scripts/check-text.ts` already reports "every `npm run` command in AGENTS.md exists" under the label C9 | Recommended and taken on 2026-12-24 (the user asked for the recommended option on plan conflicts): the lockfile check is C9 as planned; the AGENTS.md command check is relabelled C10 in L6B3-T03. Both run in `npm run check:text`. |
 
 ### 13.3 Approved packages and environment names (Bonus only)
 
