@@ -1,0 +1,95 @@
+name: pr-review
+
+# Bonus 3: a read-only AI review posted as a PR comment. Triggered by pull_request only.
+# Invariant 1: no job holds both the Gemini secret and a write permission.
+# Invariant 2: the reviewer only writes review.md; a fixed step posts it. A human approves.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+concurrency:
+  group: pr-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    # Fork PRs get no secrets and are skipped.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      PREVIEW_URL: http://127.0.0.1:4173/
+      MCP_URL: http://127.0.0.1:3335/mcp
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build the web app with placeholders
+        run: npm run build -w apps/web
+        env:
+          VITE_FIREBASE_API_KEY: ci-placeholder
+          VITE_FIREBASE_AUTH_DOMAIN: ci.invalid
+          VITE_FIREBASE_PROJECT_ID: ci-placeholder
+          VITE_FIREBASE_APP_ID: ci-placeholder
+      - name: Install Chromium for the route audit
+        run: npx playwright install --with-deps chromium
+      - name: Start the preview and the MCP server on 127.0.0.1
+        env:
+          PR_REVIEWER_REPO_DIR: ${{ github.workspace }}
+        run: |
+          npm run preview -w apps/web -- --host 127.0.0.1 --port 4173 --strictPort > preview.log 2>&1 &
+          node packages/mcp-pr-reviewer/src/http.ts > mcp.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            preview=$(curl -s -o /dev/null -w '%{http_code}' "$PREVIEW_URL" || true)
+            mcp=$(curl -s -o /dev/null -w '%{http_code}' "$MCP_URL" || true)
+            if [ "$preview" = "200" ] && [ "$mcp" = "405" ]; then exit 0; fi
+            sleep 2
+          done
+          echo "The preview or the MCP server did not start." >&2
+          exit 1
+      - name: Run the reviewer
+        env:
+          GOOGLE_GENERATIVE_AI_API_KEY: ${{ secrets.GOOGLE_GENERATIVE_AI_API_KEY }}
+          PR_REVIEW_MODEL: ${{ vars.PR_REVIEW_MODEL }}
+          PR_REVIEWER_MCP_URL: ${{ env.MCP_URL }}
+          PR_PREVIEW_URL: ${{ env.PREVIEW_URL }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_REVIEW_OUTPUT: review.md
+        run: node packages/mcp-pr-reviewer/src/cli.ts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pr-review
+          path: review.md
+          if-no-files-found: error
+          retention-days: 7
+
+  comment:
+    needs: review
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # No checkout and no Gemini secret: this job only posts the file the review job wrote.
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: pr-review
+      - name: Post the review as a PR comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file review.md
