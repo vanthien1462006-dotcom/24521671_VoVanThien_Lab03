@@ -76,7 +76,7 @@ describe('propose_a11y_patch schemas', () => {
   it('rejects an empty or too long reason, a missing field and extra keys', () => {
     expect(ProposeA11yPatchInput.safeParse({ ...valid, reason: '' }).success).toBe(false)
     expect(ProposeA11yPatchInput.safeParse({ ...valid, reason: 'r'.repeat(201) }).success).toBe(false)
-    const { find: _find, ...withoutFind } = valid
+    const withoutFind = { path: valid.path, replace: valid.replace, reason: valid.reason }
     expect(ProposeA11yPatchInput.safeParse(withoutFind).success).toBe(false)
     expect(ProposeA11yPatchInput.safeParse({ ...valid, approved: true }).success).toBe(false)
   })
