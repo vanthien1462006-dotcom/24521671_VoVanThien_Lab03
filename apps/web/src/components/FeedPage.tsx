@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Pusher from 'pusher-js'
 import { SAMPLE_DATA_LABEL, SAMPLE_POSTS, SAMPLE_STORIES, SAMPLE_VERIFIED_POST_IDS } from '../data/sampleFeed.ts'
+import { useOptimisticFeed } from '../hooks/useOptimisticFeed.ts'
 import { useSocialFeed } from '../hooks/useSocialFeed.ts'
 import type { PusherConfig, PusherFactory } from '../hooks/usePusherDelta.ts'
 import { fetchPosts } from '../lib/api.ts'
@@ -10,10 +11,10 @@ import { createPost, requestSignature } from '../lib/mediaApi.ts'
 import type { ImageMimeType } from '../lib/mediaApi.ts'
 import { submitEvidencePost } from '../lib/submitEvidencePost.ts'
 import type { SubmitDeps } from '../lib/submitEvidencePost.ts'
-import type { FeedPost } from '../types/feedActions.ts'
 import { EvidenceUploadForm } from './EvidenceUploadForm.tsx'
 import type { EvidenceDraft } from './EvidenceUploadForm.tsx'
 import { PostStream } from './PostStream.tsx'
+import type { PendingCardView } from './PostStream.tsx'
 import { StoriesCarousel } from './StoriesCarousel.tsx'
 import styles from './FeedPage.module.css'
 
@@ -39,8 +40,9 @@ async function requireToken(): Promise<string> {
   return token
 }
 
-function isPending(post: FeedPost): boolean {
-  return 'pending' in post && post.pending
+interface PendingAuthor {
+  username: string
+  createdAt: string
 }
 
 function createSubmitDeps(apiBaseUrl: string): SubmitDeps {
@@ -66,12 +68,14 @@ export function FeedPage({ signedIn, apiBaseUrl, pusherConfig }: FeedPageProps) 
     pusherConfig,
     createPusher,
   })
+  const optimistic = useOptimisticFeed(posts)
+  const [authors, setAuthors] = useState<ReadonlyMap<string, PendingAuthor>>(new Map())
   const [progress, setProgress] = useState<number | undefined>(undefined)
   const controllerRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
     return () => {
-      // Leaving the page cancels a running upload; the pending card is rolled back.
+      // Leaving the page cancels a running upload; the pending card goes with it.
       controllerRef.current?.abort()
     }
   }, [])
@@ -81,32 +85,57 @@ export function FeedPage({ signedIn, apiBaseUrl, pusherConfig }: FeedPageProps) 
     const user = getFirebaseAuth().currentUser
     const controller = new AbortController()
     controllerRef.current = controller
+    // One id per user intent; every retry of this intent reuses it (Bonus 1).
+    const clientRequestId = crypto.randomUUID()
     const previewUrl = URL.createObjectURL(file)
+    const author = { username: user?.displayName ?? 'You', createdAt: new Date().toISOString() }
+    setAuthors((current) => new Map(current).set(clientRequestId, author))
     setProgress(undefined)
+    let failure: unknown = undefined
     try {
-      await submitEvidencePost({
-        file,
-        caption,
-        token,
-        author: { uid: user?.uid ?? '', username: user?.displayName ?? 'You' },
-        previewUrl,
-        dispatch,
-        deps: createSubmitDeps(apiBaseUrl),
-        signal: controller.signal,
-        onProgress: setProgress,
+      await optimistic.run({ clientRequestId, caption, previewUrl }, async () => {
+        try {
+          const result = await submitEvidencePost({
+            file,
+            caption,
+            token,
+            clientRequestId,
+            dispatch,
+            deps: createSubmitDeps(apiBaseUrl),
+            signal: controller.signal,
+            onProgress: setProgress,
+          })
+          return { kind: result.status === 'created' ? 'confirmed' : 'discarded' }
+        } catch (error) {
+          // HW1 invariant 2: a failed upload leaves no pending card; the form shows the alert.
+          failure = error
+          return { kind: 'discarded' }
+        }
       })
     } finally {
-      URL.revokeObjectURL(previewUrl)
       setProgress(undefined)
+      setAuthors((current) => {
+        const next = new Map(current)
+        next.delete(clientRequestId)
+        return next
+      })
       if (controllerRef.current === controller) {
         controllerRef.current = null
       }
     }
+    if (failure !== undefined) {
+      throw failure
+    }
   }
 
+  const pendingViews: PendingCardView[] = optimistic.pending.map((entry) => ({
+    entry,
+    ...(authors.get(entry.clientRequestId) ?? { username: 'You', createdAt: new Date(0).toISOString() }),
+  }))
+
   const usingSamples = status === 'error'
-  // A pending post stays visible on top of the sample posts until its submission settles.
-  const visiblePosts = usingSamples ? [...posts.filter(isPending), ...SAMPLE_POSTS] : posts
+  // Pending posts stay visible on top of the sample posts until their submission settles.
+  const visiblePosts = usingSamples ? SAMPLE_POSTS : posts
 
   return (
     <section className={styles.page} aria-label="Evidence feed">
@@ -122,6 +151,7 @@ export function FeedPage({ signedIn, apiBaseUrl, pusherConfig }: FeedPageProps) 
       {status === 'loading' ? null : (
         <PostStream
           posts={visiblePosts}
+          pending={pendingViews}
           verifiedIds={usingSamples ? SAMPLE_VERIFIED_POST_IDS : undefined}
           {...(progress === undefined ? {} : { pendingProgress: progress })}
         />

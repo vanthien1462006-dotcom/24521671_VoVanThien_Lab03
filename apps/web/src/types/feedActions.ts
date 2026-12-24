@@ -1,19 +1,14 @@
 import type { Post } from './post.ts'
 
 /**
- * A post shown before the server has confirmed it. Its `_id` starts with
- * `pending-` followed by `crypto.randomUUID()`, and it never reaches the server.
+ * Confirmed posts only. Posts the server has not confirmed yet live in the
+ * `useOptimisticFeed` layer, never here (Bonus 1, D24).
  */
-export type PendingPost = Post & { pending: true }
-
-/** A confirmed post or a pending one. */
-export type FeedPost = Post | PendingPost
-
 export interface FeedState {
-  posts: ReadonlyArray<FeedPost>
+  posts: readonly Post[]
 }
 
-/** The first load. Posts already in the state that it lacks (realtime or pending) stay in front (D36). */
+/** The first load. Posts already in the state that it lacks (realtime or just created) stay in front (D36). */
 export interface LoadedAction {
   type: 'LOADED'
   posts: readonly Post[]
@@ -25,23 +20,10 @@ export interface DeltaAction {
   post: Post
 }
 
-/** The user submitted a post: show it at once as pending. */
-export interface OptimisticAddAction {
-  type: 'OPTIMISTIC_ADD'
-  pending: PendingPost
-}
-
-/** The server created the post: drop the pending copy, insert the real one unless its `_id` exists. */
-export interface ConfirmAction {
-  type: 'CONFIRM'
-  pendingId: string
+/** The HTTP answer to the user's own submit. Prepended unless its `_id` or `clientRequestId` is already in the list. */
+export interface ConfirmedAction {
+  type: 'CONFIRMED'
   post: Post
 }
 
-/** The submission failed or was aborted: drop the pending copy. */
-export interface RollbackAction {
-  type: 'ROLLBACK'
-  pendingId: string
-}
-
-export type FeedAction = LoadedAction | DeltaAction | OptimisticAddAction | ConfirmAction | RollbackAction
+export type FeedAction = LoadedAction | DeltaAction | ConfirmedAction

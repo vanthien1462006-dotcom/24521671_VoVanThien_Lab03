@@ -45,8 +45,6 @@ function setup(overrides: Partial<SubmitDeps> = {}) {
       return Promise.resolve(MEDIA_URL)
     }),
     createPost: vi.fn(() => Promise.resolve(created)),
-    randomUUID: () => UUID,
-    now: () => new Date('2026-12-24T07:59:00.000Z'),
     ...overrides,
   }
   const onProgress = vi.fn()
@@ -54,8 +52,7 @@ function setup(overrides: Partial<SubmitDeps> = {}) {
     file,
     caption: 'A caption',
     token: 'id-token',
-    author: { uid: 'uid-1', username: 'sample_user' },
-    previewUrl: 'blob:preview-1',
+    clientRequestId: UUID,
     dispatch,
     deps,
     onProgress,
@@ -64,30 +61,17 @@ function setup(overrides: Partial<SubmitDeps> = {}) {
 }
 
 describe('submitEvidencePost', () => {
-  it('adds a pending post, signs, uploads, creates and confirms, in that order', async () => {
+  it('signs, uploads, creates with the clientRequestId and dispatches CONFIRMED, in that order', async () => {
     const { actions, deps, options } = setup()
 
     const result = await submitEvidencePost(options)
 
     expect(result).toEqual({ status: 'created', post: created })
-    expect(actions.map((action) => action.type)).toEqual(['OPTIMISTIC_ADD', 'CONFIRM'])
-    expect(actions[0]).toEqual({
-      type: 'OPTIMISTIC_ADD',
-      pending: {
-        _id: `pending-${UUID}`,
-        authorUid: 'uid-1',
-        username: 'sample_user',
-        caption: 'A caption',
-        mediaUrl: 'blob:preview-1',
-        createdAt: '2026-12-24T07:59:00.000Z',
-        pending: true,
-      },
-    })
-    expect(actions[1]).toEqual({ type: 'CONFIRM', pendingId: `pending-${UUID}`, post: created })
+    expect(actions).toEqual([{ type: 'CONFIRMED', post: created }])
     expect(deps.requestSignature).toHaveBeenCalledWith(expect.objectContaining({ file, token: 'id-token' }))
     expect(deps.upload).toHaveBeenCalledWith(expect.objectContaining({ file, signed }))
     expect(deps.createPost).toHaveBeenCalledWith(
-      expect.objectContaining({ caption: 'A caption', mediaUrl: MEDIA_URL, token: 'id-token' }),
+      expect.objectContaining({ caption: 'A caption', mediaUrl: MEDIA_URL, token: 'id-token', clientRequestId: UUID }),
     )
   })
 
@@ -110,20 +94,17 @@ describe('submitEvidencePost', () => {
     ['a signing failure', { requestSignature: () => Promise.reject(new Error('sign failed')) }],
     ['an upload failure', { upload: () => Promise.reject(new Error('Upload failed with status 500')) }],
     ['an API 401', { createPost: () => Promise.reject(new Error('Request to /api/v2/posts failed with status 401')) }],
-  ])('rolls back and rethrows on %s', async (_name, overrides: Partial<SubmitDeps>) => {
+  ])('dispatches nothing and rethrows on %s', async (_name, overrides: Partial<SubmitDeps>) => {
     const { actions, options } = setup(overrides)
     await expect(submitEvidencePost(options)).rejects.toThrow()
-    expect(actions).toEqual([
-      expect.objectContaining({ type: 'OPTIMISTIC_ADD' }),
-      { type: 'ROLLBACK', pendingId: `pending-${UUID}` },
-    ])
+    expect(actions).toEqual([])
   })
 
-  it('rolls back on abort and resolves instead of throwing to the UI', async () => {
+  it('resolves as aborted on abort instead of throwing to the UI', async () => {
     const { actions, deps, options } = setup({ upload: () => Promise.reject(abortError()) })
     const result = await submitEvidencePost(options)
     expect(result).toEqual({ status: 'aborted' })
-    expect(actions.map((action) => action.type)).toEqual(['OPTIMISTIC_ADD', 'ROLLBACK'])
+    expect(actions).toEqual([])
     expect(deps.createPost).not.toHaveBeenCalled()
   })
 
@@ -137,7 +118,7 @@ describe('submitEvidencePost', () => {
     })
     const result = await submitEvidencePost({ ...options, signal: controller.signal })
     expect(result).toEqual({ status: 'aborted' })
-    expect(actions.map((action) => action.type)).toEqual(['OPTIMISTIC_ADD', 'ROLLBACK'])
+    expect(actions).toEqual([])
   })
 })
 
@@ -152,6 +133,6 @@ describe('submitEvidencePost after the server answered', () => {
     })
     const result = await submitEvidencePost({ ...options, signal: controller.signal })
     expect(result).toEqual({ status: 'created', post: created })
-    expect(actions.map((action) => action.type)).toEqual(['OPTIMISTIC_ADD', 'CONFIRM'])
+    expect(actions.map((action) => action.type)).toEqual(['CONFIRMED'])
   })
 })

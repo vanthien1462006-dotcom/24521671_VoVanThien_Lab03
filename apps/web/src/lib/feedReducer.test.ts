@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import type { FeedState, PendingPost } from '../types/feedActions.ts'
+import type { FeedState } from '../types/feedActions.ts'
 import type { Post } from '../types/post.ts'
 import { feedReducer, INITIAL_FEED_STATE } from './feedReducer.ts'
 
-function post(id: string): Post {
+const REQUEST_ID = '0f8fad5b-d9cb-469f-a165-70867728950e'
+
+function post(id: string, clientRequestId?: string): Post {
   return {
     _id: id,
     authorUid: 'uid-1',
@@ -11,11 +13,8 @@ function post(id: string): Post {
     caption: `Caption ${id}`,
     mediaUrl: `https://res.cloudinary.com/sample-cloud/image/upload/${id}.png`,
     createdAt: '2026-12-24T08:00:00.000Z',
+    ...(clientRequestId === undefined ? {} : { clientRequestId }),
   }
-}
-
-function pending(id: string): PendingPost {
-  return { ...post(id), pending: true }
 }
 
 function ids(state: FeedState): string[] {
@@ -37,10 +36,10 @@ describe('feedReducer', () => {
       expect(ids(next)).toEqual(['b', 'a'])
     })
 
-    it('keeps realtime and pending posts that the load lacks in front, without duplicates (D36)', () => {
-      const state = frozen({ posts: [pending('pending-1'), post('c'), post('b')] })
+    it('keeps realtime and confirmed posts that the load lacks in front, without duplicates (D36)', () => {
+      const state = frozen({ posts: [post('mine'), post('c'), post('b')] })
       const next = feedReducer(state, { type: 'LOADED', posts: [post('b'), post('a')] })
-      expect(ids(next)).toEqual(['pending-1', 'c', 'b', 'a'])
+      expect(ids(next)).toEqual(['mine', 'c', 'b', 'a'])
     })
   })
 
@@ -56,78 +55,46 @@ describe('feedReducer', () => {
     })
   })
 
-  describe('OPTIMISTIC_ADD', () => {
-    it('prepends the pending post', () => {
+  describe('CONFIRMED', () => {
+    it('prepends the created post', () => {
       const state = frozen({ posts: [post('a')] })
-      const next = feedReducer(state, { type: 'OPTIMISTIC_ADD', pending: pending('pending-1') })
-      expect(ids(next)).toEqual(['pending-1', 'a'])
-      expect(next.posts[0]).toMatchObject({ pending: true })
-    })
-
-    it('returns the same state when the pending id is already shown', () => {
-      const state = frozen({ posts: [pending('pending-1')] })
-      expect(feedReducer(state, { type: 'OPTIMISTIC_ADD', pending: pending('pending-1') })).toBe(state)
-    })
-  })
-
-  describe('CONFIRM', () => {
-    it('replaces the pending post with the real one at the same place', () => {
-      const state = frozen({ posts: [post('z'), pending('pending-1'), post('a')] })
-      const next = feedReducer(state, { type: 'CONFIRM', pendingId: 'pending-1', post: post('b') })
-      expect(ids(next)).toEqual(['z', 'b', 'a'])
-      expect(next.posts[1]).not.toHaveProperty('pending')
+      expect(ids(feedReducer(state, { type: 'CONFIRMED', post: post('b', REQUEST_ID) }))).toEqual(['b', 'a'])
     })
 
     it('gives one copy when the realtime insert arrives before the HTTP answer', () => {
-      let state = feedReducer(INITIAL_FEED_STATE, { type: 'OPTIMISTIC_ADD', pending: pending('pending-1') })
-      state = feedReducer(state, { type: 'DELTA', post: post('b') })
-      state = feedReducer(state, { type: 'CONFIRM', pendingId: 'pending-1', post: post('b') })
+      let state = feedReducer(INITIAL_FEED_STATE, { type: 'DELTA', post: post('b', REQUEST_ID) })
+      state = feedReducer(state, { type: 'CONFIRMED', post: post('b', REQUEST_ID) })
       expect(ids(state)).toEqual(['b'])
     })
 
     it('gives one copy when the HTTP answer arrives before the realtime insert', () => {
-      let state = feedReducer(INITIAL_FEED_STATE, { type: 'OPTIMISTIC_ADD', pending: pending('pending-1') })
-      state = feedReducer(state, { type: 'CONFIRM', pendingId: 'pending-1', post: post('b') })
-      state = feedReducer(state, { type: 'DELTA', post: post('b') })
+      let state = feedReducer(INITIAL_FEED_STATE, { type: 'CONFIRMED', post: post('b', REQUEST_ID) })
+      state = feedReducer(state, { type: 'DELTA', post: post('b', REQUEST_ID) })
       expect(ids(state)).toEqual(['b'])
     })
 
-    it('inserts the post in front when the pending copy is already gone', () => {
-      const state = frozen({ posts: [post('a')] })
-      expect(ids(feedReducer(state, { type: 'CONFIRM', pendingId: 'pending-1', post: post('b') }))).toEqual(['b', 'a'])
-    })
-
-    it('returns the same state when nothing changes', () => {
+    it('returns the same state when the _id is already shown', () => {
       const state = frozen({ posts: [post('b')] })
-      expect(feedReducer(state, { type: 'CONFIRM', pendingId: 'pending-1', post: post('b') })).toBe(state)
-    })
-  })
-
-  describe('ROLLBACK', () => {
-    it('removes the pending post', () => {
-      const state = frozen({ posts: [pending('pending-1'), post('a')] })
-      expect(ids(feedReducer(state, { type: 'ROLLBACK', pendingId: 'pending-1' }))).toEqual(['a'])
+      expect(feedReducer(state, { type: 'CONFIRMED', post: post('b') })).toBe(state)
     })
 
-    it('returns the same state for an unknown pending id', () => {
+    it('returns the same state when a post with the same clientRequestId is already shown', () => {
+      const state = frozen({ posts: [post('b', REQUEST_ID)] })
+      expect(feedReducer(state, { type: 'CONFIRMED', post: post('other', REQUEST_ID) })).toBe(state)
+    })
+
+    it('inserts posts without a clientRequestId by _id only', () => {
       const state = frozen({ posts: [post('a')] })
-      expect(feedReducer(state, { type: 'ROLLBACK', pendingId: 'pending-1' })).toBe(state)
-    })
-
-    it('never removes a confirmed post that shares the id', () => {
-      const state = frozen({ posts: [post('pending-1')] })
-      expect(feedReducer(state, { type: 'ROLLBACK', pendingId: 'pending-1' })).toBe(state)
+      expect(ids(feedReducer(state, { type: 'CONFIRMED', post: post('b') }))).toEqual(['b', 'a'])
     })
   })
 
   it('never mutates its input', () => {
-    const state = frozen({ posts: [pending('pending-1'), post('a')] })
+    const state = frozen({ posts: [post('a', REQUEST_ID)] })
     const before = JSON.stringify(state)
     feedReducer(state, { type: 'LOADED', posts: [post('b')] })
     feedReducer(state, { type: 'DELTA', post: post('c') })
-    feedReducer(state, { type: 'OPTIMISTIC_ADD', pending: pending('pending-2') })
-    feedReducer(state, { type: 'CONFIRM', pendingId: 'pending-1', post: post('d') })
-    feedReducer(state, { type: 'ROLLBACK', pendingId: 'pending-1' })
+    feedReducer(state, { type: 'CONFIRMED', post: post('d') })
     expect(JSON.stringify(state)).toBe(before)
   })
 })

@@ -1,4 +1,5 @@
-import type { FeedAction, PendingPost } from '../types/feedActions.ts'
+import type { FeedAction } from '../types/feedActions.ts'
+import type { ClientRequestId } from '../types/offlineQueue.ts'
 import type { Post } from '../types/post.ts'
 import type { SignResponse } from './mediaApi.ts'
 
@@ -11,19 +12,21 @@ export interface SubmitDeps {
     signal?: AbortSignal
     onProgress: (fraction: number) => void
   }) => Promise<string>
-  createPost: (input: { caption: string; mediaUrl: string; token: string; signal?: AbortSignal }) => Promise<Post>
-  randomUUID?: () => string
-  now?: () => Date
+  createPost: (input: {
+    caption: string
+    mediaUrl: string
+    token: string
+    clientRequestId: ClientRequestId
+    signal?: AbortSignal
+  }) => Promise<Post>
 }
 
 export interface SubmitEvidencePostOptions {
   file: File
   caption: string
   token: string
-  /** Shown on the pending card until the server answers. */
-  author: { uid: string; username: string }
-  /** A local URL of the chosen file (for example from `URL.createObjectURL`), shown on the pending card. */
-  previewUrl: string
+  /** Made once per user intent and reused by every retry, so the API creates at most one post. */
+  clientRequestId: ClientRequestId
   dispatch: (action: FeedAction) => void
   deps: SubmitDeps
   signal?: AbortSignal
@@ -43,38 +46,23 @@ function throwIfAborted(signal: AbortSignal | undefined): void {
 }
 
 /**
- * Shows the post at once as pending, then signs, uploads straight to Cloudinary
- * and creates the post. Success confirms the pending card; any failure or abort
- * after the optimistic add removes it. A failure is rethrown so the form can show
- * an alert; an abort resolves with `aborted`, because leaving the page is not an error.
+ * Signs, uploads straight to Cloudinary and creates the post with its `clientRequestId`,
+ * then dispatches `CONFIRMED`. The pending card is not handled here: it lives in the
+ * `useOptimisticFeed` layer for as long as this promise runs. A failure is rethrown; an
+ * abort resolves with `aborted`, because leaving the page is not an error.
  */
 export async function submitEvidencePost(options: SubmitEvidencePostOptions): Promise<SubmitResult> {
-  const { file, caption, token, author, previewUrl, dispatch, deps, signal, onProgress } = options
-  const randomUUID = deps.randomUUID ?? (() => crypto.randomUUID())
-  const now = deps.now ?? (() => new Date())
-
-  const pending: PendingPost = {
-    _id: `pending-${randomUUID()}`,
-    authorUid: author.uid,
-    username: author.username,
-    caption,
-    mediaUrl: previewUrl,
-    createdAt: now().toISOString(),
-    pending: true,
-  }
-  dispatch({ type: 'OPTIMISTIC_ADD', pending })
-
+  const { file, caption, token, clientRequestId, dispatch, deps, signal, onProgress } = options
   try {
     const signed = await deps.requestSignature({ file, token, signal })
     throwIfAborted(signal)
     const mediaUrl = await deps.upload({ file, signed, signal, onProgress: (fraction) => onProgress?.(fraction) })
     throwIfAborted(signal)
-    const post = await deps.createPost({ caption, mediaUrl, token, signal })
+    const post = await deps.createPost({ caption, mediaUrl, token, clientRequestId, signal })
     // The server has the post now, so it is confirmed even if an abort came in meanwhile.
-    dispatch({ type: 'CONFIRM', pendingId: pending._id, post })
+    dispatch({ type: 'CONFIRMED', post })
     return { status: 'created', post }
   } catch (error) {
-    dispatch({ type: 'ROLLBACK', pendingId: pending._id })
     if (isAbort(error, signal)) {
       return { status: 'aborted' }
     }

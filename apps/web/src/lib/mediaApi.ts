@@ -77,10 +77,17 @@ export async function requestSignature(options: RequestSignatureOptions): Promis
 export interface CreatePostOptions extends CommonOptions {
   caption: string
   mediaUrl: string
+  /** One submit intent (Bonus 1); the API answers a repeat with the stored post. */
+  clientRequestId?: string
 }
 
 export async function createPost(options: CreatePostOptions): Promise<Post> {
-  const body = await postJson('/api/v2/posts', { caption: options.caption, mediaUrl: options.mediaUrl }, options)
+  const payload = {
+    caption: options.caption,
+    mediaUrl: options.mediaUrl,
+    ...(options.clientRequestId === undefined ? {} : { clientRequestId: options.clientRequestId }),
+  }
+  const body = await postJson('/api/v2/posts', payload, options)
   const parsed = PostSchema.safeParse(body)
   if (!parsed.success) {
     throw new Error('The post response is invalid')

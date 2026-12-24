@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import type { Dispatch } from 'react'
 import { feedReducer, INITIAL_FEED_STATE } from '../lib/feedReducer.ts'
-import type { FeedAction, FeedPost } from '../types/feedActions.ts'
+import type { FeedAction } from '../types/feedActions.ts'
 import { PostSchema } from '../types/post.ts'
 import type { Post } from '../types/post.ts'
 import { INSERTED_EVENT, POSTS_CHANNEL, usePusherDelta } from './usePusherDelta.ts'
@@ -16,9 +16,9 @@ export interface UseSocialFeedOptions {
 }
 
 export interface SocialFeed {
-  posts: ReadonlyArray<FeedPost>
+  posts: readonly Post[]
   status: FeedStatus
-  /** Sends one action to `feedReducer` (optimistic add, confirm, rollback). */
+  /** Sends one action to `feedReducer` (for example `CONFIRMED` after the user's own submit). */
   dispatch: Dispatch<FeedAction>
   /** Adds a post the user just created. A post that is already present (by `_id`) is not added twice. */
   addPost: (post: Post) => void
@@ -31,7 +31,8 @@ function isAbortError(error: unknown): boolean {
 /**
  * Loads the feed once, then applies realtime inserts. All changes go through
  * `feedReducer`, so a post that arrives while the first load is still running
- * (realtime or pending) is kept in front of the loaded list.
+ * (realtime or just created) is kept in front of the loaded list. Pending posts are
+ * not here; see `useOptimisticFeed`.
  */
 export function useSocialFeed({ load, pusherConfig, createPusher }: UseSocialFeedOptions): SocialFeed {
   const [state, dispatch] = useReducer(feedReducer, INITIAL_FEED_STATE)

@@ -88,6 +88,14 @@ describe('createPost', () => {
     expect(JSON.parse(init?.body ?? '')).toEqual({ caption: 'A caption', mediaUrl: postResponse.mediaUrl })
   })
 
+  it('sends the clientRequestId when one is given', async () => {
+    const fetchImpl = vi.fn<FetchLike>(() => Promise.resolve(fakeResponse(postResponse, { status: 201 })))
+    const clientRequestId = '0f8fad5b-d9cb-469f-a165-70867728950e'
+    await createPost({ caption: 'A caption', mediaUrl: postResponse.mediaUrl, token: 't', clientRequestId, fetchImpl })
+    const [, init] = fetchImpl.mock.calls[0] ?? []
+    expect(JSON.parse(init?.body ?? '')).toEqual({ caption: 'A caption', mediaUrl: postResponse.mediaUrl, clientRequestId })
+  })
+
   it('throws on a non-ok response and on an invalid post', async () => {
     const failing = vi.fn<FetchLike>(() => Promise.resolve(fakeResponse({}, { ok: false, status: 400 })))
     await expect(
