@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import Pusher from 'pusher-js'
 import { SAMPLE_DATA_LABEL, SAMPLE_POSTS, SAMPLE_STORIES, SAMPLE_VERIFIED_POST_IDS } from '../data/sampleFeed.ts'
+import { useOfflineQueue } from '../hooks/useOfflineQueue.ts'
 import { useOptimisticFeed } from '../hooks/useOptimisticFeed.ts'
 import type { PendingOutcome } from '../hooks/useOptimisticFeed.ts'
-import type { ClientRequestId } from '../types/offlineQueue.ts'
+import type { ClientRequestId, PendingEntry, QueueRecord, QueueStore } from '../types/offlineQueue.ts'
 import { useSocialFeed } from '../hooks/useSocialFeed.ts'
 import type { PusherConfig, PusherFactory } from '../hooks/usePusherDelta.ts'
 import { fetchPosts } from '../lib/api.ts'
@@ -11,6 +12,9 @@ import { uploadToCloudinary } from '../lib/cloudinaryUpload.ts'
 import { getFirebaseAuth, getIdToken } from '../lib/firebase.ts'
 import { createPost, requestSignature } from '../lib/mediaApi.ts'
 import type { ImageMimeType } from '../lib/mediaApi.ts'
+import { idbQueueStore } from '../lib/idbQueueStore.ts'
+import { classifyFlushError, memoryQueueStore } from '../lib/offlineQueue.ts'
+import type { FlushReport } from '../lib/offlineQueue.ts'
 import { createSubmitGuard } from '../lib/submitGuard.ts'
 import { SubmitStepError, submitEvidencePost } from '../lib/submitEvidencePost.ts'
 import type { SubmitDeps } from '../lib/submitEvidencePost.ts'
@@ -52,6 +56,20 @@ interface PendingRecord {
   createdAt: string
 }
 
+function createQueueStore(): QueueStore {
+  // Some private windows have no IndexedDB; the queue then lasts only as long as the page.
+  return typeof indexedDB === 'undefined' ? memoryQueueStore() : idbQueueStore()
+}
+
+function asFile(blob: Blob): File {
+  return blob instanceof File ? blob : new File([blob], 'queued-image', { type: blob.type })
+}
+
+/** A network failure (not a timeout, not an HTTP answer): the intent is queued instead of failed. */
+function isOfflineFailure(error: unknown): boolean {
+  return error instanceof SubmitStepError && error.reason === 'failed' && classifyFlushError(error) === 'network'
+}
+
 function createSubmitDeps(apiBaseUrl: string): SubmitDeps {
   return {
     /** Step 1: ask the API for a short-lived signature. */
@@ -65,7 +83,8 @@ function createSubmitDeps(apiBaseUrl: string): SubmitDeps {
     /** Step 2: send the file straight to Cloudinary, with real upload progress. */
     upload: ({ file, signed, signal, onProgress }) => uploadToCloudinary({ file, signed, signal, onProgress }),
     /** Step 3: store the CDN URL with the caption. */
-    createPost: ({ caption, mediaUrl, token, signal }) => createPost({ caption, mediaUrl, token, signal, baseUrl: apiBaseUrl }),
+    createPost: ({ caption, mediaUrl, token, clientRequestId, signal }) =>
+      createPost({ caption, mediaUrl, token, clientRequestId, signal, baseUrl: apiBaseUrl }),
   }
 }
 
@@ -80,6 +99,83 @@ export function FeedPage({ signedIn, apiBaseUrl, pusherConfig }: FeedPageProps) 
   const [progress, setProgress] = useState<number | undefined>(undefined)
   const controllersRef = useRef(new Set<AbortController>())
   const guardRef = useRef(createSubmitGuard())
+  const [queueStore] = useState(createQueueStore)
+
+  const queue = useOfflineQueue({
+    store: queueStore,
+    getToken: requireToken,
+    send: async (item, token) => {
+      const result = await submitEvidencePost({
+        file: asFile(item.file),
+        caption: item.caption,
+        token,
+        clientRequestId: item.clientRequestId,
+        dispatch,
+        deps: createSubmitDeps(apiBaseUrl),
+      })
+      if (result.status !== 'created') {
+        throw new Error('The queued post was not sent')
+      }
+    },
+    onRestore: (items) => restoreQueued(items),
+    onFlushed: (report) => applyFlush(report),
+  })
+
+  function restoreQueued(items: readonly QueueRecord[]) {
+    const restored = items.map((item) => {
+      const file = asFile(item.file)
+      const record: PendingRecord = {
+        caption: item.caption,
+        file,
+        previewUrl: URL.createObjectURL(file),
+        username: getFirebaseAuth().currentUser?.displayName ?? 'You',
+        createdAt: new Date(item.createdAt).toISOString(),
+      }
+      return [item.clientRequestId, record, item.failed === true] as const
+    })
+    setRecords((current) => {
+      const next = new Map(current)
+      for (const [id, record] of restored) {
+        if (!next.has(id)) next.set(id, record)
+      }
+      return next
+    })
+    optimistic.restore(
+      restored.map(([clientRequestId, record, failed]): PendingEntry => ({
+        clientRequestId,
+        caption: record.caption,
+        previewUrl: record.previewUrl,
+        status: failed ? 'failed' : 'queued',
+      })),
+    )
+  }
+
+  function applyFlush(report: FlushReport) {
+    for (const id of report.sent) {
+      optimistic.discard(id)
+      forget(id)
+    }
+    const rejected: PendingEntry[] = []
+    for (const id of report.rejected) {
+      const record = records.get(id)
+      if (record !== undefined) {
+        rejected.push({ clientRequestId: id, caption: record.caption, previewUrl: record.previewUrl, status: 'failed' })
+      }
+    }
+    if (rejected.length > 0) {
+      optimistic.restore(rejected)
+    }
+  }
+
+  function queueEntry(clientRequestId: ClientRequestId, record: PendingRecord): Promise<void> {
+    return queue.enqueue({
+      clientRequestId,
+      caption: record.caption,
+      file: record.file,
+      createdAt: Date.parse(record.createdAt),
+      attempts: 0,
+    })
+  }
 
   useEffect(() => {
     const controllers = controllersRef.current
@@ -111,6 +207,12 @@ export function FeedPage({ signedIn, apiBaseUrl, pusherConfig }: FeedPageProps) 
         await optimistic.run({ clientRequestId, caption: record.caption, previewUrl: record.previewUrl }, async () => {
           let outcome: PendingOutcome
           try {
+            if (!queue.isOnline()) {
+              // Offline: no request is tried; the queue sends it on the next `online` event.
+              await queueEntry(clientRequestId, record)
+              last.kind = 'queued'
+              return { kind: 'queued' } satisfies PendingOutcome
+            }
             const token = await requireToken()
             const result = await submitEvidencePost({
               file: record.file,
@@ -124,8 +226,14 @@ export function FeedPage({ signedIn, apiBaseUrl, pusherConfig }: FeedPageProps) 
             })
             outcome = { kind: result.status === 'created' ? 'confirmed' : 'discarded' }
           } catch (error) {
-            // D39: the card stays as failed and names the step; Retry reuses the id.
-            outcome = error instanceof SubmitStepError ? { kind: 'failed', step: error.step } : { kind: 'failed' }
+            if (isOfflineFailure(error)) {
+              // The connection dropped mid-way: keep the intent and send it when back online.
+              await queueEntry(clientRequestId, record)
+              outcome = { kind: 'queued' }
+            } else {
+              // D39: the card stays as failed and names the step; Retry reuses the id.
+              outcome = error instanceof SubmitStepError ? { kind: 'failed', step: error.step } : { kind: 'failed' }
+            }
           }
           last.kind = outcome.kind
           return outcome
@@ -161,13 +269,15 @@ export function FeedPage({ signedIn, apiBaseUrl, pusherConfig }: FeedPageProps) 
   function retry(clientRequestId: ClientRequestId) {
     const record = records.get(clientRequestId)
     if (record !== undefined) {
-      void attempt(clientRequestId, record)
+      // A refused queued item leaves the queue; this attempt queues it again if it must.
+      void queue.remove(clientRequestId).finally(() => attempt(clientRequestId, record))
     }
   }
 
   function discard(clientRequestId: ClientRequestId) {
     optimistic.discard(clientRequestId)
     forget(clientRequestId)
+    void queue.remove(clientRequestId)
   }
 
   const pendingViews: PendingCardView[] = optimistic.pending.map((entry) => {
