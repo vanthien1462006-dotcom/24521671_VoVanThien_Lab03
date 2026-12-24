@@ -5,9 +5,9 @@ import { acceptedContent, CLIENT_CAPABILITIES_META_KEY, inputRequired, inputResp
 import * as z from 'zod/v4'
 import { findUnignoredEnvFiles, PathOutsideRootError, resolveInsideRoot } from '@uits3t/mcp-audit-server'
 import { SERVER_INFO } from './index.ts'
-import { checkAuditUrl } from './lib/auditUrlPolicy.ts'
+import { auditRoute, launchChromium, RouteAuditError } from './lib/auditRoute.ts'
+import type { LaunchBrowser } from './lib/auditRoute.ts'
 import { buildUnifiedDiff, DiffMatchError } from './lib/buildUnifiedDiff.ts'
-import { findRouteViolations, parseAriaSnapshot } from './lib/parseAriaSnapshot.ts'
 import { scanEnvSecrets } from './lib/scanEnvSecrets.ts'
 import type { SecretFinding } from './lib/scanEnvSecrets.ts'
 import {
@@ -18,27 +18,14 @@ import {
   ScanEnvSecretsInput,
   ScanEnvSecretsOutput,
 } from './schemas.ts'
-import type { AuditWcagRouteResult, RouteViolationItem, ScanEnvSecretsResult } from './schemas.ts'
+import type { AuditWcagRouteResult, ScanEnvSecretsResult } from './schemas.ts'
+
+export type { AuditBrowser, AuditPage, LaunchBrowser } from './lib/auditRoute.ts'
 
 const SKIPPED_DIRECTORIES = new Set(['node_modules', '.git', 'dist', 'coverage'])
 const MAX_FILES = 5000
 const MAX_FILE_BYTES = 1024 * 1024
 const ENV_FILE = /^\.env(?:\..+)?$/
-
-/** The part of a Playwright page the audit uses. Tests inject a fake. */
-export interface AuditPage {
-  goto(url: string, options: { timeout: number; waitUntil: 'load' }): Promise<unknown>
-  url(): string
-  locator(selector: string): { ariaSnapshot(options: { timeout: number }): Promise<string> }
-}
-
-/** The part of a Playwright browser the audit uses. */
-export interface AuditBrowser {
-  newPage(): Promise<AuditPage>
-  close(): Promise<void>
-}
-
-export type LaunchBrowser = () => Promise<AuditBrowser>
 
 export interface DevAgentServerOptions {
   /** Every path a tool receives is resolved inside this directory. */
@@ -49,12 +36,6 @@ export interface DevAgentServerOptions {
   launchBrowser?: LaunchBrowser
   /** Writes an approved patch. Defaults to `fs.writeFile`; tests inject one that counts writes. */
   writeFileImpl?: (path: string, text: string) => Promise<void>
-}
-
-/** Loaded only when a route is audited, so the other tools and the tests never start Playwright. */
-const launchChromium: LaunchBrowser = async () => {
-  const { chromium } = await import('playwright')
-  return chromium.launch({ headless: true })
 }
 
 /** A failure the model can understand and act on. It becomes an `isError` result, never a crash. */
@@ -173,51 +154,6 @@ function summariseSecrets(result: ScanEnvSecretsResult): string {
   ].join('\n')
 }
 
-function isTimeout(error: unknown): boolean {
-  return error instanceof Error && error.name === 'TimeoutError'
-}
-
-async function auditRoute(
-  input: { url: string; timeoutMs: number },
-  allowedOrigins: string | undefined,
-  launchBrowser: LaunchBrowser,
-): Promise<AuditWcagRouteResult> {
-  const allowed = checkAuditUrl(input.url, allowedOrigins)
-  if (!allowed.ok) {
-    throw new ToolFailure(allowed.reason)
-  }
-  let browser: AuditBrowser
-  try {
-    browser = await launchBrowser()
-  } catch {
-    throw new ToolFailure('The browser could not be started. Run `npx playwright install chromium`.')
-  }
-  try {
-    const page = await browser.newPage()
-    try {
-      await page.goto(allowed.url, { timeout: input.timeoutMs, waitUntil: 'load' })
-    } catch (error) {
-      if (isTimeout(error)) {
-        throw new ToolFailure(`The page did not load within ${input.timeoutMs} ms`)
-      }
-      throw new ToolFailure('The page could not be opened')
-    }
-    if (!checkAuditUrl(page.url(), allowedOrigins).ok) {
-      throw new ToolFailure('The page redirected to a URL that is not allowed')
-    }
-    let snapshot: string
-    try {
-      snapshot = await page.locator('body').ariaSnapshot({ timeout: input.timeoutMs })
-    } catch {
-      throw new ToolFailure('The accessibility tree could not be read')
-    }
-    const violations: RouteViolationItem[] = findRouteViolations(parseAriaSnapshot(snapshot))
-    return { url: allowed.url, violationCount: violations.length, violations }
-  } finally {
-    await browser.close()
-  }
-}
-
 function summariseRoute(result: AuditWcagRouteResult): string {
   if (result.violationCount === 0) {
     return `No accessibility violations found on ${result.url}.`
@@ -283,7 +219,7 @@ function hashOf(text: string): string {
 
 /** Turns a failure the model can act on into an `isError` result; anything else is a bug and propagates. */
 function failureResult(error: unknown) {
-  if (error instanceof ToolFailure) {
+  if (error instanceof ToolFailure || error instanceof RouteAuditError) {
     return { isError: true, content: [{ type: 'text' as const, text: error.message }] }
   }
   throw error
