@@ -22,7 +22,7 @@ describe('Post model', () => {
     }
   })
 
-  it('has the four document fields, the optional clientRequestId and the automatic ones', () => {
+  it('has the four document fields, clientRequestId, moderatorVerified and the automatic ones', () => {
     const paths = Object.keys(postSchema.paths).sort()
     expect(paths).toEqual([
       '__v',
@@ -32,6 +32,7 @@ describe('Post model', () => {
       'clientRequestId',
       'createdAt',
       'mediaUrl',
+      'moderatorVerified',
       'updatedAt',
       'username',
     ])
@@ -65,5 +66,12 @@ describe('Post model', () => {
   it('indexes createdAt descending', () => {
     const indexes = postSchema.indexes()
     expect(indexes.some(([fields]) => JSON.stringify(fields) === JSON.stringify({ createdAt: -1 }))).toBe(true)
+  })
+
+  it('defaults moderatorVerified to false and stores true', () => {
+    expect(new PostModel(valid).get('moderatorVerified')).toBe(false)
+    const doc = new PostModel({ ...valid, moderatorVerified: true })
+    expect(doc.validateSync()).toBeUndefined()
+    expect(doc.get('moderatorVerified')).toBe(true)
   })
 })

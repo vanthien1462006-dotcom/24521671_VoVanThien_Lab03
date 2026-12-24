@@ -15,6 +15,8 @@ export interface NewPost {
 }
 
 export interface PostRecord extends NewPost {
+  /** Absent on records made before Bonus 2; read as false. */
+  moderatorVerified?: boolean
   _id: { toString(): string }
   createdAt: Date
   updatedAt: Date
@@ -35,6 +37,7 @@ interface StoredPost {
   caption: string
   mediaUrl: string
   clientRequestId?: string | null
+  moderatorVerified?: boolean | null
   createdAt: Date
   updatedAt: Date
 }
@@ -47,6 +50,7 @@ function toRecord(doc: StoredPost): PostRecord {
     caption: doc.caption,
     mediaUrl: doc.mediaUrl,
     ...(typeof doc.clientRequestId === 'string' ? { clientRequestId: doc.clientRequestId } : {}),
+    moderatorVerified: doc.moderatorVerified === true,
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
   }
@@ -84,6 +88,7 @@ function serialize(post: PostRecord) {
     mediaUrl: post.mediaUrl,
     createdAt: post.createdAt.toISOString(),
     updatedAt: post.updatedAt.toISOString(),
+    moderatorVerified: post.moderatorVerified === true,
     ...(post.clientRequestId === undefined ? {} : { clientRequestId: post.clientRequestId }),
   }
 }

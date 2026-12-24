@@ -146,7 +146,7 @@ describe('POST /api/v2/posts', () => {
     })
     expect(typeof body.createdAt).toBe('string')
     expect(Object.keys(body).sort()).toEqual(
-      ['_id', 'authorUid', 'caption', 'createdAt', 'mediaUrl', 'updatedAt', 'username'],
+      ['_id', 'authorUid', 'caption', 'createdAt', 'mediaUrl', 'moderatorVerified', 'updatedAt', 'username'],
     )
   })
 
@@ -239,6 +239,7 @@ describe('GET /api/v2/posts', () => {
     const body = (await response.json()) as Array<{ _id: string; createdAt: string }>
     expect(body.map((item) => item._id)).toEqual(['id-3', 'id-2', 'id-1'])
     expect(body[0]?.createdAt).toBe('2026-12-01T00:03:00.000Z')
+    expect(body.map((item) => (item as { moderatorVerified?: boolean }).moderatorVerified)).toEqual([false, false, false])
   })
 
   it('never returns more than 20 posts even if the repository does', async () => {
