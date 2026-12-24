@@ -139,3 +139,24 @@ export async function registerWithEmail(input: RegistrationInput): Promise<void>
 **Verification:** the author's live run above. `apps/web/src/lib/firebase.test.ts`, with a fake that caches the token, failed before the change (`expected { uid: 'uid-1' } to deeply equal { uid: 'uid-1', name: 'new_viewer' }`).
 
 **Engineering Fix (Commit 7004691):** `registerWithEmail` calls `getIdToken(true)` after `updateProfile`. Covered by `apps/web/src/lib/firebase.test.ts` ("leaves an ID token that carries the username, which the API needs to accept a post").
+
+## Failure #08: the Homework 1 plan let the first load erase realtime and pending posts
+
+Date: written 2026-12-11, found and fixed 2026-12-24. Work items: L6-T01 (plan), L6H1-T14 (fixed in the plan), L6H1-T02 (code).
+
+**Prompt:** "Giờ bắt đầu làm theo kế hoạch từ HW đến bonus như trong Decomposition dc chưa" (Start following the plan in the decomposition, from the homeworks to the bonus.)
+
+**AI Code:** `TASK_DECOMPOSITION.md` section 10.2 (commit 2e12788):
+
+```text
+- `feedReducer(state, action)` is pure and immutable. `LOADED` replaces the list. ...
+```
+
+**Bug:** with that rule, a post that Pusher delivers, or a pending post added by the form, while the first `GET /api/v2/posts` is still running would disappear when the load finished. The existing test `apps/web/src/hooks/useSocialFeed.test.tsx` ("keeps a realtime post that arrives before the load finishes"), which row L6H1-T03 must keep passing, contradicts it.
+
+**Root cause:** the model wrote the reducer rules for the new optimistic actions without checking them against the behaviour the feed hook already had and tested. The plan was not read against the code until the row was started.
+
+**Verification:** found while starting L6H1-T02, by reading the plan against the existing hook test. No code was written to the wrong rule. The user chose to merge instead (decision D36).
+
+**Engineering Fix (Commits 146e8a2 and 5b9c21e):** the plan now says `LOADED` merges: posts already shown that the loaded list lacks stay in front, with no duplicate `_id`. Covered by `apps/web/src/lib/feedReducer.test.ts` and by the unchanged hook test above.
+
