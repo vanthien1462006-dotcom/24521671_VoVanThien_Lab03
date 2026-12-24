@@ -28,6 +28,7 @@ const PostDocumentSchema = z.object({
   mediaUrl: z.string(),
   createdAt: z.date(),
   updatedAt: z.date().optional(),
+  clientRequestId: z.string().optional(),
 })
 
 function toPostPayload(fullDocument: unknown): Record<string, unknown> | undefined {
@@ -44,6 +45,7 @@ function toPostPayload(fullDocument: unknown): Record<string, unknown> | undefin
     mediaUrl: doc.mediaUrl,
     createdAt: doc.createdAt.toISOString(),
     updatedAt: (doc.updatedAt ?? doc.createdAt).toISOString(),
+    ...(doc.clientRequestId === undefined ? {} : { clientRequestId: doc.clientRequestId }),
   }
 }
 

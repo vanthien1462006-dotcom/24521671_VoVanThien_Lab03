@@ -26,6 +26,7 @@ async function start() {
   const repository: PostsRepository = {
     create: vi.fn(() => Promise.reject(new Error('create must not run'))),
     listNewest: vi.fn(() => Promise.resolve([])),
+    findByClientRequestId: vi.fn(() => Promise.resolve(null)),
   }
   const uploadAvatar = vi.fn(() => Promise.reject(new Error('upload must not run')))
   const app = createApp({

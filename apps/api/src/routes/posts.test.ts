@@ -34,13 +34,21 @@ function record(index: number): PostRecord {
 }
 
 function createFakeRepository(initial: PostRecord[] = []) {
-  const create = vi.fn<PostsRepository['create']>((input: NewPost) =>
-    Promise.resolve({ ...record(99), ...input }),
-  )
+  const stored: PostRecord[] = []
+  const create = vi.fn<PostsRepository['create']>((input: NewPost) => {
+    const created = { ...record(99 + stored.length), ...input }
+    stored.push(created)
+    return Promise.resolve(created)
+  })
   const listNewest = vi.fn<PostsRepository['listNewest']>(() => Promise.resolve(initial))
-  const repository: PostsRepository = { create, listNewest }
-  return { repository, create, listNewest }
+  const findByClientRequestId = vi.fn<PostsRepository['findByClientRequestId']>((id: string) =>
+    Promise.resolve(stored.find((item) => item.clientRequestId === id) ?? null),
+  )
+  const repository: PostsRepository = { create, listNewest, findByClientRequestId }
+  return { repository, create, listNewest, findByClientRequestId, stored }
 }
+
+const REQUEST_ID = '0f8fad5b-d9cb-469f-a165-70867728950e'
 
 const closers: Array<() => Promise<void>> = []
 
@@ -157,6 +165,67 @@ describe('POST /api/v2/posts', () => {
     const response = await post(url, { caption: 'hi', mediaUrl: MEDIA_URL })
     expect(response.status).toBe(500)
     expect(await response.text()).not.toContain('hunter2')
+  })
+})
+
+describe('POST /api/v2/posts with clientRequestId', () => {
+  it('answers 201 first, then 200 with the same document, and inserts once', async () => {
+    const { repository, create } = createFakeRepository()
+    const url = await start(repository)
+    const body = { caption: 'hi', mediaUrl: MEDIA_URL, clientRequestId: REQUEST_ID }
+    const first = await post(url, body)
+    expect(first.status).toBe(201)
+    const firstBody = (await first.json()) as Record<string, unknown>
+    expect(firstBody.clientRequestId).toBe(REQUEST_ID)
+    expect(create).toHaveBeenCalledWith({
+      authorUid: 'uid-token',
+      username: 'token_user',
+      caption: 'hi',
+      mediaUrl: MEDIA_URL,
+      clientRequestId: REQUEST_ID,
+    })
+    const second = await post(url, body)
+    expect(second.status).toBe(200)
+    expect(await second.json()).toEqual(firstBody)
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  it('answers 200 with the stored document when the insert loses a duplicate-key race', async () => {
+    const { repository, create, findByClientRequestId } = createFakeRepository()
+    const winner = { ...record(7), authorUid: 'uid-token', username: 'token_user', clientRequestId: REQUEST_ID }
+    findByClientRequestId.mockResolvedValueOnce(null).mockResolvedValueOnce(winner)
+    create.mockRejectedValueOnce(Object.assign(new Error('E11000 duplicate key'), { code: 11000 }))
+    const url = await start(repository)
+    const response = await post(url, { caption: 'hi', mediaUrl: MEDIA_URL, clientRequestId: REQUEST_ID })
+    expect(response.status).toBe(200)
+    expect(((await response.json()) as { _id: string })._id).toBe('id-7')
+  })
+
+  it('answers 409 when another user already used the clientRequestId', async () => {
+    const { repository, create, stored } = createFakeRepository()
+    stored.push({ ...record(5), authorUid: 'uid-other', clientRequestId: REQUEST_ID })
+    const url = await start(repository)
+    const response = await post(url, { caption: 'hi', mediaUrl: MEDIA_URL, clientRequestId: REQUEST_ID })
+    expect(response.status).toBe(409)
+    expect(await response.text()).not.toContain('uid-other')
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('answers 400 for a clientRequestId that is not a UUID', async () => {
+    const { repository, create } = createFakeRepository()
+    const url = await start(repository)
+    const response = await post(url, { caption: 'hi', mediaUrl: MEDIA_URL, clientRequestId: 'twice' })
+    expect(response.status).toBe(400)
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('creates a new post each time when no clientRequestId is sent', async () => {
+    const { repository, create, findByClientRequestId } = createFakeRepository()
+    const url = await start(repository)
+    expect((await post(url, { caption: 'hi', mediaUrl: MEDIA_URL })).status).toBe(201)
+    expect((await post(url, { caption: 'hi', mediaUrl: MEDIA_URL })).status).toBe(201)
+    expect(create).toHaveBeenCalledTimes(2)
+    expect(findByClientRequestId).not.toHaveBeenCalled()
   })
 })
 

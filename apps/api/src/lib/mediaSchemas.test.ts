@@ -111,4 +111,14 @@ describe('createPostSchema', () => {
     expect(schema.safeParse({ ...valid, authorUid: 'someone-else' }).success).toBe(false)
     expect(schema.safeParse({ ...valid, username: 'spoof' }).success).toBe(false)
   })
+
+  it('accepts an optional UUID clientRequestId and rejects a non-UUID', () => {
+    const id = '0f8fad5b-d9cb-469f-a165-70867728950e'
+    const result = schema.safeParse({ ...valid, clientRequestId: id })
+    expect(result.success && result.data.clientRequestId).toBe(id)
+    expect(schema.safeParse(valid).success).toBe(true)
+    for (const bad of ['', 'not-a-uuid', 7]) {
+      expect(schema.safeParse({ ...valid, clientRequestId: bad }).success, String(bad)).toBe(false)
+    }
+  })
 })

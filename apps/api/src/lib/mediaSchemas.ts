@@ -1,4 +1,5 @@
 import * as z from 'zod/v4'
+import { ClientRequestIdSchema } from './idempotency.ts'
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 export const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
@@ -54,6 +55,7 @@ export function createPostSchema(cloudName: string) {
       mediaUrl: z.string().refine((value) => isCloudinaryUrlOf(cloudName, value), {
         message: 'mediaUrl must be an https Cloudinary URL of this cloud',
       }),
+      clientRequestId: ClientRequestIdSchema.optional(),
     })
     .strict()
 }

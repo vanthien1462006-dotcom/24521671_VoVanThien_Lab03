@@ -75,6 +75,16 @@ describe('startPostsChangeStream', () => {
     })
   })
 
+  it('carries the clientRequestId when the document has one', () => {
+    const { stream, trigger } = setup()
+    stream.emit('change', insertEvent({ clientRequestId: '0f8fad5b-d9cb-469f-a165-70867728950e' }))
+    expect(trigger).toHaveBeenCalledWith(
+      'posts',
+      'inserted',
+      expect.objectContaining({ clientRequestId: '0f8fad5b-d9cb-469f-a165-70867728950e' }),
+    )
+  })
+
   it('never publishes internal fields such as __v', () => {
     const { stream, trigger } = setup()
     stream.emit('change', insertEvent())
