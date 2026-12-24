@@ -1,7 +1,8 @@
 import { useId } from 'react'
-import type { PendingEntry } from '../types/offlineQueue.ts'
+import type { ClientRequestId, PendingEntry } from '../types/offlineQueue.ts'
 import type { Post } from '../types/post.ts'
 import { EvidencePostCard } from './EvidencePostCard.tsx'
+import { PendingPostCard } from './PendingPostCard.tsx'
 import styles from './PostStream.module.css'
 
 /** A pending entry with what its card shows about the author. */
@@ -18,22 +19,22 @@ export interface PostStreamProps {
   pending?: readonly PendingCardView[]
   /** Ids of the posts that carry the moderator badge. */
   verifiedIds?: ReadonlySet<string>
-  /** Upload progress (0 to 1) shown on pending cards. Only one post uploads at a time. */
+  /** Upload progress (0 to 1) shown on sending cards. */
   pendingProgress?: number
+  onRetry?: (clientRequestId: ClientRequestId) => void
+  onDiscard?: (clientRequestId: ClientRequestId) => void
 }
 
-function asPost({ entry, username, createdAt }: PendingCardView): Post {
-  return {
-    _id: `pending-${entry.clientRequestId}`,
-    authorUid: '',
-    username,
-    caption: entry.caption,
-    mediaUrl: entry.previewUrl,
-    createdAt,
-  }
-}
+function ignore(): void {}
 
-export function PostStream({ posts, pending = [], verifiedIds, pendingProgress }: PostStreamProps) {
+export function PostStream({
+  posts,
+  pending = [],
+  verifiedIds,
+  pendingProgress,
+  onRetry = ignore,
+  onDiscard = ignore,
+}: PostStreamProps) {
   const headingId = useId()
 
   return (
@@ -47,10 +48,13 @@ export function PostStream({ posts, pending = [], verifiedIds, pendingProgress }
         <ul className={styles.list}>
           {pending.map((view) => (
             <li key={`pending-${view.entry.clientRequestId}`}>
-              <EvidencePostCard
-                post={asPost(view)}
-                pending
-                {...(pendingProgress === undefined ? {} : { progress: pendingProgress })}
+              <PendingPostCard
+                entry={view.entry}
+                username={view.username}
+                createdAt={view.createdAt}
+                onRetry={onRetry}
+                onDiscard={onDiscard}
+                {...(pendingProgress === undefined || view.entry.status !== 'sending' ? {} : { progress: pendingProgress })}
               />
             </li>
           ))}

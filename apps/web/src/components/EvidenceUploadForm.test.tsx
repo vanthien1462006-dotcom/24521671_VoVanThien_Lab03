@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EvidenceUploadForm } from './EvidenceUploadForm.tsx'
-import type { EvidenceDraft } from './EvidenceUploadForm.tsx'
+import type { EvidenceDraft, SubmitAnswer } from './EvidenceUploadForm.tsx'
 
 const png = new File([new Uint8Array(100)], 'photo.png', { type: 'image/png' })
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -10,8 +10,8 @@ afterEach(() => {
   cleanup()
 })
 
-function renderForm(overrides: { signedIn?: boolean; onSubmit?: (draft: EvidenceDraft) => Promise<void> } = {}) {
-  const onSubmit = vi.fn(overrides.onSubmit ?? (() => Promise.resolve()))
+function renderForm(overrides: { signedIn?: boolean; onSubmit?: (draft: EvidenceDraft) => Promise<SubmitAnswer> } = {}) {
+  const onSubmit = vi.fn(overrides.onSubmit ?? (() => Promise.resolve<SubmitAnswer>('created')))
   render(<EvidenceUploadForm signedIn={overrides.signedIn ?? true} onSubmit={onSubmit} />)
   return { onSubmit }
 }
@@ -90,8 +90,8 @@ describe('EvidenceUploadForm', () => {
     let finish: () => void = () => undefined
     const { onSubmit } = renderForm({
       onSubmit: () =>
-        new Promise<void>((resolve) => {
-          finish = resolve
+        new Promise<SubmitAnswer>((resolve) => {
+          finish = () => resolve('created')
         }),
     })
     fillCaption('A caption')
@@ -113,7 +113,7 @@ describe('EvidenceUploadForm', () => {
   })
 
   it('sends one submit for a fast double click, even before React re-renders', async () => {
-    const { onSubmit } = renderForm({ onSubmit: () => new Promise<void>(() => undefined) })
+    const { onSubmit } = renderForm({ onSubmit: () => new Promise<SubmitAnswer>(() => undefined) })
     fillCaption('A caption')
     chooseImage()
     const form = submitButton().closest('form') as HTMLFormElement
@@ -127,7 +127,7 @@ describe('EvidenceUploadForm', () => {
     const { onSubmit } = renderForm({
       onSubmit: () => {
         attempt += 1
-        return attempt === 1 ? Promise.reject(new Error('timeout')) : Promise.resolve()
+        return attempt === 1 ? Promise.reject(new Error('timeout')) : Promise.resolve<SubmitAnswer>('created')
       },
     })
     fillCaption('A caption')
@@ -153,5 +153,20 @@ describe('EvidenceUploadForm', () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2))
     const ids = onSubmit.mock.calls.map(([draft]) => draft.clientRequestId)
     expect(ids[0]).not.toBe(ids[1])
+  })
+
+  it('keeps the draft without an alert when the pending card took over, and reuses the id', async () => {
+    const answers: SubmitAnswer[] = ['kept', 'created']
+    const { onSubmit } = renderForm({ onSubmit: () => Promise.resolve(answers.shift() ?? 'created') })
+    fillCaption('A caption')
+    chooseImage()
+    fireEvent.click(submitButton())
+    await waitFor(() => expect(screen.getByText('Not posted yet. See the card in the feed.')).toBeTruthy())
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect((screen.getByLabelText('Caption') as HTMLTextAreaElement).value).toBe('A caption')
+    fireEvent.click(submitButton())
+    await waitFor(() => expect(screen.getByText('Post created.')).toBeTruthy())
+    const ids = onSubmit.mock.calls.map(([draft]) => draft.clientRequestId)
+    expect(ids[0]).toBe(ids[1])
   })
 })

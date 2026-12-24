@@ -12,15 +12,19 @@ export interface EvidenceDraft {
   clientRequestId: ClientRequestId
 }
 
+/** `created`: the post exists, so the form resets. `kept`: its card shows Retry or Pending sync, so the form keeps the draft. */
+export type SubmitAnswer = 'created' | 'kept'
+
 export interface EvidenceUploadFormProps {
   /** Only signed-in users can post. Otherwise the form explains why it is unavailable. */
   signedIn: boolean
   /**
-   * Signs, uploads and creates the post. It resolves when the post exists (or the
-   * submission was aborted) and rejects on failure, which is shown as an alert
-   * while the form keeps its content.
+   * Signs, uploads and creates the post. It resolves `created` when the post exists and
+   * `kept` when its pending card took over (failed with Retry, or queued); the card holds
+   * the alert then, so the form shows none (D39). A rejection is shown as an alert.
+   * Either way the form keeps its content until a post is created.
    */
-  onSubmit: (draft: EvidenceDraft) => Promise<void>
+  onSubmit: (draft: EvidenceDraft) => Promise<SubmitAnswer>
 }
 
 const CAPTION_MAX_LENGTH = 500
@@ -38,6 +42,7 @@ export function EvidenceUploadForm({ signedIn, onSubmit }: EvidenceUploadFormPro
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [created, setCreated] = useState(false)
+  const [kept, setKept] = useState(false)
   // Changing the key gives the next post a fresh image field.
   const [resetCount, setResetCount] = useState(0)
 
@@ -55,6 +60,7 @@ export function EvidenceUploadForm({ signedIn, onSubmit }: EvidenceUploadFormPro
     const form = event.currentTarget
     const caption = String(new FormData(form).get('caption') ?? '').trim()
     setCreated(false)
+    setKept(false)
     if (caption.length === 0 || caption.length > CAPTION_MAX_LENGTH) {
       setError(CAPTION_REQUIRED)
       return
@@ -63,7 +69,11 @@ export function EvidenceUploadForm({ signedIn, onSubmit }: EvidenceUploadFormPro
     setError(null)
     setSubmitting(true)
     try {
-      await guardRef.current.run(clientRequestId, () => onSubmit({ caption, file, clientRequestId }))
+      const answer = await guardRef.current.run(clientRequestId, () => onSubmit({ caption, file, clientRequestId }))
+      if (answer === 'kept') {
+        setKept(true)
+        return
+      }
       draftIdRef.current = null
       form.reset()
       setFile(null)
@@ -94,6 +104,7 @@ export function EvidenceUploadForm({ signedIn, onSubmit }: EvidenceUploadFormPro
         ) : null}
         {submitting ? <output className={styles.hint}>Posting… the progress shows on the new card.</output> : null}
         {created ? <output className={styles.hint}>Post created.</output> : null}
+        {kept ? <output className={styles.hint}>Not posted yet. See the card in the feed.</output> : null}
         <p className={styles.actions}>
           <button
             type="submit"

@@ -198,7 +198,7 @@ test('an upload shows a busy pending card with a progress bar, then the confirme
   await expect(page.getByText('Post created.')).toBeVisible()
 })
 
-test('a failed upload removes the pending card and shows an alert', async ({ page }) => {
+test('a failed upload keeps a failed card with Retry and Discard (D39), and Discard removes it', async ({ page }) => {
   await mockNetwork(page, [listedPost])
   await mockFirebaseSignIn(page)
   await mockUploadPipeline(page, (route) => json(route, { error: { message: 'rejected' } }, 500))
@@ -208,8 +208,14 @@ test('a failed upload removes the pending card and shows an alert', async ({ pag
   const form = await fillPost(page)
   await form.getByRole('button', { name: 'Post evidence' }).click()
 
-  await expect(form.getByRole('alert')).toHaveText(/could not create the post/i)
+  const failedCard = page.locator('article[data-status="failed"]')
+  await expect(failedCard).toHaveCount(1)
+  await expect(failedCard.getByRole('alert')).toHaveText(/image upload/i)
   await expect(page.locator('article[aria-busy="true"]')).toHaveCount(0)
-  await expect(page.getByRole('article')).toHaveCount(1)
+  await expect(form.getByRole('alert')).toHaveCount(0)
   await expect(form.getByLabel('Caption')).toHaveValue(createdPost.caption)
+
+  await failedCard.getByRole('button', { name: 'Discard post' }).click()
+  await expect(failedCard).toHaveCount(0)
+  await expect(page.getByRole('article')).toHaveCount(1)
 })

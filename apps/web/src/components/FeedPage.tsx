@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import Pusher from 'pusher-js'
 import { SAMPLE_DATA_LABEL, SAMPLE_POSTS, SAMPLE_STORIES, SAMPLE_VERIFIED_POST_IDS } from '../data/sampleFeed.ts'
 import { useOptimisticFeed } from '../hooks/useOptimisticFeed.ts'
+import type { PendingOutcome } from '../hooks/useOptimisticFeed.ts'
+import type { ClientRequestId } from '../types/offlineQueue.ts'
 import { useSocialFeed } from '../hooks/useSocialFeed.ts'
 import type { PusherConfig, PusherFactory } from '../hooks/usePusherDelta.ts'
 import { fetchPosts } from '../lib/api.ts'
@@ -9,10 +11,11 @@ import { uploadToCloudinary } from '../lib/cloudinaryUpload.ts'
 import { getFirebaseAuth, getIdToken } from '../lib/firebase.ts'
 import { createPost, requestSignature } from '../lib/mediaApi.ts'
 import type { ImageMimeType } from '../lib/mediaApi.ts'
-import { submitEvidencePost } from '../lib/submitEvidencePost.ts'
+import { createSubmitGuard } from '../lib/submitGuard.ts'
+import { SubmitStepError, submitEvidencePost } from '../lib/submitEvidencePost.ts'
 import type { SubmitDeps } from '../lib/submitEvidencePost.ts'
 import { EvidenceUploadForm } from './EvidenceUploadForm.tsx'
-import type { EvidenceDraft } from './EvidenceUploadForm.tsx'
+import type { EvidenceDraft, SubmitAnswer } from './EvidenceUploadForm.tsx'
 import { PostStream } from './PostStream.tsx'
 import type { PendingCardView } from './PostStream.tsx'
 import { StoriesCarousel } from './StoriesCarousel.tsx'
@@ -40,7 +43,11 @@ async function requireToken(): Promise<string> {
   return token
 }
 
-interface PendingAuthor {
+/** What a pending card needs to be shown again and retried. */
+interface PendingRecord {
+  caption: string
+  file: File
+  previewUrl: string
   username: string
   createdAt: string
 }
@@ -69,67 +76,108 @@ export function FeedPage({ signedIn, apiBaseUrl, pusherConfig }: FeedPageProps) 
     createPusher,
   })
   const optimistic = useOptimisticFeed(posts)
-  const [authors, setAuthors] = useState<ReadonlyMap<string, PendingAuthor>>(new Map())
+  const [records, setRecords] = useState<ReadonlyMap<ClientRequestId, PendingRecord>>(new Map())
   const [progress, setProgress] = useState<number | undefined>(undefined)
-  const controllerRef = useRef<AbortController | null>(null)
+  const controllersRef = useRef(new Set<AbortController>())
+  const guardRef = useRef(createSubmitGuard())
 
   useEffect(() => {
+    const controllers = controllersRef.current
     return () => {
-      // Leaving the page cancels a running upload; the pending card goes with it.
-      controllerRef.current?.abort()
+      // Leaving the page cancels running uploads; their pending cards go with them.
+      for (const controller of controllers) {
+        controller.abort()
+      }
     }
   }, [])
 
-  async function submitPost({ caption, file, clientRequestId }: EvidenceDraft): Promise<void> {
-    const token = await requireToken()
-    const user = getFirebaseAuth().currentUser
-    const controller = new AbortController()
-    controllerRef.current = controller
-    const previewUrl = URL.createObjectURL(file)
-    const author = { username: user?.displayName ?? 'You', createdAt: new Date().toISOString() }
-    setAuthors((current) => new Map(current).set(clientRequestId, author))
-    setProgress(undefined)
-    let failure: unknown = undefined
-    try {
-      await optimistic.run({ clientRequestId, caption, previewUrl }, async () => {
-        try {
-          const result = await submitEvidencePost({
-            file,
-            caption,
-            token,
-            clientRequestId,
-            dispatch,
-            deps: createSubmitDeps(apiBaseUrl),
-            signal: controller.signal,
-            onProgress: setProgress,
-          })
-          return { kind: result.status === 'created' ? 'confirmed' : 'discarded' }
-        } catch (error) {
-          // HW1 invariant 2: a failed upload leaves no pending card; the form shows the alert.
-          failure = error
-          return { kind: 'discarded' }
-        }
-      })
-    } finally {
+  function forget(clientRequestId: ClientRequestId) {
+    setRecords((current) => {
+      const next = new Map(current)
+      next.delete(clientRequestId)
+      return next
+    })
+  }
+
+  /** One attempt for one intent. A second attempt with the same id while one runs joins it. */
+  function attempt(clientRequestId: ClientRequestId, record: PendingRecord): Promise<PendingOutcome['kind']> {
+    return guardRef.current.run(clientRequestId, async () => {
+      const controller = new AbortController()
+      controllersRef.current.add(controller)
       setProgress(undefined)
-      setAuthors((current) => {
-        const next = new Map(current)
-        next.delete(clientRequestId)
-        return next
-      })
-      if (controllerRef.current === controller) {
-        controllerRef.current = null
+      // Written inside the transition's work, read after it.
+      const last: { kind: PendingOutcome['kind'] } = { kind: 'failed' }
+      try {
+        await optimistic.run({ clientRequestId, caption: record.caption, previewUrl: record.previewUrl }, async () => {
+          let outcome: PendingOutcome
+          try {
+            const token = await requireToken()
+            const result = await submitEvidencePost({
+              file: record.file,
+              caption: record.caption,
+              token,
+              clientRequestId,
+              dispatch,
+              deps: createSubmitDeps(apiBaseUrl),
+              signal: controller.signal,
+              onProgress: setProgress,
+            })
+            outcome = { kind: result.status === 'created' ? 'confirmed' : 'discarded' }
+          } catch (error) {
+            // D39: the card stays as failed and names the step; Retry reuses the id.
+            outcome = error instanceof SubmitStepError ? { kind: 'failed', step: error.step } : { kind: 'failed' }
+          }
+          last.kind = outcome.kind
+          return outcome
+        })
+      } finally {
+        setProgress(undefined)
+        controllersRef.current.delete(controller)
       }
+      if (last.kind === 'confirmed' || last.kind === 'discarded') {
+        forget(clientRequestId)
+      }
+      return last.kind
+    })
+  }
+
+  async function submitPost({ caption, file, clientRequestId }: EvidenceDraft): Promise<SubmitAnswer> {
+    const user = getFirebaseAuth().currentUser
+    const existing = records.get(clientRequestId)
+    const record: PendingRecord = existing ?? {
+      caption,
+      file,
+      previewUrl: URL.createObjectURL(file),
+      username: user?.displayName ?? 'You',
+      createdAt: new Date().toISOString(),
     }
-    if (failure !== undefined) {
-      throw failure
+    if (existing === undefined) {
+      setRecords((current) => new Map(current).set(clientRequestId, record))
+    }
+    const kind = await attempt(clientRequestId, record)
+    return kind === 'confirmed' ? 'created' : 'kept'
+  }
+
+  function retry(clientRequestId: ClientRequestId) {
+    const record = records.get(clientRequestId)
+    if (record !== undefined) {
+      void attempt(clientRequestId, record)
     }
   }
 
-  const pendingViews: PendingCardView[] = optimistic.pending.map((entry) => ({
-    entry,
-    ...(authors.get(entry.clientRequestId) ?? { username: 'You', createdAt: new Date(0).toISOString() }),
-  }))
+  function discard(clientRequestId: ClientRequestId) {
+    optimistic.discard(clientRequestId)
+    forget(clientRequestId)
+  }
+
+  const pendingViews: PendingCardView[] = optimistic.pending.map((entry) => {
+    const record = records.get(entry.clientRequestId)
+    return {
+      entry,
+      username: record?.username ?? 'You',
+      createdAt: record?.createdAt ?? new Date(0).toISOString(),
+    }
+  })
 
   const usingSamples = status === 'error'
   // Pending posts stay visible on top of the sample posts until their submission settles.
@@ -150,6 +198,8 @@ export function FeedPage({ signedIn, apiBaseUrl, pusherConfig }: FeedPageProps) 
         <PostStream
           posts={visiblePosts}
           pending={pendingViews}
+          onRetry={retry}
+          onDiscard={discard}
           verifiedIds={usingSamples ? SAMPLE_VERIFIED_POST_IDS : undefined}
           {...(progress === undefined ? {} : { pendingProgress: progress })}
         />

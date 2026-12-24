@@ -1,0 +1,76 @@
+.card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-2);
+  background: var(--color-surface);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.title {
+  font-size: 1rem;
+}
+
+.time {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.image {
+  inline-size: 100%;
+  block-size: auto;
+  border-radius: var(--radius-1);
+  opacity: 0.7;
+}
+
+.caption {
+  margin: 0;
+}
+
+.status {
+  display: grid;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.progress {
+  inline-size: 100%;
+  block-size: var(--progress-height);
+  accent-color: var(--color-primary);
+}
+
+.error {
+  margin: 0;
+  color: var(--color-error);
+  font-weight: 600;
+}
+
+.note {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.badge {
+  justify-self: start;
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-text-muted);
+  border-radius: var(--radius-1);
+  font-size: 0.875rem;
+  font-weight: 600;
+}

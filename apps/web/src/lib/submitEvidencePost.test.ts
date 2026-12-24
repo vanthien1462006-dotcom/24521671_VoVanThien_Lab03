@@ -1,8 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { FeedAction } from '../types/feedActions.ts'
 import type { Post } from '../types/post.ts'
 import type { SignResponse } from './mediaApi.ts'
-import { submitEvidencePost } from './submitEvidencePost.ts'
+import { SUBMIT_TIMEOUTS_MS, SubmitStepError, submitEvidencePost } from './submitEvidencePost.ts'
 import type { SubmitDeps } from './submitEvidencePost.ts'
 
 const UUID = '3f2b8c1e-0a4d-4e8b-9c7f-1d2e3f4a5b6c'
@@ -81,22 +81,38 @@ describe('submitEvidencePost', () => {
     expect(onProgress.mock.calls).toEqual([[0.5], [1]])
   })
 
-  it('passes the abort signal to every step', async () => {
+  it('gives every step a signal that aborts when the caller aborts', async () => {
     const controller = new AbortController()
-    const { deps, options } = setup()
+    const seen: AbortSignal[] = []
+    const { options } = setup({
+      requestSignature: ({ signal }) => {
+        if (signal) seen.push(signal)
+        return Promise.resolve(signed)
+      },
+      upload: ({ signal }) => {
+        if (signal) seen.push(signal)
+        return Promise.resolve(MEDIA_URL)
+      },
+      createPost: ({ signal }) => {
+        if (signal) seen.push(signal)
+        return Promise.resolve(created)
+      },
+    })
     await submitEvidencePost({ ...options, signal: controller.signal })
-    expect(deps.requestSignature).toHaveBeenCalledWith(expect.objectContaining({ signal: controller.signal }))
-    expect(deps.upload).toHaveBeenCalledWith(expect.objectContaining({ signal: controller.signal }))
-    expect(deps.createPost).toHaveBeenCalledWith(expect.objectContaining({ signal: controller.signal }))
+    expect(seen).toHaveLength(3)
+    expect(seen.every((signal) => !signal.aborted)).toBe(true)
   })
 
   it.each([
     ['a signing failure', { requestSignature: () => Promise.reject(new Error('sign failed')) }],
     ['an upload failure', { upload: () => Promise.reject(new Error('Upload failed with status 500')) }],
     ['an API 401', { createPost: () => Promise.reject(new Error('Request to /api/v2/posts failed with status 401')) }],
-  ])('dispatches nothing and rethrows on %s', async (_name, overrides: Partial<SubmitDeps>) => {
+  ])('dispatches nothing and rethrows on %s, naming the step', async (_name, overrides: Partial<SubmitDeps>) => {
     const { actions, options } = setup(overrides)
-    await expect(submitEvidencePost(options)).rejects.toThrow()
+    const error: unknown = await submitEvidencePost(options).catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(SubmitStepError)
+    const expected = 'requestSignature' in overrides ? 'sign' : 'upload' in overrides ? 'upload' : 'create'
+    expect(error).toMatchObject({ step: expected, reason: 'failed' })
     expect(actions).toEqual([])
   })
 
@@ -134,5 +150,56 @@ describe('submitEvidencePost after the server answered', () => {
     const result = await submitEvidencePost({ ...options, signal: controller.signal })
     expect(result).toEqual({ status: 'created', post: created })
     expect(actions.map((action) => action.type)).toEqual(['CONFIRMED'])
+  })
+})
+
+describe('submitEvidencePost timeouts', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  function hanging(seen: AbortSignal[]) {
+    return ({ signal }: { signal?: AbortSignal }) => {
+      if (signal) seen.push(signal)
+      return new Promise<never>(() => undefined)
+    }
+  }
+
+  it('uses 10 s to sign, 60 s to upload and 10 s to create', () => {
+    expect(SUBMIT_TIMEOUTS_MS).toEqual({ sign: 10_000, upload: 60_000, create: 10_000 })
+  })
+
+  it.each([
+    ['sign', 10_000],
+    ['upload', 60_000],
+    ['create', 10_000],
+  ] as const)('fails the %s step after %i ms and aborts its request', async (step, ms) => {
+    vi.useFakeTimers()
+    const seen: AbortSignal[] = []
+    const overrides: Partial<SubmitDeps> =
+      step === 'sign'
+        ? { requestSignature: hanging(seen) }
+        : step === 'upload'
+          ? { upload: hanging(seen) }
+          : { createPost: hanging(seen) }
+    const { actions, options } = setup(overrides)
+    const outcome = submitEvidencePost(options).catch((caught: unknown) => caught)
+
+    await vi.advanceTimersByTimeAsync(ms - 1)
+    expect(seen[0]?.aborted).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+
+    const error = await outcome
+    expect(error).toBeInstanceOf(SubmitStepError)
+    expect(error).toMatchObject({ step, reason: 'timeout' })
+    expect(seen[0]?.aborted).toBe(true)
+    expect(actions).toEqual([])
+  })
+
+  it('clears the timer of a step that finished in time', async () => {
+    vi.useFakeTimers()
+    const { options } = setup()
+    await submitEvidencePost(options)
+    expect(vi.getTimerCount()).toBe(0)
   })
 })
