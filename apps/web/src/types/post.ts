@@ -10,6 +10,8 @@ export const PostSchema = z.object({
   createdAt: z.iso.datetime(),
   /** The submit intent that created the post (Bonus 1); absent on older posts. */
   clientRequestId: z.uuid().optional(),
+  /** Set by a moderator through the audited API route (Bonus 2); absent on older posts. */
+  moderatorVerified: z.boolean().optional(),
 })
 
 export type Post = z.infer<typeof PostSchema>

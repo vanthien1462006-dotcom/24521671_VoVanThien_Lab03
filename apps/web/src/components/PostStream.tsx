@@ -21,6 +21,9 @@ export interface PostStreamProps {
   verifiedIds?: ReadonlySet<string>
   /** Upload progress (0 to 1) shown on sending cards. */
   pendingProgress?: number
+  /** The signed-in user is a moderator. */
+  canModerate?: boolean
+  onModerate?: (postId: string, verified: boolean) => void
   onRetry?: (clientRequestId: ClientRequestId) => void
   onDiscard?: (clientRequestId: ClientRequestId) => void
 }
@@ -32,6 +35,8 @@ export function PostStream({
   pending = [],
   verifiedIds,
   pendingProgress,
+  canModerate = false,
+  onModerate,
   onRetry = ignore,
   onDiscard = ignore,
 }: PostStreamProps) {
@@ -60,7 +65,12 @@ export function PostStream({
           ))}
           {posts.map((post) => (
             <li key={post._id}>
-              <EvidencePostCard post={post} moderatorVerified={verifiedIds?.has(post._id) ?? false} />
+              <EvidencePostCard
+                post={post}
+                moderatorVerified={verifiedIds?.has(post._id) ?? false}
+                canModerate={canModerate}
+                {...(onModerate ? { onModerate } : {})}
+              />
             </li>
           ))}
         </ul>

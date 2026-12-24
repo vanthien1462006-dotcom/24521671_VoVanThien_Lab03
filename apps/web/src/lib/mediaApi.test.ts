@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createPost, requestSignature } from './mediaApi.ts'
+import { createPost, fetchMyRoles, requestSignature, setPostVerified } from './mediaApi.ts'
 import type { FetchLike } from './mediaApi.ts'
 
 const signResponse = {
@@ -119,3 +119,48 @@ describe('createPost', () => {
     expect((error as Error).message).not.toContain('super-secret-token')
   })
 })
+
+describe('fetchMyRoles', () => {
+  it('gets the role names with the Bearer token and no body', async () => {
+    const fetchImpl = vi.fn<FetchLike>(() => Promise.resolve(fakeResponse({ roles: ['member', 'moderator'] })))
+    expect(await fetchMyRoles({ token: 'tok-3', fetchImpl, baseUrl: 'https://api.example.test' })).toEqual(['member', 'moderator'])
+    const [url, init] = fetchImpl.mock.calls[0] ?? []
+    expect(url).toBe('https://api.example.test/api/v2/users/me')
+    expect(init?.method).toBe('GET')
+    expect(init?.headers.authorization).toBe('Bearer tok-3')
+    expect(init?.body).toBeUndefined()
+  })
+
+  it('treats 503 (no database configured) as no roles, and throws on other failures', async () => {
+    const unavailable = vi.fn<FetchLike>(() => Promise.resolve(fakeResponse({}, { ok: false, status: 503 })))
+    expect(await fetchMyRoles({ token: 't', fetchImpl: unavailable })).toEqual([])
+    const failing = vi.fn<FetchLike>(() => Promise.resolve(fakeResponse({}, { ok: false, status: 500 })))
+    await expect(fetchMyRoles({ token: 't', fetchImpl: failing })).rejects.toThrow(/500/)
+  })
+
+  it('drops role names it does not know', async () => {
+    const fetchImpl = vi.fn<FetchLike>(() => Promise.resolve(fakeResponse({ roles: ['moderator', 'owner'] })))
+    expect(await fetchMyRoles({ token: 't', fetchImpl })).toEqual(['moderator'])
+  })
+})
+
+describe('setPostVerified', () => {
+  it('POSTs to verify and DELETEs to unverify, returning the new state', async () => {
+    const fetchImpl = vi.fn<FetchLike>((_url, init) =>
+      Promise.resolve(fakeResponse({ _id: 'p1', moderatorVerified: init.method === 'POST' })),
+    )
+    expect(await setPostVerified({ postId: 'p1', verified: true, token: 't', fetchImpl })).toBe(true)
+    expect(await setPostVerified({ postId: 'p1', verified: false, token: 't', fetchImpl })).toBe(false)
+    expect(fetchImpl.mock.calls.map(([url, init]) => [url, init.method])).toEqual([
+      ['/api/v2/posts/p1/verify', 'POST'],
+      ['/api/v2/posts/p1/verify', 'DELETE'],
+    ])
+  })
+
+  it('encodes the post id and throws on a failure', async () => {
+    const forbidden = vi.fn<FetchLike>(() => Promise.resolve(fakeResponse({}, { ok: false, status: 403 })))
+    await expect(setPostVerified({ postId: 'a/b', verified: true, token: 't', fetchImpl: forbidden })).rejects.toThrow(/403/)
+    expect(forbidden.mock.calls[0]?.[0]).toBe('/api/v2/posts/a%2Fb/verify')
+  })
+})
+

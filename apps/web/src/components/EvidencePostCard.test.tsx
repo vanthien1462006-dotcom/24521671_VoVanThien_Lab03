@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Post } from '../types/post.ts'
 import { EvidencePostCard } from './EvidencePostCard.tsx'
 
@@ -122,3 +122,28 @@ describe('pending post card', () => {
     expect(screen.queryByRole('progressbar')).toBeNull()
   })
 })
+
+describe('real moderator verification', () => {
+  it('shows "Moderator verified" when the post itself is verified', () => {
+    render(<EvidencePostCard post={{ ...post, moderatorVerified: true }} />)
+    const article = screen.getByRole('article')
+    expect(within(article).getByText('Moderator verified')).toBeTruthy()
+    expect(within(article).queryByText('Moderator verified (sample)')).toBeNull()
+  })
+
+  it('shows no moderator control to someone who cannot moderate', () => {
+    render(<EvidencePostCard post={post} />)
+    expect(screen.queryByRole('button', { name: /as moderator/i })).toBeNull()
+  })
+
+  it('offers a moderator "Verify as moderator", and "Remove verification" once verified', () => {
+    const onModerate = vi.fn()
+    const { rerender } = render(<EvidencePostCard post={post} canModerate onModerate={onModerate} />)
+    fireEvent.click(screen.getByRole('button', { name: `Verify post by ${post.username} as moderator` }))
+    expect(onModerate).toHaveBeenCalledWith(post._id, true)
+    rerender(<EvidencePostCard post={{ ...post, moderatorVerified: true }} canModerate onModerate={onModerate} />)
+    fireEvent.click(screen.getByRole('button', { name: `Remove moderator verification of post by ${post.username}` }))
+    expect(onModerate).toHaveBeenLastCalledWith(post._id, false)
+  })
+})
+

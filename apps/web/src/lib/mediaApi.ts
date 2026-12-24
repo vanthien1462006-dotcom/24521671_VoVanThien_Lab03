@@ -5,7 +5,7 @@ import type { Post } from '../types/post.ts'
 export interface RequestInitLike {
   method: string
   headers: Record<string, string>
-  body: string
+  body?: string
   signal?: AbortSignal
 }
 
@@ -42,15 +42,15 @@ interface CommonOptions {
   baseUrl?: string
 }
 
-async function postJson(path: string, payload: unknown, options: CommonOptions): Promise<unknown> {
+async function requestJson(method: string, path: string, payload: unknown, options: CommonOptions): Promise<unknown> {
   const fetchImpl: FetchLike = options.fetchImpl ?? ((input, init) => fetch(input, init))
   const init: RequestInitLike = {
-    method: 'POST',
+    method,
     headers: {
       authorization: `Bearer ${options.token}`,
-      'content-type': 'application/json',
+      ...(payload === undefined ? {} : { 'content-type': 'application/json' }),
     },
-    body: JSON.stringify(payload),
+    ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
     ...(options.signal ? { signal: options.signal } : {}),
   }
   const response = await fetchImpl(`${options.baseUrl ?? ''}${path}`, init)
@@ -58,6 +58,10 @@ async function postJson(path: string, payload: unknown, options: CommonOptions):
     throw new Error(`Request to ${path} failed with status ${response.status}`)
   }
   return response.json()
+}
+
+function postJson(path: string, payload: unknown, options: CommonOptions): Promise<unknown> {
+  return requestJson('POST', path, payload, options)
 }
 
 export interface RequestSignatureOptions extends CommonOptions {
@@ -94,3 +98,38 @@ export async function createPost(options: CreatePostOptions): Promise<Post> {
   }
   return parsed.data
 }
+
+const KNOWN_ROLES = ['member', 'moderator'] as const
+export type RoleName = (typeof KNOWN_ROLES)[number]
+
+const MyRolesSchema = z.object({ roles: z.array(z.string()) })
+
+/** The caller's roles (Bonus 2). A 503 means the API has no PostgreSQL configured: no roles. */
+export async function fetchMyRoles(options: CommonOptions): Promise<RoleName[]> {
+  let body: unknown
+  try {
+    body = await requestJson('GET', '/api/v2/users/me', undefined, options)
+  } catch (error) {
+    if (error instanceof Error && /status 503$/.test(error.message)) {
+      return []
+    }
+    throw error
+  }
+  const { roles } = MyRolesSchema.parse(body)
+  return KNOWN_ROLES.filter((role) => roles.includes(role))
+}
+
+export interface SetPostVerifiedOptions extends CommonOptions {
+  postId: string
+  verified: boolean
+}
+
+const VerifyResponseSchema = z.object({ _id: z.string(), moderatorVerified: z.boolean() })
+
+/** Moderator only: verifies (POST) or unverifies (DELETE) a post. Resolves with the new state. */
+export async function setPostVerified(options: SetPostVerifiedOptions): Promise<boolean> {
+  const path = `/api/v2/posts/${encodeURIComponent(options.postId)}/verify`
+  const body = await requestJson(options.verified ? 'POST' : 'DELETE', path, undefined, options)
+  return VerifyResponseSchema.parse(body).moderatorVerified
+}
+

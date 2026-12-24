@@ -10,7 +10,7 @@ import type { PusherConfig, PusherFactory } from '../hooks/usePusherDelta.ts'
 import { fetchPosts } from '../lib/api.ts'
 import { uploadToCloudinary } from '../lib/cloudinaryUpload.ts'
 import { getFirebaseAuth, getIdToken } from '../lib/firebase.ts'
-import { createPost, requestSignature } from '../lib/mediaApi.ts'
+import { createPost, fetchMyRoles, requestSignature, setPostVerified } from '../lib/mediaApi.ts'
 import type { ImageMimeType } from '../lib/mediaApi.ts'
 import { idbQueueStore } from '../lib/idbQueueStore.ts'
 import { classifyFlushError, memoryQueueStore } from '../lib/offlineQueue.ts'
@@ -99,6 +99,42 @@ export function FeedPage({ signedIn, apiBaseUrl, pusherConfig }: FeedPageProps) 
   const [progress, setProgress] = useState<number | undefined>(undefined)
   const controllersRef = useRef(new Set<AbortController>())
   const guardRef = useRef(createSubmitGuard())
+  const [isModerator, setIsModerator] = useState(false)
+  const [moderationError, setModerationError] = useState(false)
+
+  useEffect(() => {
+    if (!signedIn) {
+      return undefined
+    }
+    let active = true
+    // Roles come from PostgreSQL through the API; any failure means no moderator controls.
+    requireToken()
+      .then((token) => fetchMyRoles({ token, baseUrl: apiBaseUrl }))
+      .then((roles) => {
+        if (active) setIsModerator(roles.includes('moderator'))
+      })
+      .catch(() => {
+        if (active) setIsModerator(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [signedIn, apiBaseUrl])
+
+  async function moderate(postId: string, verified: boolean): Promise<void> {
+    setModerationError(false)
+    try {
+      const token = await requireToken()
+      const now = await setPostVerified({ postId, verified, token, baseUrl: apiBaseUrl })
+      const post = posts.find((item) => item._id === postId)
+      if (post) {
+        // Realtime sends the same change; UPDATED replaces by _id, so applying both is safe.
+        dispatch({ type: 'UPDATED', post: { ...post, moderatorVerified: now } })
+      }
+    } catch {
+      setModerationError(true)
+    }
+  }
   const [queueStore] = useState(createQueueStore)
 
   const queue = useOfflineQueue({
@@ -306,10 +342,17 @@ export function FeedPage({ signedIn, apiBaseUrl, pusherConfig }: FeedPageProps) 
           The API could not be reached, so these posts are sample data. {SAMPLE_DATA_LABEL}
         </output>
       ) : null}
+      {moderationError ? (
+        <p className={styles.notice} role="alert">
+          The verification could not be changed. Try again.
+        </p>
+      ) : null}
       {status === 'loading' ? null : (
         <PostStream
           posts={visiblePosts}
           pending={pendingViews}
+          canModerate={signedIn && isModerator && !usingSamples}
+          onModerate={(postId, verified) => void moderate(postId, verified)}
           onRetry={retry}
           onDiscard={discard}
           verifiedIds={usingSamples ? SAMPLE_VERIFIED_POST_IDS : undefined}

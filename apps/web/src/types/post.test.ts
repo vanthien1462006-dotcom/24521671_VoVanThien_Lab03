@@ -63,4 +63,10 @@ describe('PostSchema', () => {
       expect(PostSchema.safeParse({ ...validPost, clientRequestId: bad }).success, String(bad)).toBe(false)
     }
   })
+
+  it('accepts an optional moderatorVerified boolean', () => {
+    const result = PostSchema.safeParse({ ...validPost, moderatorVerified: true })
+    expect(result.success && result.data.moderatorVerified).toBe(true)
+    expect(PostSchema.safeParse({ ...validPost, moderatorVerified: 'yes' }).success).toBe(false)
+  })
 })
