@@ -7,3 +7,50 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+/// A Firebase account seen by a moderator route. Upserted on each such request.
+model User {
+  id           String               @id @default(uuid()) @db.Uuid
+  firebaseUid  String               @unique @map("firebase_uid")
+  displayName  String               @map("display_name")
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  roles        UserRole[]
+  auditEntries ModerationAuditLog[]
+
+  @@map("users")
+}
+
+/// Seeded by the first migration with `member` (1) and `moderator` (2).
+model Role {
+  id    Int        @id @db.SmallInt
+  name  String     @unique
+  users UserRole[]
+
+  @@map("roles")
+}
+
+model UserRole {
+  userId    String   @map("user_id") @db.Uuid
+  roleId    Int      @map("role_id") @db.SmallInt
+  grantedAt DateTime @default(now()) @map("granted_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+  @@map("user_roles")
+}
+
+/// Append-only: a trigger in the migration rejects UPDATE and DELETE, and a check limits `action`.
+model ModerationAuditLog {
+  id              BigInt   @id @default(autoincrement())
+  actorUserId     String   @map("actor_user_id") @db.Uuid
+  targetId        String   @map("target_id")
+  action          String
+  reason          String?
+  actionTimestamp DateTime @default(now()) @map("action_timestamp") @db.Timestamptz(6)
+  actor           User     @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([targetId, actionTimestamp])
+  @@map("moderation_audit_log")
+}
