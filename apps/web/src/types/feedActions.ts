@@ -13,7 +13,7 @@ export interface FeedState {
   posts: ReadonlyArray<FeedPost>
 }
 
-/** The first load replaces the list. */
+/** The first load. Posts already in the state that it lacks (realtime or pending) stay in front (D36). */
 export interface LoadedAction {
   type: 'LOADED'
   posts: readonly Post[]
