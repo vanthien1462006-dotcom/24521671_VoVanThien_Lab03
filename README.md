@@ -6,7 +6,7 @@ Project rules are in `Agent.md` and `project-rules.md`. `TASK_DECOMPOSITION.md` 
 
 ## Status
 
-The code for the in-class work is in the tree: Exercises 0.1 to 2.2, 3.1 and 3.2, and Sprints 1 to 3. Homeworks 1, 2 and 3 and Bonuses 1 to 3 are built and described below. Bonus 4 is not built yet.
+The code for the in-class work is in the tree: Exercises 0.1 to 2.2, 3.1 and 3.2, and Sprints 1 to 3. Homeworks 1, 2 and 3 and Bonuses 1 to 4 are built and described below.
 
 - **Web app:** email sign-up and sign-in with Firebase, an evidence feed with Like, Verify and Share toggles, a stories strip, a signed image upload with progress, and realtime inserts through Pusher when it is configured. If the API cannot be reached, the feed shows labelled sample posts, one of them with a moderator badge. A second view (`#streak`) tracks the losing streak of the sample club Man Dan FC. Sentry error and performance reporting starts only when a DSN is configured.
 - **API:** the routes listed below, a Firebase ID token guard on every route that writes, and MongoDB Change Streams that publish new posts and new match results.
@@ -68,7 +68,7 @@ Copy `.env.example` to `.env`. The `.env` file is ignored by Git. `.env.example`
 
 - `VITE_*` values are public: they are bundled into the browser build. Never put a secret in one.
 - Everything else is server-side only: MongoDB, Pusher, Firebase Admin, Cloudinary and the Gemini key.
-- The API does not start without `CLIENT_ORIGIN` (locally `http://localhost:5173`), `MONGODB_URI` and the three `CLOUDINARY_*` credentials.
+- The API does not start without `CLIENT_ORIGINS` (a comma-separated list of exact origins, locally `http://localhost:5173`), `MONGODB_URI` and the three `CLOUDINARY_*` credentials. Each origin is `https:`, or `http:` on `localhost`, `127.0.0.1` or `[::1]`, with no path, no trailing slash and no `*`.
 - Realtime needs all four `PUSHER_*` values for the API and `VITE_PUSHER_KEY` with `VITE_PUSHER_CLUSTER` for the web app. Leave them all empty to turn it off.
 - `VITE_SENTRY_DSN` turns Sentry on; it must be an `https:` DSN. `VITE_SENTRY_TRACES_SAMPLE_RATE` (0 to 1, default 0.1) sets the share of page loads that send a trace. Never commit a Sentry auth token.
 - `DATABASE_URL` (`postgresql://…`) turns on moderation; without it the moderation routes answer `503`. `REDIS_URL` (`redis://…`) keeps the sign rate-limit counters in Redis; without it they are kept in memory. `SIGN_RATE_LIMIT_PER_MINUTE` (1 to 1000, default 10) sets the limit. `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` are read by `compose.yaml` only.
@@ -76,13 +76,13 @@ Copy `.env.example` to `.env`. The `.env` file is ignored by Git. `.env.example`
 
 ## API routes
 
-Errors have the body `{ "error": "<generic text>" }`. "Bearer" means a Firebase ID token in the `Authorization` header.
+Errors have the body `{ "error": "<generic text>" }`. "Bearer" means a Firebase ID token in the `Authorization` header. Every response, errors included, carries the security headers of Bonus 4, and CORS answers only the origins in `CLIENT_ORIGINS`.
 
 | Route | Auth | Request | Success |
 | --- | --- | --- | --- |
 | `GET /api/health` | none | none | `200 { "status": "ok" }` |
 | `GET /api/v2/posts` | none | none | `200`, at most 20 posts, newest first |
-| `POST /api/v2/posts` | Bearer | `{ caption, mediaUrl, clientRequestId? }` | `201`, the stored post; `200`, the same post for a repeated `clientRequestId`; `409` if another user used it |
+| `POST /api/v2/posts` | Bearer | `{ caption, mediaUrl, clientRequestId? }` | `201`, the stored post; `200`, the same post for a repeated `clientRequestId`; `409` if another user used it; `400` if the file's first bytes are not JPEG, PNG or WebP; `502` if they cannot be read |
 | `POST /api/v2/media/sign` | Bearer | `{ mimeType, size }` | `200`, the signed upload parameters; `429` with `Retry-After` past the per-minute limit |
 | `POST /api/v2/posts/:id/verify` | Bearer, moderator | `{ reason? }` | `200 { _id, moderatorVerified: true }`; `403` without the role; `404` for an unknown post; `503` without PostgreSQL |
 | `DELETE /api/v2/posts/:id/verify` | Bearer, moderator | `{ reason? }` | `200 { _id, moderatorVerified: false }`; same errors |
@@ -126,7 +126,7 @@ The lifetime depends on the server clock. A clock more than 5 minutes slow makes
 
 ### Residual risk
 
-The API cannot read the bytes of a direct upload. What limits abuse is the signed parameters, the client-side 5 MB and MIME check, Cloudinary's own validation, the Firebase-guarded signing route, and the URL rule in step 3. A signed-in user could still upload a file of another type that Cloudinary accepts. The small avatar route (Exercise 1.2) is the one exception that receives bytes, and it checks them itself.
+The upload itself never passes through the API. What limits abuse is the signed parameters, the client-side 5 MB and MIME check, Cloudinary's own validation, the Firebase-guarded signing route, the URL rule in step 3, and, since Bonus 4, a check of the file's first 16 bytes before the post is saved (see Bonus 4). That check reads only the signature at the start of the file: a file that starts like an image but carries something else after it still passes, and the file stays in Cloudinary even when the post is refused. The small avatar route (Exercise 1.2) is the one route that receives bytes, and it checks them itself.
 
 ## Architecture
 
@@ -164,7 +164,7 @@ All Man Dan FC data is synthetic sample data, labelled "Sample data, not real ma
 Any static host serves the web app and any Node 22 host runs the API. The steps are the same everywhere:
 
 1. Create a MongoDB replica set (Change Streams need one), a Firebase project with email sign-in, a Cloudinary account and, optionally, Pusher and Sentry projects.
-2. On the API host, set `CLIENT_ORIGIN` to the web app's exact origin, `MONGODB_URI`, the three `CLOUDINARY_*` values, the four `PUSHER_*` values if realtime is wanted, and Firebase Admin credentials through the host's secret store. Set `TRUST_PROXY` to the number of proxies in front of the API. Start it with `npm ci` and `npm run start -w apps/api` (or `node apps/api/src/server.ts`).
+2. On the API host, set `CLIENT_ORIGINS` to the web app's exact origin (several origins are separated by commas), `MONGODB_URI`, the three `CLOUDINARY_*` values, the four `PUSHER_*` values if realtime is wanted, and Firebase Admin credentials through the host's secret store. Set `TRUST_PROXY` to the number of proxies in front of the API. Start it with `npm ci` and `npm run start -w apps/api` (or `node apps/api/src/server.ts`).
 3. Build the web app with `VITE_API_BASE_URL` set to the API origin (no trailing slash), the four `VITE_FIREBASE_*` values, and optionally `VITE_PUSHER_KEY`, `VITE_PUSHER_CLUSTER`, `VITE_SENTRY_DSN` and `VITE_SENTRY_TRACES_SAMPLE_RATE`: `npm ci && npm run build -w apps/web`. Upload `apps/web/dist`.
 4. In Firebase Authentication, add the web app's domain to the authorised domains.
 5. Run the checklist below against the deployed URLs.
@@ -181,6 +181,7 @@ To be checked by hand after a deployment (not done here):
 - [ ] Lighthouse Accessibility is 95 or more on the feed and on `#streak`.
 - [ ] Sentry shows a render error and a web vital (LCP, INP or CLS) from the deployed app.
 - [ ] The first CI run on a pull request is green.
+- [ ] Bonus 4: the Network panel shows the security headers on API responses, the deployed page has the CSP meta tag and the console shows no CSP violation, a real JPEG, PNG and WebP upload still posts, INP stays good while the sample AI summary streams, and Lighthouse Accessibility holds in the light and the dark theme.
 
 ## Homework 1: media social platform
 
@@ -215,7 +216,7 @@ If the API cannot be reached, the feed shows the labelled sample posts. A pendin
 
 ### Homework 1 limits
 
-- The API cannot inspect the bytes of a direct upload (see Residual risk). The 5 MB and MIME checks in the browser and on the sign route only cover the values the browser reports.
+- The 5 MB and MIME checks in the browser and on the sign route only cover the values the browser reports. Since Bonus 4 the API checks the first 16 bytes of the uploaded file before saving the post (see Residual risk).
 - The new flows are checked by Vitest and by Playwright with the API, Firebase and Cloudinary mocked. They have not been run against real Firebase, MongoDB Atlas, Pusher or Cloudinary.
 
 ## Homework 2: web-dev MCP server and QA agent
@@ -313,6 +314,67 @@ Slide 38. On each pull request from this repository, [`pr-review.yml`](.github/w
 - The model sees only read-only tools, runs at most 15 rounds, and its text is escaped data that cannot approve anything.
 - Needs the repository secret `GOOGLE_GENERATIVE_AI_API_KEY`, the variable `PR_REVIEW_MODEL` and branch protection with one required human approval; steps are in the package README. Not run on GitHub or against Gemini in this session.
 
+## Bonus 4: security headers, magic bytes and INP
+
+Slide 39. Bonus 4 hardens what the other parts built. It adds no new package (`helmet` was not approved).
+
+### API security headers and CORS
+
+[`securityHeaders.ts`](apps/api/src/middleware/securityHeaders.ts) runs before every route, so 200, 400, 401, 404 and 500 responses all carry:
+
+| Header | Value |
+| --- | --- |
+| `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'; base-uri 'none'` (the API serves JSON only) |
+| `Strict-Transport-Security` | `max-age=63072000; includeSubDomains; preload` |
+| `X-Content-Type-Options` | `nosniff` |
+| `X-Frame-Options` | `DENY` |
+| `Referrer-Policy` | `no-referrer` |
+
+The `preload` directive only makes the domain eligible. Submitting it to the HSTS preload list is the domain owner's step, and it has not been done. A browser applies HSTS only to a response that arrives over `https:`.
+
+CORS reads `CLIENT_ORIGINS` ([`env.ts`](apps/api/src/lib/env.ts)). A listed origin gets its own value back in `Access-Control-Allow-Origin`. Any other origin, and a request with no `Origin`, gets no CORS header. There is no `*`.
+
+### First-bytes check of direct uploads
+
+Before `POST /api/v2/posts` saves a post, [`readHeadBytes.ts`](apps/api/src/lib/readHeadBytes.ts) fetches the posted Cloudinary URL, and only a URL that passes the step 3 rule. It asks for `Range: bytes=0-15`, refuses redirects, reads the body only until it has 16 bytes, then cancels the body and aborts the request. It gives up after 3 seconds. [`detectImageType`](apps/api/src/lib/imageSignature.ts) then checks the JPEG, PNG or WebP signature:
+
+- Other bytes (an `MZ` executable, HTML, an empty file): `400 { "error": "Media is not a JPEG, PNG or WebP image" }`, and nothing is saved.
+- Bytes that cannot be read (timeout, network error, a non-2xx answer, a redirect): `502 { "error": "Media could not be checked" }`, and nothing is saved (decision D42).
+
+Limits: only the signature is checked, not the whole file. The file stays in Cloudinary when the post is refused. Each post costs one small request to Cloudinary. Whether Cloudinary serves the original first bytes has not been confirmed with a live upload here. A refused non-image is covered by unit tests only, because Cloudinary may reject such a file before the API ever sees it.
+
+### Content Security Policy of the web app
+
+[`cspPolicy.ts`](apps/web/src/lib/cspPolicy.ts) builds the policy, and a Vite plugin adds it to the production `index.html` as `<meta http-equiv="Content-Security-Policy">`. The plugin runs only for `vite build`, because the dev server injects inline scripts. `script-src` and `style-src` are `'self'` only, with no `unsafe-inline` and no `unsafe-eval`. `connect-src` lists `'self'`, the Firebase Auth hosts (`identitytoolkit.googleapis.com`, `securetoken.googleapis.com`), `api.cloudinary.com`, and only the origins derived from the public build env: the `VITE_API_BASE_URL` origin, `wss://ws-<cluster>.pusher.com` and `https://sockjs-<cluster>.pusher.com` for `VITE_PUSHER_CLUSTER`, and the `VITE_SENTRY_DSN` origin. `img-src` adds `data:`, `blob:` (the upload preview) and `res.cloudinary.com`. The hosts and their sources are recorded in decision D43.
+
+- The policy is fixed at build time, so a change to a `VITE_*` value needs a rebuild.
+- `frame-ancestors` has no effect in a `<meta>` tag. Framing is refused by the API's header, and a static host should send its own `frame-ancestors` header.
+- Zod 4 probes `Function('')` before its fast path, which the policy reports as an eval. The web entry turns that path off with `z.config({ jitless: true })` ([`zodConfig.ts`](apps/web/src/lib/zodConfig.ts)).
+- No Pusher script host is allowed. If the WebSocket fails, Pusher's HTTP fallback script is blocked.
+- The Playwright smoke test fails on any `securitypolicyviolation` event in the built page. Sign-in and realtime under the policy have not been checked against the real services.
+
+### INP: frame-batched streaming text
+
+[`useRafBatchedText`](apps/web/src/hooks/useRafBatchedText.ts) buffers incoming tokens and commits them at most once per animation frame, inside `startTransition`. A burst of 100 tokens costs one React commit, and typing or clicking stays responsive. Unmounting cancels the pending frame. [`AiSummaryPanel`](apps/web/src/components/AiSummaryPanel.tsx) on the feed demonstrates it with [`createSampleTokenStream`](apps/web/src/lib/sampleTokenStream.ts):
+
+- The panel is labelled "Sample AI text, not real model output". No model is called.
+- It has Start and Stop buttons. They use `aria-disabled`, so the pressed button keeps focus.
+- The text is `aria-busy` while it grows. Only the final text, or "Sample summary stopped.", is announced.
+- Stop ends the stream and its timer. INP during the stream has not been measured with DevTools in this session.
+
+### Contrast, dark theme and keyboard
+
+- [`contrast.ts`](apps/web/src/lib/contrast.ts) computes the WCAG 2.2 contrast ratio. [`tokens.contrast.test.ts`](apps/web/src/styles/tokens.contrast.test.ts) reads `tokens.css` and checks every colour pair the stylesheets use, in both themes: text at 4.5:1, borders and focus rings at 3:1.
+- [`tokens.css`](apps/web/src/styles/tokens.css) has dark tokens under `prefers-color-scheme: dark`.
+- Under `prefers-reduced-motion: reduce`, transitions are off (`0s`) and animations end at once (decision D44).
+- [`bonus4.spec.ts`](tests/e2e/bonus4.spec.ts) runs the feed, the streak page and the sign-in dialog in the light and the dark theme. It checks that:
+  - every visible control is at least 44 by 44 CSS pixels;
+  - Tab and Shift+Tab reach every enabled control and cycle without a trap;
+  - each focus stop has an outline of at least 2 px;
+  - Escape closes the dialog and returns focus to its opener;
+  - no animation is running under reduced motion.
+- Lighthouse in the dark theme has not been run here.
+
 ## Hiring skills and where this repository shows them (Exercise 3.2)
 
 The six skill names come from slide 16 of the Lab 6 slides. The table says which files show each one and what is not covered. A linked file shows that the code exists, not that it has run against a real service.
@@ -335,6 +397,5 @@ Any person, club or post that appears in this project is synthetic sample data a
 - Checked by hand against real services on a local machine, with screenshots in [`docs/evidence/Ex_Lab6`](docs/evidence/Ex_Lab6): Firebase sign-up and sign-in, posts stored in MongoDB, realtime inserts through Pusher, the signed upload and the refusal of an expired signature, 401 and 400 refusals, the avatar route, and the agent with Gemini (one change approved, one denied).
 - Also checked there: Claude Code as an MCP host lists the audit server's two tools, a Playwright MCP snapshot of the feed, LCP and INP through DevTools MCP on the development server, and a Lighthouse run on the local production build (Accessibility 100, Best Practices 100).
 - Not yet done: a session with the MCP Inspector. The checks above were made once, by hand; the automated tests still replace every external service with a fake.
-- The API has no rate limit and no security header middleware.
 - Nothing is deployed. The Sentry code runs only with a DSN, and no Sentry event has been checked here.
 - Homework 3 has been checked only with automated tests and mocked services: the matches API against a real MongoDB, the `matchday` realtime channel, Sentry, Lighthouse and the CI run on GitHub are not verified.
