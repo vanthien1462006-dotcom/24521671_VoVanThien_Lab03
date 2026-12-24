@@ -12,6 +12,12 @@ const apiBaseUrl = z.preprocess(
     .optional(),
 )
 
+const DEFAULT_TRACES_SAMPLE_RATE = 0.1
+const sampleRate = z.preprocess(
+  emptyToUndefined,
+  z.coerce.number().min(0).max(1).optional(),
+)
+
 const PublicEnvSchema = z
   .object({
     VITE_API_BASE_URL: apiBaseUrl,
@@ -22,6 +28,7 @@ const PublicEnvSchema = z
     VITE_PUSHER_KEY: optional,
     VITE_PUSHER_CLUSTER: optional,
     VITE_SENTRY_DSN: optional,
+    VITE_SENTRY_TRACES_SAMPLE_RATE: sampleRate,
   })
   .superRefine((env, ctx) => {
     if (env.VITE_PUSHER_KEY !== undefined && env.VITE_PUSHER_CLUSTER === undefined) {
@@ -43,6 +50,8 @@ export interface PublicConfig {
   }
   pusher: { key: string; cluster: string } | undefined
   sentryDsn: string | undefined
+  /** Share of page loads that send a performance trace, 0 to 1. Defaults to 0.1. */
+  sentryTracesSampleRate: number
 }
 
 /**
@@ -69,6 +78,7 @@ export function parseEnv(record: Record<string, unknown>): PublicConfig {
         ? { key: env.VITE_PUSHER_KEY, cluster: env.VITE_PUSHER_CLUSTER }
         : undefined,
     sentryDsn: env.VITE_SENTRY_DSN,
+    sentryTracesSampleRate: env.VITE_SENTRY_TRACES_SAMPLE_RATE ?? DEFAULT_TRACES_SAMPLE_RATE,
   }
 }
 

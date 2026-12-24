@@ -83,4 +83,18 @@ describe('parseEnv', () => {
   it('requires the Pusher cluster when a Pusher key is set', () => {
     expect(() => parseEnv({ ...required, VITE_PUSHER_KEY: 'pusher-key' })).toThrowError(/VITE_PUSHER_CLUSTER/)
   })
+
+  it('reads the Sentry traces sample rate, defaulting to 0.1', () => {
+    expect(parseEnv(required).sentryTracesSampleRate).toBe(0.1)
+    expect(parseEnv({ ...required, VITE_SENTRY_TRACES_SAMPLE_RATE: '' }).sentryTracesSampleRate).toBe(0.1)
+    expect(parseEnv({ ...required, VITE_SENTRY_TRACES_SAMPLE_RATE: '0.25' }).sentryTracesSampleRate).toBe(0.25)
+    expect(parseEnv({ ...required, VITE_SENTRY_TRACES_SAMPLE_RATE: '0' }).sentryTracesSampleRate).toBe(0)
+  })
+
+  it('rejects a traces sample rate outside 0 to 1 or not a number, naming only the variable', () => {
+    for (const value of ['1.5', '-0.1', 'often']) {
+      expect(() => parseEnv({ ...required, VITE_SENTRY_TRACES_SAMPLE_RATE: value }), value).toThrow(/VITE_SENTRY_TRACES_SAMPLE_RATE/)
+    }
+  })
 })
+
