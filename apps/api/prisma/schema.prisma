@@ -1,0 +1,9 @@
+// Relational data for Bonus 2 (TASK_DECOMPOSITION 13.5.1). Prisma 7: the URL is in prisma.config.ts.
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
