@@ -2,6 +2,7 @@ import cors from 'cors'
 import express from 'express'
 import type { Express } from 'express'
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.ts'
+import { securityHeaders } from './middleware/securityHeaders.ts'
 
 const JSON_BODY_LIMIT = '16kb'
 
@@ -18,6 +19,7 @@ export function createApp(options: AppOptions = {}): Express {
   const app = express()
 
   app.disable('x-powered-by')
+  app.use(securityHeaders())
   if (options.trustProxy !== undefined) {
     app.set('trust proxy', options.trustProxy)
   }
