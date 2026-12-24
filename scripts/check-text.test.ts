@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { checkAgentsCommands, checkFiles, checkRepository, formatViolation, matchesPathspec } from './check-text.ts'
+import { checkAgentsCommands, checkFiles, checkLockfile, checkRepository, formatViolation, matchesPathspec } from './check-text.ts'
 import type { SourceFile } from './check-text.ts'
 
 // Anything that looks like a secret or a banned snippet is assembled at run time,
@@ -196,11 +196,47 @@ describe('checkAgentsCommands', () => {
 
   it('flags an npm run command that is not in package.json, with its line', () => {
     const violations = checkAgentsCommands('intro\nRun `npm run build:all` now\n', scripts)
-    expect(violations).toEqual([{ file: 'AGENTS.md', line: 2, rule: 'C9', match: 'npm run build:all' }])
+    expect(violations).toEqual([{ file: 'AGENTS.md', line: 2, rule: 'C10', match: 'npm run build:all' }])
   })
 
   it('does not treat a workspace flag as part of the script name', () => {
     expect(checkAgentsCommands('`npm run typecheck -w apps/web`', scripts)).toEqual([])
+  })
+})
+
+describe('checkLockfile', () => {
+  // Built at run time so this file never holds the lockfile key it looks for.
+  const v1Key = ['node_modules', '@modelcontextprotocol', 'sdk'].join('/')
+
+  function lockfile(packages: Record<string, unknown>): string {
+    return JSON.stringify({ name: 'demo', lockfileVersion: 3, packages }, null, 2)
+  }
+
+  it('accepts a lockfile with only the MCP v2 packages', () => {
+    const text = lockfile({ 'node_modules/@modelcontextprotocol/server': { version: '2.5.0' } })
+    expect(checkLockfile(text)).toEqual([])
+  })
+
+  it('flags the MCP v1 SDK as an installed package, with its line', () => {
+    const text = lockfile({ 'node_modules/zod': { version: '4.6.7' }, [v1Key]: { version: '1.25.2' } })
+    const line = text.split('\n').findIndex((row) => row.includes(`"${v1Key}"`)) + 1
+    expect(checkLockfile(text)).toEqual([{ file: 'package-lock.json', line, rule: 'C9', match: `"${v1Key}"` }])
+  })
+
+  it('flags the SDK nested under another package too', () => {
+    const text = lockfile({ [`node_modules/@google/genai/${v1Key}`]: { version: '1.25.2' } })
+    expect(checkLockfile(text).map((violation) => violation.rule)).toEqual(['C9'])
+  })
+
+  it('does not flag an optional peer declaration that names the SDK', () => {
+    const text = lockfile({
+      'node_modules/@google/genai': {
+        version: '3.12.0',
+        peerDependencies: { '@modelcontextprotocol/sdk': '^1.25.2' },
+        peerDependenciesMeta: { '@modelcontextprotocol/sdk': { optional: true } },
+      },
+    })
+    expect(checkLockfile(text)).toEqual([])
   })
 })
 
@@ -256,7 +292,17 @@ describe('checkRepository', () => {
       'package.json': JSON.stringify({ scripts: { lint: 'eslint .' } }),
       'AGENTS.md': 'Run `npm run lint` and `npm run missing`.\n',
     })
-    expect(found(root)).toEqual(['C9:AGENTS.md'])
+    expect(found(root)).toEqual(['C10:AGENTS.md'])
+  })
+
+  it('checks the root package-lock.json for the MCP v1 SDK', () => {
+    const v1Key = ['node_modules', '@modelcontextprotocol', 'sdk'].join('/')
+    const root = repository({ 'package-lock.json': JSON.stringify({ packages: { [v1Key]: { version: '1.0.0' } } }) })
+    expect(found(root)).toEqual(['C9:package-lock.json'])
+  })
+
+  it('passes on this repository lockfile', () => {
+    expect(checkLockfile(readFileSync(join(process.cwd(), 'package-lock.json'), 'utf8'))).toEqual([])
   })
 
   it('fails loudly outside a git repository instead of passing', () => {

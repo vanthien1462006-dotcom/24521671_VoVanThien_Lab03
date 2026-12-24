@@ -1,6 +1,7 @@
 /**
  * The repository's text and secret checks (C1-C8 of TASK_DECOMPOSITION.md 9.8),
- * plus C9: every `npm run` command written in AGENTS.md exists.
+ * C9: the MCP v1 SDK is not installed (no lockfile entry), and
+ * C10: every `npm run` command written in AGENTS.md exists (D40).
  *
  * It reads tracked and untracked files, skips ignored ones, and only ever reads
  * text. This file is scanned too, so patterns are written not to match themselves.
@@ -141,8 +142,26 @@ export function checkAgentsCommands(
   agentsText.split(/\r?\n/).forEach((line, index) => {
     for (const match of line.matchAll(/npm run ([A-Za-z0-9][A-Za-z0-9:_-]*)/g)) {
       if (!Object.hasOwn(scripts, match[1] ?? '')) {
-        violations.push({ file: 'AGENTS.md', line: index + 1, rule: 'C9', match: match[0] })
+        violations.push({ file: 'AGENTS.md', line: index + 1, rule: 'C10', match: match[0] })
       }
+    }
+  })
+  return violations
+}
+
+/** An installed copy of the v1 SDK, at the top level or nested, as a lockfile `packages` key. */
+const V1_SDK_ENTRY = /"(?:[^"]*\/)?node_modules\/@modelcontextprotocol\/sdk"\s*:/
+
+/**
+ * C9 (D29): `@modelcontextprotocol/sdk` never enters `package-lock.json`. Only an installed
+ * package key counts; an optional peer declaration that names the SDK is not an install.
+ */
+export function checkLockfile(lockText: string): Violation[] {
+  const violations: Violation[] = []
+  lockText.split(/\r?\n/).forEach((line, index) => {
+    const match = V1_SDK_ENTRY.exec(line)
+    if (match) {
+      violations.push({ file: 'package-lock.json', line: index + 1, rule: 'C9', match: match[0].replace(/\s*:$/, '') })
     }
   })
   return violations
@@ -189,8 +208,10 @@ function readScripts(files: readonly SourceFile[]): Record<string, unknown> {
 export function checkRepository(rootDir: string): Violation[] {
   const files = listRepositoryFiles(rootDir)
   const agents = files.find((file) => file.path === 'AGENTS.md')
+  const lockfile = files.find((file) => file.path === 'package-lock.json')
   return [
     ...checkFiles(files),
+    ...(lockfile === undefined ? [] : checkLockfile(lockfile.content)),
     ...(agents === undefined ? [] : checkAgentsCommands(agents.content, readScripts(files))),
   ]
 }
