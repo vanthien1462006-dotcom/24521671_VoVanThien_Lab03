@@ -10,6 +10,7 @@ import { startPostsChangeStream } from './realtime/postsChangeStream.ts'
 import type { PostsChangeStreamHandle } from './realtime/postsChangeStream.ts'
 import { createPusherPublisher } from './realtime/pusher.ts'
 import { createAvatarRouter } from './routes/avatar.ts'
+import { createMatchesRouter, createMongoMatchesRepository } from './routes/matches.ts'
 import { createMediaRouter } from './routes/media.ts'
 import { createMongoPostsRepository, createPostsRouter } from './routes/posts.ts'
 
@@ -59,6 +60,7 @@ async function main(): Promise<void> {
           repository: createMongoPostsRepository(),
         }),
       )
+      instance.use(createMatchesRouter({ verifyToken, repository: createMongoMatchesRepository() }))
     },
   })
 
