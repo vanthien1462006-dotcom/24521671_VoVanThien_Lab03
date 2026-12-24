@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { lstat, readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { basename, join, relative } from 'node:path'
-import { acceptedContent, inputRequired, inputResponse, McpServer } from '@modelcontextprotocol/server'
+import { acceptedContent, CLIENT_CAPABILITIES_META_KEY, inputRequired, inputResponse, McpServer } from '@modelcontextprotocol/server'
 import * as z from 'zod/v4'
 import { findUnignoredEnvFiles, PathOutsideRootError, resolveInsideRoot } from '@uits3t/mcp-audit-server'
 import { SERVER_INFO } from './index.ts'
@@ -265,6 +265,18 @@ async function resolvePatchTarget(rootDir: string, requested: string): Promise<{
   return { full, shown }
 }
 
+/**
+ * Whether the client can show an elicitation form. On the 2026-07-28 protocol the client declares its
+ * capabilities in every request's envelope; on a 2025 connection they come from `initialize`.
+ */
+function clientCanElicit(server: McpServer, envelope: unknown): boolean {
+  const declared: unknown =
+    typeof envelope === 'object' && envelope !== null && CLIENT_CAPABILITIES_META_KEY in envelope
+      ? Reflect.get(envelope, CLIENT_CAPABILITIES_META_KEY)
+      : server.server.getClientCapabilities()
+  return typeof declared === 'object' && declared !== null && Reflect.get(declared, 'elicitation') !== undefined
+}
+
 function hashOf(text: string): string {
   return createHash('sha256').update(text).digest('hex')
 }
@@ -353,7 +365,7 @@ export function createDevAgentServer(options: DevAgentServerOptions): McpServer 
           throw error instanceof DiffMatchError ? new ToolFailure(error.message) : error
         }
         // Fail closed: without elicitation there is no human to approve, so nothing is written.
-        if (server.server.getClientCapabilities()?.elicitation === undefined) {
+        if (!clientCanElicit(server, ctx.mcpReq.envelope)) {
           throw new ToolFailure('This client cannot ask a human to approve the change, so nothing was written.')
         }
 
