@@ -46,7 +46,7 @@ Logged 2026-11-12 20:21, task H2-T17 (WBS row H2-T17).
 
 ## Lab 6
 
-Prompts are quoted as typed, in Vietnamese, from the author's session transcript, with an English translation. Verification is command or test output; no screenshot belongs to these entries. The section holds every real defect found in the Lab 6 exercises, homeworks and bonus homeworks: Failures #04 to #17.
+Prompts are quoted as typed, in Vietnamese, from the author's session transcript, with an English translation. Verification is command or test output; no screenshot belongs to these entries. The section holds every real defect found in the Lab 6 exercises, homeworks and bonus homeworks: Failures #04 to #20.
 
 ## Failure #04: the text and secret checks in the spec could not run
 
@@ -347,3 +347,61 @@ violations: z.array(z.object({ rule: z.string(), role: z.string(), name: z.strin
 **Verification:** the model compared the two schemas (`grep -n "RouteViolation = " -A6 packages/mcp-dev-agent/src/schemas.ts`) before committing and saw `name: z.string().optional()`.
 
 **Engineering Fix:** `name: z.string().optional()` in `AuditPreviewRouteOutput`, committed in 9c203a9. All 31 package tests and the gate passed afterwards.
+
+## Failure #18: the first web CSP broke on Zod's eval probe
+
+Date: 2026-12-24. Work item: L6B4-T04 (caught before commit 6590ac6).
+
+**Prompt:** "Tiếp tục làm chính xác các phần còn lại nhé, xong bonus này thì cứ tiếp tục qua cái tiếp theo không cần chờ tôi yêu cầu, các gì cần quyết định thì cứ theo recommend mà chọn nhé" (Carry on and finish the remaining parts exactly; after this bonus go on to the next one without waiting; take the recommended option for any decision.)
+
+**AI Code:** the first version of `buildCspPolicy` in `apps/web/src/lib/cspPolicy.ts` set `script-src 'self'` and nothing else was changed in the web app.
+
+**Bug:** Zod 4 calls `Function('')` once to find out whether it may compile fast parsers. Under a policy without `'unsafe-eval'` that call raises a `securitypolicyviolation` event (`script-src eval`) on every page load. Zod falls back to its slow path, so the page still worked, but the policy reported a violation in production.
+
+**Root cause:** the model wrote the policy from the list of network hosts and did not check what the bundled libraries do at run time.
+
+**Verification:** the new smoke check in `tests/e2e/smoke.spec.ts` failed with `+ "script-src eval"`. `grep` on the built bundle found `try{return Function(``),!0}catch{return!1}` from Zod's `allowsEval`.
+
+**Engineering Fix:** `apps/web/src/lib/zodConfig.ts` calls `z.config({ jitless: true })` and is the first import of `main.tsx`. `zodConfig.test.ts` failed before the module existed (`expected undefined to be true`) and passes now. The smoke test passed and the change was committed in 6590ac6.
+
+## Failure #19: the reduced-motion reset created transitions nobody asked for
+
+Date: 2026-12-24. Work item: L6B4-T09 (fixed in commit a19cdc7; the reset came from commit 113c80c on 2026-12-11).
+
+**Prompt:** the same instruction as Failure #18.
+
+**AI Code:** `apps/web/src/styles/reset.css`, written in an earlier AI session:
+
+```css
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; }
+}
+```
+
+**Bug:** `transition-property` defaults to `all`, so giving every element a non-zero duration turns every style change into a transition, for example the focus outline of each input. In headless Chromium those 0.01 ms outline transitions stayed `running`, so the Bonus 4 check "no running animation under reduced motion" failed in the sign-in dialog. The rule meant to remove motion added transitions instead.
+
+**Root cause:** the snippet copied a common "near zero" pattern meant for animations, which need `animationend`, and applied it to transitions, which need no such event.
+
+**Verification:** `document.getAnimations()` after a Tab walk in the dialog listed `CSSTransition` objects on `input[name=email]` for `outline-color` and `outline-offset`, still `running` after one second. The two auth-dialog tests of `tests/e2e/bonus4.spec.ts` failed, and passed after the fix.
+
+**Engineering Fix:** `transition-duration: 0s !important` (decision D44, docs commit 218e07a), committed with the spec in a19cdc7. The gate passed: 926 unit tests and 33 end-to-end tests.
+
+## Failure #20: the keyboard check counted a disabled textarea as a Tab stop
+
+Date: 2026-12-24. Work item: L6B4-T09 (caught before commit a19cdc7).
+
+**Prompt:** the same instruction as Failure #18.
+
+**AI Code:** the first `tabbableCount` helper in `tests/e2e/bonus4.spec.ts`:
+
+```ts
+const disabled = element instanceof HTMLButtonElement || element instanceof HTMLInputElement ? element.disabled : false
+```
+
+**Bug:** a disabled `<textarea>` (the caption field while signed out) was counted as a control Tab must reach, so the feed test failed with "Expected: >= 18, Received: 17" although the page was correct.
+
+**Root cause:** the model listed two element types by hand instead of asking the browser with `:disabled`.
+
+**Verification:** the helper was changed to name the missing elements, and the failure then showed `textarea ... disabled=""`.
+
+**Engineering Fix:** the filter uses `element.matches(':disabled')`. All 10 Bonus 4 end-to-end tests passed, and the spec was committed in a19cdc7.
