@@ -23,6 +23,7 @@ import type { EvidenceDraft, SubmitAnswer } from './EvidenceUploadForm.tsx'
 import { PostStream } from './PostStream.tsx'
 import type { PendingCardView } from './PostStream.tsx'
 import { StoriesCarousel } from './StoriesCarousel.tsx'
+import { AiSummaryPanel } from './AiSummaryPanel.tsx'
 import styles from './FeedPage.module.css'
 
 export interface FeedPageProps {
@@ -336,6 +337,7 @@ export function FeedPage({ signedIn, apiBaseUrl, pusherConfig }: FeedPageProps) 
       <p className={styles.label}>{SAMPLE_DATA_LABEL} Stories are always sample data.</p>
       <StoriesCarousel stories={SAMPLE_STORIES} />
       <EvidenceUploadForm signedIn={signedIn} onSubmit={submitPost} />
+      <AiSummaryPanel />
       {status === 'loading' ? <output className={styles.notice}>Loading posts…</output> : null}
       {usingSamples ? (
         <output className={styles.notice}>
