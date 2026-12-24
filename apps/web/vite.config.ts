@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
+import { cspMetaPlugin } from './src/lib/cspPolicy.ts'
 
 const ENV_DIR = '../../'
 
@@ -8,7 +9,8 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, ENV_DIR, 'VITE_')
   return {
     envDir: ENV_DIR,
-    plugins: [react()],
+    // The CSP meta tag is added to the production build only (D33, D43).
+    plugins: [react(), cspMetaPlugin(env)],
     server: {
       port: 5173,
       proxy: {
