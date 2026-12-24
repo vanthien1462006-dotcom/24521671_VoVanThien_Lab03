@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fetchPosts } from './api.ts'
+import { fetchMatches, fetchPosts } from './api.ts'
 import type { FetchLike } from './api.ts'
 
 const post = {
@@ -63,3 +63,32 @@ describe('fetchPosts', () => {
     await expect(fetchPosts({ fetchImpl })).rejects.toBe(abort)
   })
 })
+
+describe('fetchMatches', () => {
+  const match = {
+    _id: 'match-1',
+    matchday: 1,
+    opponent: 'Riverside (sample)',
+    result: 'L',
+    goalsFor: 0,
+    goalsAgainst: 1,
+    playedAt: '2026-09-19T14:00:00.000Z',
+    createdAt: '2026-09-19T16:00:00.000Z',
+  }
+
+  it('calls the matches route with the base URL and signal and returns parsed matches', async () => {
+    const controller = new AbortController()
+    const fetchImpl = vi.fn<FetchLike>(() => Promise.resolve(fakeResponse([match])))
+    const matches = await fetchMatches({ fetchImpl, baseUrl: 'https://api.example.invalid', signal: controller.signal })
+    expect(fetchImpl).toHaveBeenCalledWith('https://api.example.invalid/api/v2/matches', { signal: controller.signal })
+    expect(matches).toEqual([
+      { _id: 'match-1', matchday: 1, opponent: 'Riverside (sample)', result: 'L', goalsFor: 0, goalsAgainst: 1, playedAt: '2026-09-19T14:00:00.000Z' },
+    ])
+  })
+
+  it('throws on a non-ok status and on an invalid payload', async () => {
+    await expect(fetchMatches({ fetchImpl: () => Promise.resolve(fakeResponse([], { ok: false, status: 500 })) })).rejects.toThrow(/500/)
+    await expect(fetchMatches({ fetchImpl: () => Promise.resolve(fakeResponse([{ ...match, result: 'W' }])) })).rejects.toThrow(/invalid/)
+  })
+})
+
