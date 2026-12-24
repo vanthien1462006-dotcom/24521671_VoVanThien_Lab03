@@ -2,6 +2,7 @@ import * as z from 'zod/v4'
 
 const DEFAULT_PORT = 3001
 const DEFAULT_UPLOAD_FOLDER = 'evidence-feed'
+const DEFAULT_SIGN_RATE_LIMIT = 10
 
 const required = z.string().min(1)
 const emptyToUndefined = (value: unknown): unknown => (value === '' ? undefined : value)
@@ -21,6 +22,13 @@ const ApiEnvSchema = z
     CLOUDINARY_API_KEY: required,
     CLOUDINARY_API_SECRET: required,
     CLOUDINARY_UPLOAD_FOLDER: optional,
+    // Bonus 2. Without DATABASE_URL moderation answers 503; without REDIS_URL the limiter is in memory.
+    DATABASE_URL: z.preprocess(emptyToUndefined, z.string().regex(/^postgres(ql)?:\/\//, 'must be a postgresql:// URL').optional()),
+    REDIS_URL: z.preprocess(emptyToUndefined, z.string().regex(/^rediss?:\/\//, 'must be a redis:// or rediss:// URL').optional()),
+    SIGN_RATE_LIMIT_PER_MINUTE: z.preprocess(
+      emptyToUndefined,
+      z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(1000)).optional(),
+    ),
   })
   .superRefine((env, ctx) => {
     const names = ['PUSHER_APP_ID', 'PUSHER_KEY', 'PUSHER_SECRET', 'PUSHER_CLUSTER'] as const
@@ -42,6 +50,9 @@ export interface ApiConfig {
   mongodbUri: string
   pusher: { appId: string; key: string; secret: string; cluster: string } | undefined
   cloudinary: { cloudName: string; apiKey: string; apiSecret: string; uploadFolder: string }
+  databaseUrl: string | undefined
+  redisUrl: string | undefined
+  signRateLimitPerMinute: number
 }
 
 function parsePort(value: string | undefined): number {
@@ -83,6 +94,9 @@ export function parseApiEnv(record: Record<string, string | undefined>): ApiConf
       apiSecret: env.CLOUDINARY_API_SECRET,
       uploadFolder: env.CLOUDINARY_UPLOAD_FOLDER ?? DEFAULT_UPLOAD_FOLDER,
     },
+    databaseUrl: env.DATABASE_URL,
+    redisUrl: env.REDIS_URL,
+    signRateLimitPerMinute: env.SIGN_RATE_LIMIT_PER_MINUTE ?? DEFAULT_SIGN_RATE_LIMIT,
   }
 }
 

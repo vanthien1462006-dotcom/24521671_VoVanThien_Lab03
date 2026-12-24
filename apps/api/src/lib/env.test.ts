@@ -17,6 +17,9 @@ describe('parseApiEnv', () => {
     expect(config.mongodbUri).toBe(required.MONGODB_URI)
     expect(config.trustProxy).toBeUndefined()
     expect(config.pusher).toBeUndefined()
+    expect(config.databaseUrl).toBeUndefined()
+    expect(config.redisUrl).toBeUndefined()
+    expect(config.signRateLimitPerMinute).toBe(10)
     expect(config.cloudinary).toEqual({
       cloudName: 'sample-cloud',
       apiKey: 'sample-key',
@@ -82,5 +85,36 @@ describe('parseApiEnv', () => {
     }
     expect(parseApiEnv({ ...required, ...pusher }).pusher).toEqual({ appId: '1', key: 'k', secret: 's', cluster: 'c' })
     expect(() => parseApiEnv({ ...required, PUSHER_KEY: 'k' })).toThrowError(/PUSHER_APP_ID/)
+  })
+
+  it('reads DATABASE_URL, REDIS_URL and SIGN_RATE_LIMIT_PER_MINUTE (Bonus 2)', () => {
+    const config = parseApiEnv({
+      ...required,
+      DATABASE_URL: 'postgresql://user:pw@127.0.0.1:5432/lab6',
+      REDIS_URL: 'redis://127.0.0.1:6379',
+      SIGN_RATE_LIMIT_PER_MINUTE: '25',
+    })
+    expect(config.databaseUrl).toBe('postgresql://user:pw@127.0.0.1:5432/lab6')
+    expect(config.redisUrl).toBe('redis://127.0.0.1:6379')
+    expect(config.signRateLimitPerMinute).toBe(25)
+    expect(parseApiEnv({ ...required, DATABASE_URL: '', REDIS_URL: '' }).databaseUrl).toBeUndefined()
+  })
+
+  it('rejects a non-postgres DATABASE_URL, a non-redis REDIS_URL and a bad limit, naming them without values', () => {
+    for (const [name, value] of [
+      ['DATABASE_URL', 'mysql://user:topsecret@host/db'],
+      ['REDIS_URL', 'https://topsecret.example'],
+      ['SIGN_RATE_LIMIT_PER_MINUTE', '0'],
+      ['SIGN_RATE_LIMIT_PER_MINUTE', 'ten'],
+    ] as const) {
+      let message = ''
+      try {
+        parseApiEnv({ ...required, [name]: value })
+      } catch (error) {
+        message = error instanceof Error ? error.message : ''
+      }
+      expect(message, `${name}=${value}`).toContain(name)
+      expect(message).not.toContain('topsecret')
+    }
   })
 })
