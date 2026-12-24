@@ -74,3 +74,47 @@
   font-size: 0.875rem;
   font-weight: 600;
 }
+
+/* State is always named in text (alert, "Pending sync", "Posting…"); the border only adds to it. */
+.card[data-status='failed'] {
+  border-style: solid;
+  border-color: var(--color-error);
+  border-inline-start-width: var(--space-1);
+  background: var(--color-bg);
+}
+
+.card[data-status='failed'] .image {
+  opacity: 0.5;
+}
+
+.card[data-status='queued'] {
+  border-style: dotted;
+  border-width: 2px;
+}
+
+.actions button {
+  min-block-size: var(--target-min);
+  min-inline-size: var(--target-min);
+}
+
+.actions button[aria-label='Retry post'] {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card[data-status='sending'] .image {
+    animation: pending-pulse 1.6s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes pending-pulse {
+  from {
+    opacity: 0.7;
+  }
+
+  to {
+    opacity: 0.45;
+  }
+}
