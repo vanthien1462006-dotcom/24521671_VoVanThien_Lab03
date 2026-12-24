@@ -1,6 +1,9 @@
 import { Router } from 'express'
 import type { RequestHandler } from 'express'
 import { createIdempotently } from '../lib/idempotency.ts'
+import { detectImageType } from '../lib/imageSignature.ts'
+import { ReadHeadBytesError, readHeadBytes } from '../lib/readHeadBytes.ts'
+import type { FetchLike } from '../lib/readHeadBytes.ts'
 import { createPostSchema } from '../lib/mediaSchemas.ts'
 import { PostModel } from '../models/Post.ts'
 
@@ -98,9 +101,11 @@ export interface PostsRouterOptions {
   /** The Cloudinary cloud whose URLs are accepted as media. */
   cloudName: string
   repository: PostsRepository
+  /** Reads the first 16 bytes of the posted Cloudinary file (D34). Production passes the global fetch. */
+  fetchMedia: FetchLike
 }
 
-export function createPostsRouter({ verifyToken, cloudName, repository }: PostsRouterOptions): Router {
+export function createPostsRouter({ verifyToken, cloudName, repository, fetchMedia }: PostsRouterOptions): Router {
   const router = Router()
   const createSchema = createPostSchema(cloudName)
 
@@ -118,6 +123,23 @@ export function createPostsRouter({ verifyToken, cloudName, repository }: PostsR
       return
     }
     const username = user.name
+    // The browser uploaded straight to Cloudinary, so the API checks the file's own first bytes
+    // here; a type the client claimed is never trusted (D34). Unreadable bytes refuse the post (D42).
+    let head: Uint8Array
+    try {
+      head = await readHeadBytes(input.mediaUrl, { fetch: fetchMedia, cloudName })
+    } catch (error) {
+      if (error instanceof ReadHeadBytesError) {
+        console.error(`Media sniff failed: ${error.reason}`)
+        res.status(502).json({ error: 'Media could not be checked' })
+        return
+      }
+      throw error
+    }
+    if (detectImageType(head) === null) {
+      res.status(400).json({ error: 'Media is not a JPEG, PNG or WebP image' })
+      return
+    }
     const { clientRequestId } = input
     const outcome = await createIdempotently({
       clientRequestId,

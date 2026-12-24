@@ -32,7 +32,7 @@ export const SignResponseSchema = z
 export type SignResponse = z.infer<typeof SignResponseSchema>
 
 /** True only for an https URL on res.cloudinary.com (no port, no credentials) whose first path segment is the cloud. */
-function isCloudinaryUrlOf(cloudName: string, value: string): boolean {
+export function isCloudinaryUrlOf(cloudName: string, value: string): boolean {
   let url: URL
   try {
     url = new URL(value)

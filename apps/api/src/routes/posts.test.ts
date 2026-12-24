@@ -4,6 +4,7 @@ import { createApp } from '../app.ts'
 import { createVerifyFirebaseToken } from '../middleware/verifyFirebaseToken.ts'
 import { createPostsRouter } from './posts.ts'
 import type { NewPost, PostRecord, PostsRepository } from './posts.ts'
+import type { FetchLike } from '../lib/readHeadBytes.ts'
 
 const CLOUD = 'sample-cloud'
 const MEDIA_URL = 'https://res.cloudinary.com/sample-cloud/image/upload/v1/evidence-feed/a.jpg'
@@ -50,9 +51,24 @@ function createFakeRepository(initial: PostRecord[] = []) {
 
 const REQUEST_ID = '0f8fad5b-d9cb-469f-a165-70867728950e'
 
+const JPEG_HEAD = [0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01]
+const PNG_HEAD = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52]
+const WEBP_HEAD = [0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20]
+// A Windows executable: 'MZ' followed by the DOS header.
+const MZ_HEAD = [0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0xff, 0xff, 0x00, 0x00]
+
+/** A fake fetch that serves the given leading bytes followed by a long tail. */
+function bytesFetch(head: number[]) {
+  return vi.fn<FetchLike>(() => {
+    const body = new Uint8Array(1024)
+    body.set(head)
+    return Promise.resolve(new Response(body, { status: 200 }))
+  })
+}
+
 const closers: Array<() => Promise<void>> = []
 
-async function start(repository: PostsRepository) {
+async function start(repository: PostsRepository, fetchMedia: FetchLike = bytesFetch(JPEG_HEAD)) {
   const verify = createVerifyFirebaseToken((token) => {
     if (token === 'good-token') {
       return Promise.resolve({ uid: 'uid-token', name: 'token_user' })
@@ -64,7 +80,7 @@ async function start(repository: PostsRepository) {
   })
   const app = createApp({
     registerRoutes: (instance) => {
-      instance.use(createPostsRouter({ verifyToken: verify, cloudName: CLOUD, repository }))
+      instance.use(createPostsRouter({ verifyToken: verify, cloudName: CLOUD, repository, fetchMedia }))
     },
   })
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
@@ -165,6 +181,57 @@ describe('POST /api/v2/posts', () => {
     const response = await post(url, { caption: 'hi', mediaUrl: MEDIA_URL })
     expect(response.status).toBe(500)
     expect(await response.text()).not.toContain('hunter2')
+  })
+})
+
+describe('POST /api/v2/posts magic-byte sniff (D34, D42)', () => {
+  it.each([
+    ['JPEG', JPEG_HEAD],
+    ['PNG', PNG_HEAD],
+    ['WebP', WEBP_HEAD],
+  ])('accepts a %s file and fetches only the posted Cloudinary URL', async (_label, head) => {
+    const { repository, create } = createFakeRepository()
+    const fetchMedia = bytesFetch(head)
+    const url = await start(repository, fetchMedia)
+    expect((await post(url, { caption: 'hi', mediaUrl: MEDIA_URL })).status).toBe(201)
+    expect(fetchMedia).toHaveBeenCalledTimes(1)
+    expect(fetchMedia.mock.calls[0]?.[0]).toBe(MEDIA_URL)
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['MZ executable', MZ_HEAD],
+    ['HTML', [...Buffer.from('<!doctype html><h')]],
+    ['empty', []],
+  ])('answers 400 for %s bytes and never writes', async (_label, head) => {
+    const { repository, create } = createFakeRepository()
+    const url = await start(repository, bytesFetch(head))
+    const response = await post(url, { caption: 'hi', mediaUrl: MEDIA_URL })
+    expect(response.status).toBe(400)
+    expect(await response.json()).toEqual({ error: 'Media is not a JPEG, PNG or WebP image' })
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('answers 502 when the bytes cannot be read, and never writes', async () => {
+    const { repository, create } = createFakeRepository()
+    const url = await start(
+      repository,
+      vi.fn<FetchLike>(() => Promise.resolve(new Response('gone', { status: 404 }))),
+    )
+    const response = await post(url, { caption: 'hi', mediaUrl: MEDIA_URL })
+    expect(response.status).toBe(502)
+    expect(await response.json()).toEqual({ error: 'Media could not be checked' })
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('never fetches when the body or the token is invalid', async () => {
+    const { repository } = createFakeRepository()
+    const fetchMedia = bytesFetch(JPEG_HEAD)
+    const url = await start(repository, fetchMedia)
+    await post(url, { caption: 'hi', mediaUrl: 'https://evil.example/sample-cloud/a.jpg' })
+    await post(url, { caption: 'hi', mediaUrl: MEDIA_URL }, 'wrong')
+    await post(url, { caption: 'hi', mediaUrl: MEDIA_URL }, 'nameless-token')
+    expect(fetchMedia).not.toHaveBeenCalled()
   })
 })
 

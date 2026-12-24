@@ -142,6 +142,7 @@ async function main(): Promise<void> {
           verifyToken,
           cloudName: config.cloudinary.cloudName,
           repository: createMongoPostsRepository(),
+          fetchMedia: (input, init) => fetch(input, init),
         }),
       )
       instance.use(createMatchesRouter({ verifyToken, repository: createMongoMatchesRepository() }))

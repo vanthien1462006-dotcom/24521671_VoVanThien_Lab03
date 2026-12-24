@@ -29,11 +29,12 @@ async function start() {
     findByClientRequestId: vi.fn(() => Promise.resolve(null)),
   }
   const uploadAvatar = vi.fn(() => Promise.reject(new Error('upload must not run')))
+  const fetchMedia = vi.fn(() => Promise.reject(new Error('fetch must not run')))
   const app = createApp({
     registerRoutes: (instance) => {
       instance.use(createMediaRouter({ verifyToken, signing }))
       instance.use(createAvatarRouter({ verifyToken, uploadAvatar }))
-      instance.use(createPostsRouter({ verifyToken, cloudName: CLOUD, repository }))
+      instance.use(createPostsRouter({ verifyToken, cloudName: CLOUD, repository, fetchMedia }))
     },
   })
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
