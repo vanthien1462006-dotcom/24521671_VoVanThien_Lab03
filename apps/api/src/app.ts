@@ -7,8 +7,8 @@ import { securityHeaders } from './middleware/securityHeaders.ts'
 const JSON_BODY_LIMIT = '16kb'
 
 export interface AppOptions {
-  /** The single browser origin CORS allows, with no trailing slash. Without it no CORS header is sent. */
-  clientOrigin?: string
+  /** Exact browser origins CORS allows. Without them no CORS header is sent; never a wildcard. */
+  clientOrigins?: readonly string[]
   /** Number of reverse proxies in front of the API. Leave undefined when the API is reached directly. */
   trustProxy?: number
   /** Mounts routes before the 404 and error handlers. */
@@ -23,10 +23,10 @@ export function createApp(options: AppOptions = {}): Express {
   if (options.trustProxy !== undefined) {
     app.set('trust proxy', options.trustProxy)
   }
-  const { clientOrigin } = options
-  if (clientOrigin !== undefined) {
-    // A function, not a string: a string makes the package send the allowed origin to every caller.
-    app.use(cors({ origin: (origin, callback) => callback(null, origin === clientOrigin) }))
+  const allowed = new Set(options.clientOrigins ?? [])
+  if (allowed.size > 0) {
+    // A function, not a string or array: the header goes only to a listed caller, and a missing Origin gets none.
+    app.use(cors({ origin: (origin, callback) => callback(null, origin !== undefined && allowed.has(origin)) }))
   }
   app.use(express.json({ limit: JSON_BODY_LIMIT }))
 

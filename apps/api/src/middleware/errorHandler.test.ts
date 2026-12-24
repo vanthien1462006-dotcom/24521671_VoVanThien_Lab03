@@ -11,7 +11,7 @@ type Closer = () => Promise<void>
 const closers: Closer[] = []
 
 async function start(registerRoutes?: (app: Express) => void) {
-  const app = createApp({ clientOrigin: ORIGIN, ...(registerRoutes ? { registerRoutes } : {}) })
+  const app = createApp({ clientOrigins: [ORIGIN], ...(registerRoutes ? { registerRoutes } : {}) })
   const server = app.listen(0, '127.0.0.1')
   await new Promise<void>((resolve) => server.once('listening', () => resolve()))
   closers.push(() => new Promise<void>((resolve) => server.close(() => resolve())))

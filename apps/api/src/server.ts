@@ -130,7 +130,7 @@ async function main(): Promise<void> {
   }
 
   const app = createApp({
-    clientOrigin: config.clientOrigin,
+    clientOrigins: config.clientOrigins,
     ...(config.trustProxy !== undefined ? { trustProxy: config.trustProxy } : {}),
     registerRoutes: (instance) => {
       instance.use(createMediaRouter({ verifyToken, signing: config.cloudinary, signLimiter }))

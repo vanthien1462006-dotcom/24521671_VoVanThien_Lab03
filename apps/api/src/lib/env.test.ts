@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseApiEnv } from './env.ts'
 
 const required = {
-  CLIENT_ORIGIN: 'http://localhost:5173',
+  CLIENT_ORIGINS: 'http://localhost:5173',
   MONGODB_URI: 'mongodb://127.0.0.1:27017/example',
   CLOUDINARY_CLOUD_NAME: 'sample-cloud',
   CLOUDINARY_API_KEY: 'sample-key',
@@ -13,7 +13,7 @@ describe('parseApiEnv', () => {
   it('returns typed config with defaults', () => {
     const config = parseApiEnv(required)
     expect(config.port).toBe(3001)
-    expect(config.clientOrigin).toBe('http://localhost:5173')
+    expect(config.clientOrigins).toEqual(['http://localhost:5173'])
     expect(config.mongodbUri).toBe(required.MONGODB_URI)
     expect(config.trustProxy).toBeUndefined()
     expect(config.pusher).toBeUndefined()
@@ -54,26 +54,55 @@ describe('parseApiEnv', () => {
 
   it('throws an error listing every missing name', () => {
     expect(() => parseApiEnv({})).toThrowError(
-      /CLIENT_ORIGIN.*MONGODB_URI.*CLOUDINARY_CLOUD_NAME.*CLOUDINARY_API_KEY.*CLOUDINARY_API_SECRET/s,
+      /CLIENT_ORIGINS.*MONGODB_URI.*CLOUDINARY_CLOUD_NAME.*CLOUDINARY_API_KEY.*CLOUDINARY_API_SECRET/s,
     )
   })
 
   it('never puts a value in the error message', () => {
     try {
-      parseApiEnv({ ...required, MONGODB_URI: '', CLOUDINARY_API_SECRET: 'LEAK-ME-12345', CLIENT_ORIGIN: 'not-a-url' })
+      parseApiEnv({ ...required, MONGODB_URI: '', CLOUDINARY_API_SECRET: 'LEAK-ME-12345', CLIENT_ORIGINS: 'not-a-url' })
       expect.unreachable('should have thrown')
     } catch (error) {
       const message = (error as Error).message
       expect(message).toContain('MONGODB_URI')
-      expect(message).toContain('CLIENT_ORIGIN')
+      expect(message).toContain('CLIENT_ORIGINS')
       expect(message).not.toContain('LEAK-ME-12345')
       expect(message).not.toContain('not-a-url')
     }
   })
 
-  it('rejects a client origin with a path or trailing slash', () => {
-    expect(() => parseApiEnv({ ...required, CLIENT_ORIGIN: 'http://localhost:5173/' })).toThrowError(/CLIENT_ORIGIN/)
-    expect(() => parseApiEnv({ ...required, CLIENT_ORIGIN: 'http://localhost:5173/app' })).toThrowError(/CLIENT_ORIGIN/)
+  it('parses a comma-separated CLIENT_ORIGINS list, trimming spaces and dropping duplicates', () => {
+    const config = parseApiEnv({
+      ...required,
+      CLIENT_ORIGINS: 'https://lab6.example.com, http://localhost:5173,http://127.0.0.1:4173 ,https://lab6.example.com',
+    })
+    expect(config.clientOrigins).toEqual(['https://lab6.example.com', 'http://localhost:5173', 'http://127.0.0.1:4173'])
+  })
+
+  it('accepts the IPv6 loopback over http', () => {
+    expect(parseApiEnv({ ...required, CLIENT_ORIGINS: 'http://[::1]:5173' }).clientOrigins).toEqual(['http://[::1]:5173'])
+  })
+
+  it.each([
+    ['a trailing slash', 'http://localhost:5173/'],
+    ['a path', 'http://localhost:5173/app'],
+    ['a query', 'https://lab6.example.com?x=1'],
+    ['a wildcard', '*'],
+    ['a wildcard host', 'https://*.example.com'],
+    ['plain http to a public host', 'http://lab6.example.com'],
+    ['another scheme', 'ftp://lab6.example.com'],
+    ['credentials', 'https://user:pw@lab6.example.com'],
+    ['an empty entry', 'https://lab6.example.com,,http://localhost:5173'],
+    ['an empty list', ''],
+    ['an upper-case host', 'https://LAB6.example.com'],
+  ])('rejects CLIENT_ORIGINS with %s', (_label, value) => {
+    expect(() => parseApiEnv({ ...required, CLIENT_ORIGINS: value })).toThrowError(/CLIENT_ORIGINS/)
+  })
+
+  it('no longer reads CLIENT_ORIGIN', () => {
+    expect(() => parseApiEnv({ ...required, CLIENT_ORIGINS: undefined, CLIENT_ORIGIN: 'http://localhost:5173' })).toThrowError(
+      /CLIENT_ORIGINS/,
+    )
   })
 
   it('reads a complete Pusher configuration and rejects a partial one', () => {

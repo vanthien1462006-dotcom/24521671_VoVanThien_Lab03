@@ -8,10 +8,39 @@ const required = z.string().min(1)
 const emptyToUndefined = (value: unknown): unknown => (value === '' ? undefined : value)
 const optional = z.preprocess(emptyToUndefined, z.string().min(1).optional())
 
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+
+/** True for an exact origin: `https:` anywhere or `http:` on loopback, no path, no trailing slash, no wildcard. */
+function isAllowedOrigin(entry: string): boolean {
+  if (entry.includes('*')) {
+    return false
+  }
+  let url: URL
+  try {
+    url = new URL(entry)
+  } catch {
+    return false
+  }
+  // URL.origin drops a path, query, credentials and a trailing slash, and lower-cases the host,
+  // so an entry that differs from its own origin carried one of them.
+  if (url.origin !== entry) {
+    return false
+  }
+  return url.protocol === 'https:' || (url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname))
+}
+
+const ClientOrigins = z
+  .string()
+  .transform((value) => value.split(',').map((entry) => entry.trim()))
+  .refine((entries) => entries.every(isAllowedOrigin), {
+    message: 'must list https: or loopback http: origins without a path, trailing slash or wildcard',
+  })
+  .transform((entries) => [...new Set(entries)])
+
 const ApiEnvSchema = z
   .object({
     PORT: optional,
-    CLIENT_ORIGIN: z.string().regex(/^https?:\/\/[^\s/]+$/, 'must be an origin without a path or trailing slash'),
+    CLIENT_ORIGINS: ClientOrigins,
     TRUST_PROXY: optional,
     MONGODB_URI: required,
     PUSHER_APP_ID: optional,
@@ -44,7 +73,8 @@ const ApiEnvSchema = z
 
 export interface ApiConfig {
   port: number
-  clientOrigin: string
+  /** Exact browser origins CORS allows. Never empty and never a wildcard. */
+  clientOrigins: readonly string[]
   /** Number of reverse proxies in front of the API; undefined when not configured. */
   trustProxy: number | undefined
   mongodbUri: string
@@ -81,7 +111,7 @@ export function parseApiEnv(record: Record<string, string | undefined>): ApiConf
 
   return {
     port: parsePort(env.PORT),
-    clientOrigin: env.CLIENT_ORIGIN,
+    clientOrigins: env.CLIENT_ORIGINS,
     trustProxy: parseTrustProxy(env.TRUST_PROXY),
     mongodbUri: env.MONGODB_URI,
     pusher:
