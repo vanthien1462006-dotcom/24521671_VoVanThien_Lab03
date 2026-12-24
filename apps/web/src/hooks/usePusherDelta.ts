@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { PostSchema } from '../types/post.ts'
-import type { Post } from '../types/post.ts'
+import type * as z from 'zod/v4'
 
 export const POSTS_CHANNEL = 'posts'
 export const INSERTED_EVENT = 'inserted'
@@ -24,28 +23,41 @@ export interface PusherConfig {
   cluster: string
 }
 
-export interface UsePusherDeltaOptions {
+export interface UsePusherDeltaOptions<T extends { _id: string }> {
   /** Undefined turns realtime off. */
   config: PusherConfig | undefined
   createPusher: PusherFactory
+  channel: string
+  event: string
+  /** Every payload is validated with this schema; anything that fails is ignored. */
+  schema: z.ZodType<T>
   /** Receives each valid, not yet seen insert. The caller owns the list. */
-  onInsert: (post: Post) => void
+  onInsert: (item: T) => void
 }
 
 /**
- * Listens for new posts. One client per mount; the cleanup unbinds, unsubscribes
- * and disconnects so no WebSocket outlives the component. Invalid payloads and
- * repeated `_id` values are ignored.
+ * Listens for inserts on one channel and event. One client per mount; the cleanup unbinds,
+ * unsubscribes and disconnects so no WebSocket outlives the component. Invalid payloads
+ * and repeated `_id` values are ignored.
  */
-export function usePusherDelta({ config, createPusher, onInsert }: UsePusherDeltaOptions): void {
+export function usePusherDelta<T extends { _id: string }>({
+  config,
+  createPusher,
+  channel: channelName,
+  event,
+  schema,
+  onInsert,
+}: UsePusherDeltaOptions<T>): void {
   const onInsertRef = useRef(onInsert)
   const createPusherRef = useRef(createPusher)
+  const schemaRef = useRef(schema)
   const key = config?.key
   const cluster = config?.cluster
 
   useEffect(() => {
     onInsertRef.current = onInsert
     createPusherRef.current = createPusher
+    schemaRef.current = schema
   })
 
   useEffect(() => {
@@ -55,10 +67,10 @@ export function usePusherDelta({ config, createPusher, onInsert }: UsePusherDelt
 
     const seen = new Set<string>()
     const pusher = createPusherRef.current(key, { cluster })
-    const channel = pusher.subscribe(POSTS_CHANNEL)
+    const channel = pusher.subscribe(channelName)
 
-    channel.bind(INSERTED_EVENT, (data: unknown) => {
-      const parsed = PostSchema.safeParse(data)
+    channel.bind(event, (data: unknown) => {
+      const parsed = schemaRef.current.safeParse(data)
       if (!parsed.success || seen.has(parsed.data._id)) {
         return
       }
@@ -68,8 +80,8 @@ export function usePusherDelta({ config, createPusher, onInsert }: UsePusherDelt
 
     return () => {
       channel.unbind_all()
-      pusher.unsubscribe(POSTS_CHANNEL)
+      pusher.unsubscribe(channelName)
       pusher.disconnect()
     }
-  }, [key, cluster])
+  }, [key, cluster, channelName, event])
 }

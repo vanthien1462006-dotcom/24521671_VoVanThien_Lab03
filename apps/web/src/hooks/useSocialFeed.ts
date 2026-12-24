@@ -2,8 +2,9 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import type { Dispatch } from 'react'
 import { feedReducer, INITIAL_FEED_STATE } from '../lib/feedReducer.ts'
 import type { FeedAction, FeedPost } from '../types/feedActions.ts'
+import { PostSchema } from '../types/post.ts'
 import type { Post } from '../types/post.ts'
-import { usePusherDelta } from './usePusherDelta.ts'
+import { INSERTED_EVENT, POSTS_CHANNEL, usePusherDelta } from './usePusherDelta.ts'
 import type { PusherConfig, PusherFactory } from './usePusherDelta.ts'
 
 export type FeedStatus = 'loading' | 'ready' | 'error'
@@ -67,7 +68,7 @@ export function useSocialFeed({ load, pusherConfig, createPusher }: UseSocialFee
     dispatch({ type: 'DELTA', post })
   }, [])
 
-  usePusherDelta({ config: pusherConfig, createPusher, onInsert: handlePost })
+  usePusherDelta({ config: pusherConfig, createPusher, channel: POSTS_CHANNEL, event: INSERTED_EVENT, schema: PostSchema, onInsert: handlePost })
 
   return { posts: state.posts, status, dispatch, addPost: handlePost }
 }

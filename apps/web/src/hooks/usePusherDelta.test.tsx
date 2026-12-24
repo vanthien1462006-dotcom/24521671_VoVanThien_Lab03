@@ -1,6 +1,8 @@
 import { cleanup, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { PostSchema } from '../types/post.ts'
 import type { Post } from '../types/post.ts'
+import { MatchResultSchema } from '../types/streak.ts'
 import { usePusherDelta } from './usePusherDelta.ts'
 import type { PusherFactory } from './usePusherDelta.ts'
 
@@ -38,6 +40,7 @@ function createFakePusher() {
 }
 
 const config = { key: 'test-key', cluster: 'test-cluster' }
+const POSTS = { channel: 'posts', event: 'inserted', schema: PostSchema } as const
 
 afterEach(() => {
   cleanup()
@@ -46,7 +49,7 @@ afterEach(() => {
 describe('usePusherDelta', () => {
   it('creates one client, subscribes to posts and binds inserted', () => {
     const fake = createFakePusher()
-    renderHook(() => usePusherDelta({ config, createPusher: fake.factory, onInsert: vi.fn() }))
+    renderHook(() => usePusherDelta({ ...POSTS, config, createPusher: fake.factory, onInsert: vi.fn() }))
 
     expect(fake.factory).toHaveBeenCalledTimes(1)
     expect(fake.factory).toHaveBeenCalledWith('test-key', { cluster: 'test-cluster' })
@@ -57,7 +60,7 @@ describe('usePusherDelta', () => {
   it('passes a valid payload to onInsert', () => {
     const fake = createFakePusher()
     const onInsert = vi.fn()
-    renderHook(() => usePusherDelta({ config, createPusher: fake.factory, onInsert }))
+    renderHook(() => usePusherDelta({ ...POSTS, config, createPusher: fake.factory, onInsert }))
 
     fake.emit('inserted', post)
 
@@ -68,7 +71,7 @@ describe('usePusherDelta', () => {
   it('ignores payloads that fail PostSchema', () => {
     const fake = createFakePusher()
     const onInsert = vi.fn()
-    renderHook(() => usePusherDelta({ config, createPusher: fake.factory, onInsert }))
+    renderHook(() => usePusherDelta({ ...POSTS, config, createPusher: fake.factory, onInsert }))
 
     fake.emit('inserted', { ...post, mediaUrl: 'nope' })
     fake.emit('inserted', null)
@@ -81,7 +84,7 @@ describe('usePusherDelta', () => {
   it('ignores a duplicate _id', () => {
     const fake = createFakePusher()
     const onInsert = vi.fn()
-    renderHook(() => usePusherDelta({ config, createPusher: fake.factory, onInsert }))
+    renderHook(() => usePusherDelta({ ...POSTS, config, createPusher: fake.factory, onInsert }))
 
     fake.emit('inserted', post)
     fake.emit('inserted', { ...post, caption: 'again' })
@@ -92,7 +95,7 @@ describe('usePusherDelta', () => {
 
   it('tears everything down exactly once on unmount', () => {
     const fake = createFakePusher()
-    const { unmount } = renderHook(() => usePusherDelta({ config, createPusher: fake.factory, onInsert: vi.fn() }))
+    const { unmount } = renderHook(() => usePusherDelta({ ...POSTS, config, createPusher: fake.factory, onInsert: vi.fn() }))
 
     unmount()
 
@@ -105,7 +108,7 @@ describe('usePusherDelta', () => {
   it('does not create a new client when only onInsert changes between renders', () => {
     const fake = createFakePusher()
     const { rerender } = renderHook(
-      ({ onInsert }: { onInsert: (post: Post) => void }) => usePusherDelta({ config, createPusher: fake.factory, onInsert }),
+      ({ onInsert }: { onInsert: (post: Post) => void }) => usePusherDelta({ ...POSTS, config, createPusher: fake.factory, onInsert }),
       { initialProps: { onInsert: vi.fn() } },
     )
     rerender({ onInsert: vi.fn() })
@@ -119,7 +122,7 @@ describe('usePusherDelta', () => {
     const first = vi.fn()
     const second = vi.fn()
     const { rerender } = renderHook(
-      ({ onInsert }: { onInsert: (post: Post) => void }) => usePusherDelta({ config, createPusher: fake.factory, onInsert }),
+      ({ onInsert }: { onInsert: (post: Post) => void }) => usePusherDelta({ ...POSTS, config, createPusher: fake.factory, onInsert }),
       { initialProps: { onInsert: first } },
     )
     rerender({ onInsert: second })
@@ -132,8 +135,36 @@ describe('usePusherDelta', () => {
 
   it('is a no-op without a Pusher key', () => {
     const fake = createFakePusher()
-    renderHook(() => usePusherDelta({ config: undefined, createPusher: fake.factory, onInsert: vi.fn() }))
+    renderHook(() => usePusherDelta({ ...POSTS, config: undefined, createPusher: fake.factory, onInsert: vi.fn() }))
 
     expect(fake.factory).not.toHaveBeenCalled()
+  })
+
+  it('listens on any channel and event and validates with the given schema', () => {
+    const fake = createFakePusher()
+    const onInsert = vi.fn()
+    const match = {
+      _id: 'match-8',
+      matchday: 8,
+      opponent: 'Riverside (sample)',
+      result: 'L',
+      goalsFor: 0,
+      goalsAgainst: 1,
+      playedAt: '2026-09-19T14:00:00.000Z',
+    }
+    const { unmount } = renderHook(() =>
+      usePusherDelta({ config, createPusher: fake.factory, channel: 'matchday', event: 'result-recorded', schema: MatchResultSchema, onInsert }),
+    )
+
+    expect(fake.client.subscribe).toHaveBeenCalledWith('matchday')
+    expect(fake.channel.bind).toHaveBeenCalledWith('result-recorded', expect.any(Function))
+    fake.emit('result-recorded', { ...match, result: 'W' })
+    fake.emit('result-recorded', match)
+    fake.emit('result-recorded', match)
+    expect(onInsert).toHaveBeenCalledTimes(1)
+    expect(onInsert).toHaveBeenCalledWith(match)
+
+    unmount()
+    expect(fake.client.unsubscribe).toHaveBeenCalledWith('matchday')
   })
 })
