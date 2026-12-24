@@ -6,10 +6,10 @@ Project rules are in `Agent.md` and `project-rules.md`. `TASK_DECOMPOSITION.md` 
 
 ## Status
 
-The code for the in-class work is in the tree: Exercises 0.1 to 2.2, 3.1 and 3.2, and Sprints 1 to 3. Homeworks 1 and 2 are built and described below. Homework 3 and the bonus homeworks are not built yet.
+The code for the in-class work is in the tree: Exercises 0.1 to 2.2, 3.1 and 3.2, and Sprints 1 to 3. Homeworks 1, 2 and 3 are built and described below. The bonus homeworks are not built yet.
 
-- **Web app:** email sign-up and sign-in with Firebase, an evidence feed with Like, Verify and Share toggles, a stories strip, a signed image upload with progress, and realtime inserts through Pusher when it is configured. If the API cannot be reached, the feed shows labelled sample posts, one of them with a moderator badge.
-- **API:** the routes listed below, a Firebase ID token guard on every route that writes, and a MongoDB Change Stream that publishes new posts.
+- **Web app:** email sign-up and sign-in with Firebase, an evidence feed with Like, Verify and Share toggles, a stories strip, a signed image upload with progress, and realtime inserts through Pusher when it is configured. If the API cannot be reached, the feed shows labelled sample posts, one of them with a moderator badge. A second view (`#streak`) tracks the losing streak of the sample club Man Dan FC. Sentry error and performance reporting starts only when a DSN is configured.
+- **API:** the routes listed below, a Firebase ID token guard on every route that writes, and MongoDB Change Streams that publish new posts and new match results.
 - **Agent tooling:** an MCP server with two read-only audit tools, and a QA agent that asks a person before it changes a file.
 - **Quality gate:** text and secret checks, unit and integration tests, Playwright specs and a GitHub Actions workflow.
 
@@ -65,6 +65,7 @@ Copy `.env.example` to `.env`. The `.env` file is ignored by Git. `.env.example`
 - Everything else is server-side only: MongoDB, Pusher, Firebase Admin, Cloudinary and the Gemini key.
 - The API does not start without `CLIENT_ORIGIN` (locally `http://localhost:5173`), `MONGODB_URI` and the three `CLOUDINARY_*` credentials.
 - Realtime needs all four `PUSHER_*` values for the API and `VITE_PUSHER_KEY` with `VITE_PUSHER_CLUSTER` for the web app. Leave them all empty to turn it off.
+- `VITE_SENTRY_DSN` turns Sentry on; it must be an `https:` DSN. `VITE_SENTRY_TRACES_SAMPLE_RATE` (0 to 1, default 0.1) sets the share of page loads that send a trace. Never commit a Sentry auth token.
 - A service-account JSON file stays outside Git. Point `GOOGLE_APPLICATION_CREDENTIALS` at it with an absolute path: `dev:api` runs inside `apps/api`.
 
 ## API routes
@@ -78,10 +79,12 @@ Errors have the body `{ "error": "<generic text>" }`. "Bearer" means a Firebase 
 | `POST /api/v2/posts` | Bearer | `{ caption, mediaUrl }` | `201`, the stored post |
 | `POST /api/v2/media/sign` | Bearer | `{ mimeType, size }` | `200`, the signed upload parameters |
 | `POST /api/v2/users/me/avatar` | Bearer | multipart field `avatar`: JPEG, PNG or WebP up to 5 MB | `200 { "avatarUrl" }` |
+| `GET /api/v2/matches` | none | none | `200`, at most 100 matches, newest matchday first |
+| `POST /api/v2/matches` | Bearer | `{ matchday, opponent, result, goalsFor, goalsAgainst, playedAt }` | `201`, the stored match; `409` for a matchday that exists |
 
 The avatar route checks the file's first bytes against its declared type. The web app has no avatar form yet.
 
-With Pusher configured, each inserted post is published on channel `posts` as event `inserted`.
+With Pusher configured, each inserted post is published on channel `posts` as event `inserted`, and each inserted match on channel `matchday` as event `result-recorded`.
 
 ## Direct media upload architecture
 
@@ -115,6 +118,60 @@ The lifetime depends on the server clock. A clock more than 5 minutes slow makes
 ### Residual risk
 
 The API cannot read the bytes of a direct upload. What limits abuse is the signed parameters, the client-side 5 MB and MIME check, Cloudinary's own validation, the Firebase-guarded signing route, and the URL rule in step 3. A signed-in user could still upload a file of another type that Cloudinary accepts. The small avatar route (Exercise 1.2) is the one exception that receives bytes, and it checks them itself.
+
+## Architecture
+
+```text
+ Browser (React 19, Vite build)
+   |  Firebase Auth SDK -------------------> Firebase Authentication (ID token)
+   |  fetch /api/v2/* with "Bearer <ID token>"
+   |  XMLHttpRequest upload (signed) ------> Cloudinary (stores and serves images)
+   |  pusher-js WebSocket <---------------- Pusher (channels posts, matchday)
+   |  @sentry/react (optional) ------------> Sentry (errors, traces, LCP/INP/CLS)
+   v
+ API (Express 5, Node 22+, no build step)
+   |  Firebase Admin: verifies every write
+   |  Cloudinary API secret: signs uploads, never sent to the browser
+   |  Mongoose 9 -------------------------> MongoDB replica set (posts, matches)
+   |  Change Streams on inserts ----------> Pusher (server-side trigger)
+   v
+ MCP tooling (packages/*): read-only audit tools, one approved patch tool, bounded agents
+```
+
+The browser never sends image bytes to the API, and the API never sends a secret to the browser. Every route that writes checks a Firebase ID token.
+
+## Homework 3: Man Dan FC streak tracker
+
+All Man Dan FC data is synthetic sample data, labelled "Sample data, not real match results." in the view, here and in the tests.
+
+- **Streak counter:** `computeLosingStreak` counts consecutive losses from the most recent matchday; a win or a draw ends it; an empty season gives 0. The number is announced in an `<output aria-live="polite">` as text, never by colour alone.
+- **Standings:** a `<table>` with a caption. The team's row is marked with `aria-current` and bold text, a text badge says "Second from bottom", and a sentence states the move since the previous matchday. Standings and fan reactions always come from the sample season; there is no standings API (decision D38).
+- **Data:** `useMatchday` loads `GET /api/v2/matches` with an `AbortController`, adds `result-recorded` events without duplicates, and falls back to the sample season with a visible notice when the API cannot be reached.
+- **Observability:** `initObservability` starts Sentry only for a valid `https:` DSN, with `browserTracingIntegration()` (which reports LCP, INP and CLS through its web vitals integration) and `tracePropagationTargets` set to the configured API origin only. React's three root error hooks go to `reactErrorHandler()` only when Sentry is running. Without a DSN nothing is sent.
+- **CI:** `.github/workflows/ci.yml` runs `npm ci`, typecheck, lint, the text and secret checks, the unit tests, the Playwright browser install and the e2e specs. It uses no secret.
+
+## Deployment
+
+Any static host serves the web app and any Node 22 host runs the API. The steps are the same everywhere:
+
+1. Create a MongoDB replica set (Change Streams need one), a Firebase project with email sign-in, a Cloudinary account and, optionally, Pusher and Sentry projects.
+2. On the API host, set `CLIENT_ORIGIN` to the web app's exact origin, `MONGODB_URI`, the three `CLOUDINARY_*` values, the four `PUSHER_*` values if realtime is wanted, and Firebase Admin credentials through the host's secret store. Set `TRUST_PROXY` to the number of proxies in front of the API. Start it with `npm ci` and `npm run start -w apps/api` (or `node apps/api/src/server.ts`).
+3. Build the web app with `VITE_API_BASE_URL` set to the API origin (no trailing slash), the four `VITE_FIREBASE_*` values, and optionally `VITE_PUSHER_KEY`, `VITE_PUSHER_CLUSTER`, `VITE_SENTRY_DSN` and `VITE_SENTRY_TRACES_SAMPLE_RATE`: `npm ci && npm run build -w apps/web`. Upload `apps/web/dist`.
+4. In Firebase Authentication, add the web app's domain to the authorised domains.
+5. Run the checklist below against the deployed URLs.
+
+## Verification checklist
+
+Automated, run in this repository: `npm run verify` (typecheck, lint, text and secret checks, unit and integration tests) and `npm run test:e2e` (Playwright, every external service mocked).
+
+To be checked by hand after a deployment (not done here):
+
+- [ ] The deployed web app loads over `https:` and sign-in works on its domain.
+- [ ] One WebSocket to Pusher opens, and a new post or match appears without a reload.
+- [ ] A `POST` without a token answers 401.
+- [ ] Lighthouse Accessibility is 95 or more on the feed and on `#streak`.
+- [ ] Sentry shows a render error and a web vital (LCP, INP or CLS) from the deployed app.
+- [ ] The first CI run on a pull request is green.
 
 ## Homework 1: media social platform
 
@@ -178,7 +235,7 @@ The six skill names come from slide 16 of the Lab 6 slides. The table says which
 | Strict typing and runtime schemas | [`tsconfig.base.json`](tsconfig.base.json) (strict mode), [`types/post.ts`](apps/web/src/types/post.ts), [`lib/env.ts`](apps/web/src/lib/env.ts), [`lib/mediaSchemas.ts`](apps/api/src/lib/mediaSchemas.ts) (Zod at the boundaries) | `npm run typecheck` does not include `scripts/` or `tests/` |
 | Modern component architectures | [`main.tsx`](apps/web/src/main.tsx) (React 19 `createRoot` in `StrictMode`), [`App.tsx`](apps/web/src/App.tsx), [`EvidencePostCard.tsx`](apps/web/src/components/EvidencePostCard.tsx), [`vite.config.ts`](apps/web/vite.config.ts) | No Next.js and no server components: the app renders in the browser. Forms use `onSubmit` with `FormData`, not React 19 Actions |
 | Robust backend and security | [`verifyFirebaseToken.ts`](apps/api/src/middleware/verifyFirebaseToken.ts) (Bearer token, not a cookie), [`app.ts`](apps/api/src/app.ts) (one allowed origin, body size limit), [`errorHandler.ts`](apps/api/src/middleware/errorHandler.ts), [`imageSignature.ts`](apps/api/src/lib/imageSignature.ts), [`cloudinarySign.ts`](apps/api/src/lib/cloudinarySign.ts) | MongoDB, not PostgreSQL. Sign-in is Firebase Authentication; there is no OAuth 2.1 server, rate limit or security header middleware |
-| Automated CI/CD and observability | [`ci.yml`](.github/workflows/ci.yml), [`vitest.config.ts`](vitest.config.ts), [`feed.a11y.spec.ts`](tests/e2e/feed.a11y.spec.ts) | No deployment step. No Sentry or OpenTelemetry tracing is set up |
+| Automated CI/CD and observability | [`ci.yml`](.github/workflows/ci.yml), [`vitest.config.ts`](vitest.config.ts), [`feed.a11y.spec.ts`](tests/e2e/feed.a11y.spec.ts) | No deployment step. Sentry tracing and web vitals are in the code ([`observability.ts`](apps/web/src/lib/observability.ts)) but have not been seen in a real Sentry project; no OpenTelemetry |
 | AI verification discipline | [`AGENTS.md`](AGENTS.md), [`check-text.ts`](scripts/check-text.ts) (banned patterns and secrets), [`TASK_DECOMPOSITION.md`](TASK_DECOMPOSITION.md) (one task, one commit), [`runQaAgent.ts`](packages/mcp-audit-server/agent/runQaAgent.ts) (a person approves each file change), [`AI_FAILURE_AUDIT.md`](AI_FAILURE_AUDIT.md) (real AI defects and their fixes) | AI output is not benchmarked |
 | MCP tooling and accessibility | [`server.ts`](packages/mcp-audit-server/src/server.ts) (two read-only tools), [`qaAgent.ts`](packages/mcp-audit-server/agent/qaAgent.ts), [`scanWcagButtons.ts`](packages/mcp-audit-server/src/lib/scanWcagButtons.ts), [`feed.a11y.spec.ts`](tests/e2e/feed.a11y.spec.ts) | WCAG 2.2 AA conformance is not claimed: the checks cover buttons and feed structure only. The agent's run with a real model was checked by hand, not by an automated test |
 
@@ -192,4 +249,5 @@ Any person, club or post that appears in this project is synthetic sample data a
 - Also checked there: Claude Code as an MCP host lists the audit server's two tools, a Playwright MCP snapshot of the feed, LCP and INP through DevTools MCP on the development server, and a Lighthouse run on the local production build (Accessibility 100, Best Practices 100).
 - Not yet done: a session with the MCP Inspector. The checks above were made once, by hand; the automated tests still replace every external service with a fake.
 - The API has no rate limit and no security header middleware.
-- Nothing is deployed, and no error tracing is set up.
+- Nothing is deployed. The Sentry code runs only with a DSN, and no Sentry event has been checked here.
+- Homework 3 has been checked only with automated tests and mocked services: the matches API against a real MongoDB, the `matchday` realtime channel, Sentry, Lighthouse and the CI run on GitHub are not verified.
