@@ -12,6 +12,8 @@ export const matchSchema = new Schema(
     playedAt: { type: Date, required: true },
     /** One submit intent (Bonus 1). Absent on documents made before Bonus 1. */
     clientRequestId: { type: String },
+    /** The verified uid that recorded the match; checked against repeats of a clientRequestId. Never sent to clients. */
+    recordedByUid: { type: String },
   },
   { timestamps: true },
 )

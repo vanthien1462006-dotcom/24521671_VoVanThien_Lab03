@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import type { RequestHandler } from 'express'
 import * as z from 'zod/v4'
+import { ClientRequestIdSchema, createIdempotently, isDuplicateKeyError } from '../lib/idempotency.ts'
 import { MatchModel } from '../models/Match.ts'
 
 export const MATCH_LIST_LIMIT = 100
@@ -14,6 +15,7 @@ export const createMatchSchema = z
     goalsFor: z.number().int().min(0),
     goalsAgainst: z.number().int().min(0),
     playedAt: z.iso.datetime(),
+    clientRequestId: ClientRequestIdSchema.optional(),
   })
   .refine(
     ({ result, goalsFor, goalsAgainst }) =>
@@ -28,6 +30,9 @@ export interface NewMatch {
   goalsFor: number
   goalsAgainst: number
   playedAt: Date
+  /** The verified uid of the caller; stored, never serialized. */
+  recordedByUid?: string
+  clientRequestId?: string
 }
 
 export interface MatchRecord extends NewMatch {
@@ -48,12 +53,48 @@ export class DuplicateMatchdayError extends Error {
 
 /** The storage the routes need. Tests inject a fake; production uses the Mongoose model. */
 export interface MatchesRepository {
+  /**
+   * Rejects with `DuplicateMatchdayError` when the matchday is taken, and with the raw
+   * duplicate-key error (code 11000) when the clientRequestId is taken.
+   */
   create(input: NewMatch): Promise<MatchRecord>
   listNewest(limit: number): Promise<MatchRecord[]>
+  findByClientRequestId(clientRequestId: string): Promise<MatchRecord | null>
 }
 
-function isDuplicateKey(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && Reflect.get(error, 'code') === 11000
+function clashesOnClientRequestId(error: unknown): boolean {
+  const keyPattern: unknown = typeof error === 'object' && error !== null ? Reflect.get(error, 'keyPattern') : undefined
+  return typeof keyPattern === 'object' && keyPattern !== null && 'clientRequestId' in keyPattern
+}
+
+interface StoredMatch {
+  _id: { toString(): string }
+  matchday: number
+  opponent: string
+  result: string
+  goalsFor: number
+  goalsAgainst: number
+  playedAt: Date
+  recordedByUid?: string | null
+  clientRequestId?: string | null
+  createdAt: Date
+  updatedAt: Date
+}
+
+function toRecord(doc: StoredMatch): MatchRecord {
+  return {
+    _id: doc._id,
+    matchday: doc.matchday,
+    opponent: doc.opponent,
+    result: createMatchSchema.shape.result.parse(doc.result),
+    goalsFor: doc.goalsFor,
+    goalsAgainst: doc.goalsAgainst,
+    playedAt: doc.playedAt,
+    ...(typeof doc.recordedByUid === 'string' ? { recordedByUid: doc.recordedByUid } : {}),
+    ...(typeof doc.clientRequestId === 'string' ? { clientRequestId: doc.clientRequestId } : {}),
+    createdAt: doc.createdAt,
+    updatedAt: doc.updatedAt,
+  }
 }
 
 export function createMongoMatchesRepository(matchModel: typeof MatchModel = MatchModel): MatchesRepository {
@@ -67,35 +108,24 @@ export function createMongoMatchesRepository(matchModel: typeof MatchModel = Mat
           goalsFor: input.goalsFor,
           goalsAgainst: input.goalsAgainst,
           playedAt: input.playedAt,
+          ...(input.recordedByUid === undefined ? {} : { recordedByUid: input.recordedByUid }),
+          ...(input.clientRequestId === undefined ? {} : { clientRequestId: input.clientRequestId }),
         })
-        return {
-          _id: doc._id,
-          matchday: doc.matchday,
-          opponent: doc.opponent,
-          result: input.result,
-          goalsFor: doc.goalsFor,
-          goalsAgainst: doc.goalsAgainst,
-          playedAt: doc.playedAt,
-          createdAt: doc.createdAt,
-          updatedAt: doc.updatedAt,
-        }
+        return toRecord(doc)
       } catch (error) {
-        throw isDuplicateKey(error) ? new DuplicateMatchdayError() : error
+        if (isDuplicateKeyError(error) && !clashesOnClientRequestId(error)) {
+          throw new DuplicateMatchdayError()
+        }
+        throw error
       }
     },
     async listNewest(limit) {
       const docs = await matchModel.find().sort({ matchday: -1 }).limit(limit).lean()
-      return docs.map((doc) => ({
-        _id: doc._id,
-        matchday: doc.matchday,
-        opponent: doc.opponent,
-        result: createMatchSchema.shape.result.parse(doc.result),
-        goalsFor: doc.goalsFor,
-        goalsAgainst: doc.goalsAgainst,
-        playedAt: doc.playedAt,
-        createdAt: doc.createdAt,
-        updatedAt: doc.updatedAt,
-      }))
+      return docs.map(toRecord)
+    },
+    async findByClientRequestId(clientRequestId) {
+      const doc = await matchModel.findOne({ clientRequestId }).lean()
+      return doc ? toRecord(doc) : null
     },
   }
 }
@@ -111,6 +141,7 @@ function serialize(match: MatchRecord) {
     playedAt: match.playedAt.toISOString(),
     createdAt: match.createdAt.toISOString(),
     updatedAt: match.updatedAt.toISOString(),
+    ...(match.clientRequestId === undefined ? {} : { clientRequestId: match.clientRequestId }),
   }
 }
 
@@ -130,17 +161,38 @@ export function createMatchesRouter({ verifyToken, repository }: MatchesRouterOp
 
   router.post('/api/v2/matches', verifyToken, async (req, res) => {
     const input = createMatchSchema.parse(req.body)
+    const recordedByUid = req.user?.uid
+    if (recordedByUid === undefined) {
+      res.status(401).json({ error: 'Unauthorized' })
+      return
+    }
+    const { clientRequestId } = input
     try {
-      // Only the validated fields are stored; the body is never spread into the document.
-      const created = await repository.create({
-        matchday: input.matchday,
-        opponent: input.opponent,
-        result: input.result,
-        goalsFor: input.goalsFor,
-        goalsAgainst: input.goalsAgainst,
-        playedAt: new Date(input.playedAt),
+      const outcome = await createIdempotently({
+        clientRequestId,
+        ownerUid: recordedByUid,
+        ownerOf: (match: MatchRecord) => match.recordedByUid ?? '',
+        find: (id) => repository.findByClientRequestId(id),
+        // A lost race may surface as either unique index; the lookup tells them apart.
+        isDuplicate: (error) => error instanceof DuplicateMatchdayError || isDuplicateKeyError(error),
+        // Only the validated fields are stored; the body is never spread into the document.
+        create: () =>
+          repository.create({
+            matchday: input.matchday,
+            opponent: input.opponent,
+            result: input.result,
+            goalsFor: input.goalsFor,
+            goalsAgainst: input.goalsAgainst,
+            playedAt: new Date(input.playedAt),
+            recordedByUid,
+            ...(clientRequestId === undefined ? {} : { clientRequestId }),
+          }),
       })
-      res.status(201).json(serialize(created))
+      if (outcome.status === 409) {
+        res.status(409).json({ error: 'Request id already used' })
+        return
+      }
+      res.status(outcome.status).json(serialize(outcome.record))
     } catch (error) {
       if (error instanceof DuplicateMatchdayError) {
         res.status(409).json({ error: 'Matchday already recorded' })

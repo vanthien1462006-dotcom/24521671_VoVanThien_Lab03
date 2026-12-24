@@ -24,6 +24,12 @@ describe('Match model', () => {
     expect(doc.get('clientRequestId')).toBe(id)
   })
 
+  it('stores the optional uid of the user who recorded the match', () => {
+    const doc = new MatchModel({ ...valid, recordedByUid: 'uid-1' })
+    expect(doc.validateSync()).toBeUndefined()
+    expect(doc.get('recordedByUid')).toBe('uid-1')
+  })
+
   it('has a unique index on clientRequestId limited to documents that have one', () => {
     const index = matchSchema.indexes().find(([fields]) => JSON.stringify(fields) === JSON.stringify({ clientRequestId: 1 }))
     expect(index).toBeDefined()

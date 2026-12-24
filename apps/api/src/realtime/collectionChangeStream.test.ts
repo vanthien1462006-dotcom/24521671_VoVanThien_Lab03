@@ -125,4 +125,22 @@ describe('toMatchPayload', () => {
   it('returns undefined for a document that is not a match', () => {
     expect(toMatchPayload({ caption: 'a post' })).toBeUndefined()
   })
+
+  it('carries the clientRequestId and never the recorder uid', () => {
+    const at = new Date('2026-09-19T14:00:00.000Z')
+    const payload = toMatchPayload({
+      _id: '6650f0c2a1b2c3d4e5f60718',
+      matchday: 8,
+      opponent: 'Riverside (sample)',
+      result: 'L',
+      goalsFor: 0,
+      goalsAgainst: 1,
+      playedAt: at,
+      createdAt: at,
+      recordedByUid: 'uid-1',
+      clientRequestId: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+    })
+    expect(payload).toMatchObject({ clientRequestId: '7c9e6679-7425-40de-944b-e07fc1f90ae7' })
+    expect(payload).not.toHaveProperty('recordedByUid')
+  })
 })

@@ -89,6 +89,7 @@ const MatchDocumentSchema = z.object({
   playedAt: z.date(),
   createdAt: z.date(),
   updatedAt: z.date().optional(),
+  clientRequestId: z.string().optional(),
 })
 
 /** The `result-recorded` payload: the match with `_id` as a string and dates as ISO strings. */
@@ -108,5 +109,6 @@ export function toMatchPayload(fullDocument: unknown): Record<string, unknown> |
     playedAt: doc.playedAt.toISOString(),
     createdAt: doc.createdAt.toISOString(),
     updatedAt: (doc.updatedAt ?? doc.createdAt).toISOString(),
+    ...(doc.clientRequestId === undefined ? {} : { clientRequestId: doc.clientRequestId }),
   }
 }

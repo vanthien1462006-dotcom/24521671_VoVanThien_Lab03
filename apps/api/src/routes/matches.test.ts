@@ -44,10 +44,25 @@ function record(matchday: number, input: Partial<NewMatch> = {}): MatchRecord {
 }
 
 function fakeRepository(initial: MatchRecord[] = []) {
-  const create = vi.fn<MatchesRepository['create']>((input: NewMatch) => Promise.resolve(record(input.matchday, input)))
+  const stored: MatchRecord[] = []
+  const create = vi.fn<MatchesRepository['create']>((input: NewMatch) => {
+    if (stored.some((item) => item.matchday === input.matchday)) {
+      return Promise.reject(new DuplicateMatchdayError())
+    }
+    const created = record(input.matchday, input)
+    stored.push(created)
+    return Promise.resolve(created)
+  })
   const listNewest = vi.fn<MatchesRepository['listNewest']>(() => Promise.resolve(initial))
-  return { repository: { create, listNewest } satisfies MatchesRepository, create, listNewest }
+  const findByClientRequestId = vi.fn<MatchesRepository['findByClientRequestId']>((id: string) =>
+    Promise.resolve(stored.find((item) => item.clientRequestId === id) ?? null),
+  )
+  const repository = { create, listNewest, findByClientRequestId } satisfies MatchesRepository
+  return { repository, create, listNewest, findByClientRequestId, stored }
 }
+
+const REQUEST_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7'
+const OTHER_REQUEST_ID = '16fd2706-8baf-433b-82eb-8c7fada847da'
 
 const closers: Array<() => Promise<void>> = []
 
@@ -138,7 +153,7 @@ describe('POST /api/v2/matches', () => {
     const url = await start(repository)
     const response = await post(url, { ...validBody, _id: 'chosen-id', admin: true })
     expect(response.status).toBe(201)
-    expect(create).toHaveBeenCalledWith({ ...validBody, playedAt: new Date(validBody.playedAt) })
+    expect(create).toHaveBeenCalledWith({ ...validBody, playedAt: new Date(validBody.playedAt), recordedByUid: 'uid-1' })
     expect(await response.json()).toMatchObject({ _id: 'match-8', matchday: 8, result: 'L', playedAt: validBody.playedAt })
   })
 
@@ -147,5 +162,77 @@ describe('POST /api/v2/matches', () => {
     create.mockRejectedValueOnce(new DuplicateMatchdayError())
     const url = await start(repository)
     expect((await post(url, validBody)).status).toBe(409)
+  })
+})
+
+describe('POST /api/v2/matches with clientRequestId', () => {
+  it('answers 201 first, then 200 with the same match, and inserts once', async () => {
+    const { repository, create } = fakeRepository()
+    const url = await start(repository)
+    const body = { ...validBody, clientRequestId: REQUEST_ID }
+    const first = await post(url, body)
+    expect(first.status).toBe(201)
+    const firstBody = (await first.json()) as Record<string, unknown>
+    expect(firstBody.clientRequestId).toBe(REQUEST_ID)
+    expect(firstBody).not.toHaveProperty('recordedByUid')
+    const second = await post(url, body)
+    expect(second.status).toBe(200)
+    expect(await second.json()).toEqual(firstBody)
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  it('answers 200 with the stored match when the insert loses a duplicate-key race', async () => {
+    const { repository, create, findByClientRequestId } = fakeRepository()
+    const winner = record(8, { recordedByUid: 'uid-1', clientRequestId: REQUEST_ID })
+    findByClientRequestId.mockResolvedValueOnce(null).mockResolvedValueOnce(winner)
+    create.mockRejectedValueOnce(Object.assign(new Error('E11000 duplicate key'), { code: 11000 }))
+    const url = await start(repository)
+    const response = await post(url, { ...validBody, clientRequestId: REQUEST_ID })
+    expect(response.status).toBe(200)
+    expect(((await response.json()) as { _id: string })._id).toBe('match-8')
+  })
+
+  it('answers 200 when the race surfaces as a duplicate matchday but the id is stored', async () => {
+    const { repository, create, findByClientRequestId } = fakeRepository()
+    const winner = record(8, { recordedByUid: 'uid-1', clientRequestId: REQUEST_ID })
+    findByClientRequestId.mockResolvedValueOnce(null).mockResolvedValueOnce(winner)
+    create.mockRejectedValueOnce(new DuplicateMatchdayError())
+    const url = await start(repository)
+    expect((await post(url, { ...validBody, clientRequestId: REQUEST_ID })).status).toBe(200)
+  })
+
+  it('answers 409 when another user already used the clientRequestId', async () => {
+    const { repository, create, stored } = fakeRepository()
+    stored.push(record(3, { recordedByUid: 'uid-other', clientRequestId: REQUEST_ID }))
+    const url = await start(repository)
+    const response = await post(url, { ...validBody, clientRequestId: REQUEST_ID })
+    expect(response.status).toBe(409)
+    expect(await response.text()).not.toContain('uid-other')
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('still answers 409 for a recorded matchday sent with a different clientRequestId', async () => {
+    const { repository, create } = fakeRepository()
+    const url = await start(repository)
+    expect((await post(url, { ...validBody, clientRequestId: REQUEST_ID })).status).toBe(201)
+    const response = await post(url, { ...validBody, clientRequestId: OTHER_REQUEST_ID })
+    expect(response.status).toBe(409)
+    expect(await response.json()).toEqual({ error: 'Matchday already recorded' })
+    expect(create).toHaveBeenCalledTimes(2)
+  })
+
+  it('answers 400 for a clientRequestId that is not a UUID', async () => {
+    const { repository, create } = fakeRepository()
+    const url = await start(repository)
+    expect((await post(url, { ...validBody, clientRequestId: 'again' })).status).toBe(400)
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('behaves as before without a clientRequestId', async () => {
+    const { repository, findByClientRequestId } = fakeRepository()
+    const url = await start(repository)
+    expect((await post(url, validBody)).status).toBe(201)
+    expect((await post(url, validBody)).status).toBe(409)
+    expect(findByClientRequestId).not.toHaveBeenCalled()
   })
 })
