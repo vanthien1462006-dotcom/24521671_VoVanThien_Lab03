@@ -162,3 +162,32 @@ describe('useSocialFeed addPost', () => {
     expect(ids(result.current.posts)).toEqual(['mine', 'a'])
   })
 })
+
+describe('useSocialFeed dispatch', () => {
+  it('runs feed actions through the reducer, and a pending post survives the first load', async () => {
+    const pusher = createFakePusher()
+    let finish: (posts: Post[]) => void = () => undefined
+    const load = vi.fn(
+      () =>
+        new Promise<Post[]>((resolve) => {
+          finish = resolve
+        }),
+    )
+    const { result } = renderHook(() => useSocialFeed({ load, pusherConfig: config, createPusher: pusher.factory }))
+
+    act(() => result.current.dispatch({ type: 'OPTIMISTIC_ADD', pending: { ...makePost('pending-1'), pending: true } }))
+    await act(async () => {
+      finish([makePost('old')])
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(result.current.status).toBe('ready'))
+    expect(ids(result.current.posts)).toEqual(['pending-1', 'old'])
+
+    pusher.emit(makePost('mine'))
+    act(() => result.current.dispatch({ type: 'CONFIRM', pendingId: 'pending-1', post: makePost('mine') }))
+    expect(ids(result.current.posts)).toEqual(['mine', 'old'])
+
+    act(() => result.current.dispatch({ type: 'ROLLBACK', pendingId: 'pending-1' }))
+    expect(ids(result.current.posts)).toEqual(['mine', 'old'])
+  })
+})

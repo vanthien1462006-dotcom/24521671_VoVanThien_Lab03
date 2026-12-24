@@ -28,7 +28,8 @@ export interface UsePusherDeltaOptions {
   /** Undefined turns realtime off. */
   config: PusherConfig | undefined
   createPusher: PusherFactory
-  onPost: (post: Post) => void
+  /** Receives each valid, not yet seen insert. The caller owns the list. */
+  onInsert: (post: Post) => void
 }
 
 /**
@@ -36,14 +37,14 @@ export interface UsePusherDeltaOptions {
  * and disconnects so no WebSocket outlives the component. Invalid payloads and
  * repeated `_id` values are ignored.
  */
-export function usePusherDelta({ config, createPusher, onPost }: UsePusherDeltaOptions): void {
-  const onPostRef = useRef(onPost)
+export function usePusherDelta({ config, createPusher, onInsert }: UsePusherDeltaOptions): void {
+  const onInsertRef = useRef(onInsert)
   const createPusherRef = useRef(createPusher)
   const key = config?.key
   const cluster = config?.cluster
 
   useEffect(() => {
-    onPostRef.current = onPost
+    onInsertRef.current = onInsert
     createPusherRef.current = createPusher
   })
 
@@ -62,7 +63,7 @@ export function usePusherDelta({ config, createPusher, onPost }: UsePusherDeltaO
         return
       }
       seen.add(parsed.data._id)
-      onPostRef.current(parsed.data)
+      onInsertRef.current(parsed.data)
     })
 
     return () => {

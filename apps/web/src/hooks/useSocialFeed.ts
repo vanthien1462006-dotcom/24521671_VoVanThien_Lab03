@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { mergePostDelta } from '../lib/mergePostDelta.ts'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import type { Dispatch } from 'react'
+import { feedReducer, INITIAL_FEED_STATE } from '../lib/feedReducer.ts'
+import type { FeedAction, FeedPost } from '../types/feedActions.ts'
 import type { Post } from '../types/post.ts'
 import { usePusherDelta } from './usePusherDelta.ts'
 import type { PusherConfig, PusherFactory } from './usePusherDelta.ts'
@@ -13,8 +15,10 @@ export interface UseSocialFeedOptions {
 }
 
 export interface SocialFeed {
-  posts: readonly Post[]
+  posts: ReadonlyArray<FeedPost>
   status: FeedStatus
+  /** Sends one action to `feedReducer` (optimistic add, confirm, rollback). */
+  dispatch: Dispatch<FeedAction>
   /** Adds a post the user just created. A post that is already present (by `_id`) is not added twice. */
   addPost: (post: Post) => void
 }
@@ -24,11 +28,12 @@ function isAbortError(error: unknown): boolean {
 }
 
 /**
- * Loads the feed once, then applies realtime inserts. A post that arrives while
- * the first load is still running is kept and merged in front of the loaded list.
+ * Loads the feed once, then applies realtime inserts. All changes go through
+ * `feedReducer`, so a post that arrives while the first load is still running
+ * (realtime or pending) is kept in front of the loaded list.
  */
 export function useSocialFeed({ load, pusherConfig, createPusher }: UseSocialFeedOptions): SocialFeed {
-  const [posts, setPosts] = useState<readonly Post[]>([])
+  const [state, dispatch] = useReducer(feedReducer, INITIAL_FEED_STATE)
   const [status, setStatus] = useState<FeedStatus>('loading')
   const loadRef = useRef(load)
 
@@ -44,10 +49,7 @@ export function useSocialFeed({ load, pusherConfig, createPusher }: UseSocialFee
         if (controller.signal.aborted) {
           return
         }
-        setPosts((current) => {
-          const loadedIds = new Set(loaded.map((post) => post._id))
-          return [...current.filter((post) => !loadedIds.has(post._id)), ...loaded]
-        })
+        dispatch({ type: 'LOADED', posts: loaded })
         setStatus('ready')
       })
       .catch((error: unknown) => {
@@ -62,10 +64,10 @@ export function useSocialFeed({ load, pusherConfig, createPusher }: UseSocialFee
   }, [])
 
   const handlePost = useCallback((post: Post) => {
-    setPosts((current) => mergePostDelta(current, post))
+    dispatch({ type: 'DELTA', post })
   }, [])
 
-  usePusherDelta({ config: pusherConfig, createPusher, onPost: handlePost })
+  usePusherDelta({ config: pusherConfig, createPusher, onInsert: handlePost })
 
-  return { posts, status, addPost: handlePost }
+  return { posts: state.posts, status, dispatch, addPost: handlePost }
 }
